@@ -8,7 +8,6 @@
  * same-origin requests.
  */
 import * as Sentry from '@sentry/react';
-import { isChunkLoadError } from './chunkLoad';
 import { scrubSentryEvent } from './sentryScrub';
 
 declare const __SENTRY_RELEASE__: string | undefined;
@@ -61,27 +60,6 @@ export function initSentry(): void {
       return scrubSentryEvent(breadcrumb);
     },
   });
-
-  installChunkLoadReporting();
-}
-
-/**
- * A failed `<script>` or `<link>` does not reject a React lazy() promise, so
- * the error boundary never sees it. Dynamic-import failures still throw into
- * the boundary; this listener covers the asset-tag path. Chunk failures are
- * not ignored.
- */
-function installChunkLoadReporting(): void {
-  if (typeof window === 'undefined') return;
-  window.addEventListener('error', (event) => {
-    const target = event.target;
-    if (!(target instanceof HTMLScriptElement || target instanceof HTMLLinkElement)) return;
-    const src = target instanceof HTMLScriptElement ? target.src : target.href;
-    if (!src || !src.includes('/assets/')) return;
-    const error = new Error(`Failed to load chunk: ${src.split('?')[0]}`);
-    if (!isChunkLoadError(error)) return;
-    Sentry.captureException(error, { tags: { chunk_load: 'true' } });
-  }, true);
 }
 
 export { Sentry };
