@@ -14,6 +14,7 @@ import { applyMeta, useSeo } from './lib/seo';
 import { notFoundMeta, staticPageMeta } from './seo/meta';
 import { useStoreConfig } from './lib/storeConfig';
 import { trackPageView } from './lib/analytics';
+import { browserChunkStorage, clearChunkReloadGuard } from './lib/chunkLoad';
 import { GUIDE_LINKS, guidePath } from './content/guideIndex';
 import { SOCIAL_LINKS } from './seo/site';
 import { SupportContactLink } from './components/SupportContact';
@@ -102,6 +103,18 @@ function ScrollToTop() {
   return null;
 }
 
+/**
+ * Sits inside the route Suspense so the effect runs only after that route's
+ * lazy chunk has committed. A chunk 404 never gets here, and the reload guard
+ * stays set. The next successful route clears it.
+ */
+function ChunkReloadSettled() {
+  useEffect(() => {
+    clearChunkReloadGuard(browserChunkStorage());
+  }, []);
+  return null;
+}
+
 // Lightweight branded fallback while a route chunk loads
 const RouteFallback = () => (
   <div className="min-h-[60vh] flex items-center justify-center pt-20">
@@ -164,6 +177,7 @@ export default function App() {
         <QuickOrderDock />
         <main>
           <Suspense fallback={<RouteFallback />}>
+            <ChunkReloadSettled />
             <Routes>
               <Route path="/" element={<Home />} />
 

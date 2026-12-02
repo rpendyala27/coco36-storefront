@@ -5,7 +5,7 @@ import './index.css';
 import { AuthProvider } from './context/AuthContext';
 import { CartProvider } from './context/CartContext';
 import { initSentry, Sentry } from './lib/sentry';
-import { isChunkLoadError } from './lib/chunkLoad';
+import { installChunkRecovery, isChunkLoadError, recoverChunkInBrowser } from './lib/chunkLoad';
 import { takeSentryTestToken } from './lib/sentryTest';
 import { initAnalytics } from './lib/analytics';
 import { readConsent } from './lib/consent';
@@ -15,6 +15,10 @@ import { SUPPORT_EMAIL } from './lib/supportContact';
 // Strip the test secret from the URL before Sentry or analytics can read it.
 const sentryTestToken = takeSentryTestToken();
 initSentry();
+// Runs even when the DSN is unset. initSentry() is first so a report has a client.
+installChunkRecovery((error) => {
+  Sentry.captureException(error, { tags: { chunk_load: 'true' } });
+});
 // Returning visitors who already accepted get collection straight away.
 // Production HTML loads gtag.js with analytics storage denied; this grants
 // it only when the stored choice is Accept. Page views wait for that grant.
@@ -40,10 +44,14 @@ createRoot(document.getElementById('root')!, {
 }).render(
   <StrictMode>
     <Sentry.ErrorBoundary
-      fallback={<GlobalErrorFallback />}
+      fallback={({ error }) => <GlobalErrorFallback error={error} />}
       showDialog={false}
       beforeCapture={(scope, error) => {
         if (isChunkLoadError(error)) scope.setTag('chunk_load', 'true');
+      }}
+      onError={(error) => {
+        // Sentry already captured this one. Reload only when the guard allows it.
+        recoverChunkInBrowser(error, true);
       }}
     >
       <SentryBrowserProbe token={sentryTestToken} />
@@ -115,7 +123,16 @@ function ConfigErrorFallback() {
   );
 }
 
-function GlobalErrorFallback() {
+const errorActionStyle = {
+  padding: '0.875rem 2rem', background: '#4e7d24', color: '#ffffff',
+  textDecoration: 'none', fontSize: '0.75rem', fontWeight: 'bold',
+  letterSpacing: '0.15em', textTransform: 'uppercase' as const,
+  border: 'none', cursor: 'pointer', fontFamily: 'inherit',
+};
+
+function GlobalErrorFallback({ error }: { error: unknown }) {
+  // The automatic reload is refused once the guard is set. Offer it by hand.
+  const chunkError = isChunkLoadError(error);
   return (
     <div style={{
       minHeight: '100vh', display: 'flex', flexDirection: 'column',
@@ -128,16 +145,21 @@ function GlobalErrorFallback() {
       <p style={{ color: '#666', marginBottom: '2rem', maxWidth: 480 }}>
         We're already looking into it. Please reload the page or come back in a few minutes.
       </p>
-      <a
-        href="/"
-        style={{
-          padding: '0.875rem 2rem', background: '#4e7d24', color: '#ffffff',
-          textDecoration: 'none', fontSize: '0.75rem', fontWeight: 'bold',
-          letterSpacing: '0.15em', textTransform: 'uppercase',
-        }}
-      >
-        Back to Home
-      </a>
+      <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', justifyContent: 'center' }}>
+        {chunkError && (
+          <button type="button" onClick={() => window.location.reload()} style={errorActionStyle}>
+            Reload page
+          </button>
+        )}
+        <a
+          href="/"
+          style={chunkError
+            ? { ...errorActionStyle, background: 'transparent', color: '#1a1a1a', border: '1px solid #1a1a1a' }
+            : errorActionStyle}
+        >
+          Back to Home
+        </a>
+      </div>
     </div>
   );
 }
