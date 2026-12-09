@@ -50,7 +50,7 @@ describe('serialiseAttempt / parseAttempt', () => {
       amount: 315400,
       holdExpiresAt: '2026-12-09T10:30:00.000Z',
     });
-    const raw = serialiseAttempt({ ...full, email: 'shopper@example.com', token: 'sekret' });
+    const raw = serialiseAttempt(Object.assign({ ...full }, { email: 'shopper@example.com', token: 'sekret' }));
     expect(parseAttempt(raw)).toEqual(full);
     expect(raw).not.toContain('shopper@example.com');
     expect(raw).not.toContain('sekret');

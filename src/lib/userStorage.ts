@@ -4,10 +4,15 @@
  * The checkout contact draft is keyed by the user's id, so a second account
  * in the same tab never sees the first one's name or phone. The email is
  * never stored: checkout always shows the signed-in account's own email.
- * Sign-out (or a switch to another account) clears the drafts and the
- * remembered delivery PIN. The cart is deliberately kept (owner decision:
- * most shoppers use their own phone).
+ * The in-flight checkout attempt is keyed the same way, in localStorage,
+ * so a killed tab can send the same idempotency key. Sign-out (or a switch
+ * to another account) clears the drafts, the attempt, and the remembered
+ * delivery PIN. The cart is deliberately kept (owner decision: most
+ * shoppers use their own phone).
  */
+
+import { parseAttempt, serialiseAttempt } from './checkoutAttempt';
+import type { CheckoutAttempt } from './checkout';
 
 /** Minimal Storage surface, so tests can pass a fake. */
 export interface KeyStore {
@@ -19,6 +24,8 @@ export interface KeyStore {
 }
 
 export const CHECKOUT_DRAFT_PREFIX = 'coco36.checkout-draft';
+/** In-flight checkout attempt, one per shopper. localStorage, not sessionStorage. */
+export const CHECKOUT_ATTEMPT_PREFIX = 'coco36.checkout-attempt';
 /** The remembered delivery PIN (src/lib/delivery.ts). */
 export const PIN_STORAGE_KEY = 'coco36.pincode';
 
@@ -74,6 +81,44 @@ export function clearCheckoutDraft(storage: KeyStore | null | undefined, uid: st
   try { storage.removeItem(checkoutDraftKey(uid)); } catch { /* private mode */ }
 }
 
+export function checkoutAttemptKey(uid: string): string {
+  return `${CHECKOUT_ATTEMPT_PREFIX}:${uid}`;
+}
+
+/** This user's stored checkout attempt, or null when it is missing or malformed. */
+export function readCheckoutAttempt(
+  storage: KeyStore | null | undefined,
+  uid: string | null | undefined,
+): CheckoutAttempt | null {
+  if (!storage || !uid) return null;
+  try {
+    const raw = storage.getItem(checkoutAttemptKey(uid));
+    if (!raw) return null;
+    return parseAttempt(raw);
+  } catch {
+    return null;
+  }
+}
+
+export function writeCheckoutAttempt(
+  storage: KeyStore | null | undefined,
+  uid: string | null | undefined,
+  attempt: CheckoutAttempt,
+): void {
+  if (!storage || !uid) return;
+  try { storage.setItem(checkoutAttemptKey(uid), serialiseAttempt(attempt)); } catch { /* quota / private mode */ }
+}
+
+export function clearCheckoutAttempt(storage: KeyStore | null | undefined, uid: string | null | undefined): void {
+  if (!storage || !uid) return;
+  try { storage.removeItem(checkoutAttemptKey(uid)); } catch { /* private mode */ }
+}
+
+function isShopperKey(key: string): boolean {
+  return key === CHECKOUT_DRAFT_PREFIX || key.startsWith(`${CHECKOUT_DRAFT_PREFIX}:`)
+    || key === CHECKOUT_ATTEMPT_PREFIX || key.startsWith(`${CHECKOUT_ATTEMPT_PREFIX}:`);
+}
+
 /** Remove every checkout draft (any user, plus the old unkeyed one) and the
  *  remembered PIN. Leaves the cart, cookie consent and everything else. */
 export function clearPerUserStorage(local: KeyStore | null | undefined, session: KeyStore | null | undefined): void {
@@ -83,7 +128,7 @@ export function clearPerUserStorage(local: KeyStore | null | undefined, session:
       const drop: string[] = [];
       for (let i = 0; i < store.length; i++) {
         const k = store.key(i);
-        if (k && (k === CHECKOUT_DRAFT_PREFIX || k.startsWith(`${CHECKOUT_DRAFT_PREFIX}:`))) drop.push(k);
+        if (k && isShopperKey(k)) drop.push(k);
       }
       drop.forEach((k) => store.removeItem(k));
     } catch { /* private mode */ }
