@@ -105,10 +105,6 @@ export const Checkout = () => {
   // it. placedAt is when this attempt's order was first placed (R08).
   const attempt = useRef<CheckoutAttempt>({ key: newIdempotencyKey(), signature: '' });
   const submitLock = useRef(false);
-  const freshAttempt = () => {
-    attempt.current = { key: newIdempotencyKey(), signature: '' };
-    clearCheckoutAttempt(browserStores().local, uid);
-  };
 
   // After Razorpay authorises a payment, wait until this customer's order
   // is confirmed (webhook) before saying so. RLS orders_read is own rows.
@@ -169,6 +165,10 @@ export const Checkout = () => {
   const [draftUid, setDraftUid] = useState<string | null>(null);
   const uid = user?.id ?? null;
   const accountEmail = user?.email ?? profile?.email ?? '';
+  const freshAttempt = () => {
+    attempt.current = { key: newIdempotencyKey(), signature: '' };
+    clearCheckoutAttempt(browserStores().local, uid);
+  };
   const resume = useCheckoutResume({
     uid,
     attempt,
