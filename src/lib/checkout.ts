@@ -7,7 +7,9 @@ import { ORDER_STATUS_FLOW, type OrderStatus } from './order-status';
  * order it already made for a key it has seen, so a double-click or a retry
  * after a network error never creates a second order or takes stock twice.
  * Closing the Razorpay window keeps the key, so Pay again returns that order
- * and its Razorpay order while the attempt signature is unchanged. A new key
+ * and its Razorpay order while the attempt signature is unchanged. The same
+ * attempt is stored for the shopper, so a reload, a killed tab, or a UPI app
+ * switch sends that key again instead of placing a second order. A new key
  * is made when the cart, address, payment method, name, or phone changes,
  * when the server refuses the order, or once payment is confirmed.
  */
@@ -33,7 +35,15 @@ export interface CheckoutAttempt {
   placedAt?: number;
   /** Method this key's order was placed with, once create has answered. */
   paymentMethod?: CheckoutPaymentMethod;
+  /** Set once POST /api/orders/create has answered. `amount` is paise. */
+  orderId?: string;
+  orderNumber?: string;
+  amount?: number;
+  /** ISO expiry from the server. A retry must not extend the original hold. */
+  holdExpiresAt?: string;
 }
+
+export { parseAttempt, serialiseAttempt } from './checkoutAttempt';
 
 /** Everything that must match to reuse an idempotency key. */
 export interface AttemptSignatureInput {
@@ -68,6 +78,109 @@ export function attemptSignature(input: AttemptSignatureInput): string {
 export function attemptForCart(attempt: CheckoutAttempt, signature: string): CheckoutAttempt {
   if (attempt.signature && attempt.signature !== signature) return { key: newIdempotencyKey(), signature };
   return { ...attempt, signature };
+}
+
+/**
+ * True once the unpaid hold is over. The server's `holdExpiresAt` wins.
+ * Otherwise the hold is `placedAt` plus `unpaidHoldMinutes`, or the
+ * 30-minute fallback when that value is missing or out of range.
+ * An attempt that has not placed an order yet is not expired.
+ */
+export function attemptExpired(attempt: CheckoutAttempt, now: number, unpaidHoldMinutes?: unknown): boolean {
+  const expiresAt = typeof attempt.holdExpiresAt === 'string' ? Date.parse(attempt.holdExpiresAt) : Number.NaN;
+  if (Number.isFinite(expiresAt)) return now >= expiresAt;
+  if (typeof attempt.placedAt !== 'number' || !Number.isFinite(attempt.placedAt)) return false;
+  return now >= attempt.placedAt + holdMinutes(unpaidHoldMinutes) * 60_000;
+}
+
+export type ResumeDecision = 'confirmed' | 'cancelled' | 'placed' | 'unknown';
+
+/**
+ * What a stored attempt should do once we have read the shopper's own order.
+ * Confirmed or later (including returned) is done. Cancelled is dropped.
+ * A missing row or a status we do not know is unknown: keep the key, show nothing.
+ */
+export function resumeDecision(
+  order: { status?: string | null; cancelReason?: string | null } | null,
+  attempt: CheckoutAttempt | null,
+): ResumeDecision {
+  if (!attempt || !order || typeof order.status !== 'string') return 'unknown';
+  if (order.status === 'cancelled') return 'cancelled';
+  if (order.status === 'placed') return 'placed';
+  if (isOrderConfirmedStatus(order.status)) return 'confirmed';
+  return 'unknown';
+}
+
+export type StoredAttemptPlan =
+  | { action: 'ignore' }
+  | { action: 'clear'; key: string }
+  | { action: 'keep'; attempt: CheckoutAttempt }
+  | { action: 'read'; attempt: CheckoutAttempt };
+
+/** Local decision before any order read. Expired attempts are dropped. */
+export function planStoredAttempt(
+  stored: CheckoutAttempt | null,
+  now: number,
+  unpaidHoldMinutes?: unknown,
+): StoredAttemptPlan {
+  if (!stored) return { action: 'ignore' };
+  if (attemptExpired(stored, now, unpaidHoldMinutes)) return { action: 'clear', key: stored.key };
+  if (!stored.orderId) return { action: 'keep', attempt: stored };
+  return { action: 'read', attempt: stored };
+}
+
+export type OrderResumePlan = 'clear' | 'keep' | 'confirmed' | 'poll' | 'pay-again';
+
+/**
+ * After the order read, and again after the confirm poll. A placed order is
+ * polled before the shopper is told to pay again. `poll` omitted means the
+ * poll has not run yet.
+ */
+export function planOrderResume(
+  order: { status?: string | null; cancelReason?: string | null } | null,
+  attempt: CheckoutAttempt | null,
+  poll?: PaymentPollResult,
+): OrderResumePlan {
+  if (poll === 'confirmed') return 'confirmed';
+  if (poll === 'cancelled') return 'clear';
+  if (poll === 'stopped') return 'keep';
+  if (poll === 'pending') return 'pay-again';
+  const decision = resumeDecision(order, attempt);
+  if (decision === 'confirmed') return 'confirmed';
+  if (decision === 'cancelled') return 'clear';
+  if (decision === 'placed') return 'poll';
+  return 'keep';
+}
+
+/** Copy the create response onto the attempt. Unknown fields, including email, are ignored. */
+export function withCreatedOrder(attempt: CheckoutAttempt, created: Record<string, unknown>): CheckoutAttempt {
+  const next: CheckoutAttempt = { ...attempt };
+  if (typeof created.orderId === 'string' && created.orderId) next.orderId = created.orderId;
+  if (typeof created.orderNumber === 'string' && created.orderNumber) next.orderNumber = created.orderNumber;
+  if (typeof created.amount === 'number' && Number.isInteger(created.amount) && created.amount >= 0) {
+    next.amount = created.amount;
+  }
+  if (typeof created.holdExpiresAt === 'string' && Number.isFinite(Date.parse(created.holdExpiresAt))) {
+    next.holdExpiresAt = created.holdExpiresAt;
+  }
+  return next;
+}
+
+export function unfinishedPaymentNotice(orderNumber: string): string {
+  return `You have an unfinished payment for order ${orderNumber}. Tap Pay again to continue; don't pay twice.`;
+}
+
+/** Take the submit lock. A second call while it is held does not start. */
+export function tryBeginSubmit(held: boolean): { held: boolean; started: boolean } {
+  if (held) return { held: true, started: false };
+  return { held: true, started: true };
+}
+
+export type SubmitExit = 'validation' | 'refusal' | 'error' | 'dismiss' | 'failed' | 'success' | 'modal-open';
+
+/** The lock stays held only while the Razorpay window is open. */
+export function lockHeldAfter(exit: SubmitExit): boolean {
+  return exit === 'modal-open';
 }
 
 /** The create response's payment_method when it is one we know. */
