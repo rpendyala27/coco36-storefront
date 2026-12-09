@@ -67,11 +67,16 @@ describe('clearPerUserStorage (sign-out / account switch)', () => {
     local.setItem(PIN_STORAGE_KEY, '530045');
     local.setItem('coco36.cart', '[{"sizeId":"x"}]');
     local.setItem('coco36.consent', 'granted');
+    local.setItem('coco36.checkout-attempt:a', '{"key":"chk_aaaaaaaa"}');
+    local.setItem('coco36.checkout-attempt', '{}');
+    session.setItem('coco36.checkout-attempt:b', '{"key":"chk_bbbbbbbb"}');
 
     clearPerUserStorage(local, session);
 
     expect([...session.m.keys()]).toEqual(['coco36.scrollCatalog']);
     expect(local.getItem(PIN_STORAGE_KEY)).toBeNull();
+    expect(local.getItem('coco36.checkout-attempt:a')).toBeNull();
+    expect(local.getItem('coco36.checkout-attempt')).toBeNull();
     expect(local.getItem('coco36.cart')).toBe('[{"sizeId":"x"}]');
     expect(local.getItem('coco36.consent')).toBe('granted');
   });
