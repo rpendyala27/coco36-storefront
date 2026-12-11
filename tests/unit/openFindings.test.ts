@@ -112,6 +112,42 @@ describe('F113 postal PIN host', () => {
   });
 });
 
+describe('Split spec v7.5 step 4: CSP names both Supabase projects, functions in bom1', () => {
+  const vercel = JSON.parse(read('vercel.json')) as {
+    regions: string[];
+    headers: { headers: { key: string; value: string }[] }[];
+  };
+  const headers = vercel.headers.flatMap((block) => block.headers);
+  const reports = headers.filter((h) => h.key === 'Content-Security-Policy-Report-Only');
+  const directive = (name: string) =>
+    reports[0].value.split(';').map((part) => part.trim()).find((part) => part.startsWith(`${name} `))?.split(/\s+/) ?? [];
+  const PROD = 'qzlblfizheyujumqqycc.supabase.co';
+  const STAGING = 'hpcuxjgpcugyralhzkcs.supabase.co';
+
+  it('stays one report-only policy, never enforcing', () => {
+    expect(reports).toHaveLength(1);
+    expect(headers.some((h) => h.key === 'Content-Security-Policy')).toBe(false);
+  });
+
+  it('allows production and staging (previews) images', () => {
+    expect(directive('img-src')).toEqual(expect.arrayContaining([`https://${PROD}`, `https://${STAGING}`]));
+  });
+
+  it('allows both projects (https and wss) and the staging admin for calls', () => {
+    expect(directive('connect-src')).toEqual(
+      expect.arrayContaining([
+        `https://${PROD}`, `wss://${PROD}`,
+        `https://${STAGING}`, `wss://${STAGING}`,
+        'https://admin.coco36.com', 'https://staging-admin.coco36.com',
+      ]),
+    );
+  });
+
+  it('runs functions in bom1 only (decision 10)', () => {
+    expect(vercel.regions).toEqual(['bom1']);
+  });
+});
+
 describe('F116 sign-out guard', () => {
   it('ignores a session that comes back while sign-out is in flight', () => {
     const src = read('src/context/AuthContext.tsx');
