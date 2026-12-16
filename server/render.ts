@@ -227,9 +227,9 @@ export async function render(pathname: string, search: string, host: string): Pr
       return withHost(pg(200, productMeta(p, cat.tree, cat.policy), productSnapshot(ctx, p, productCrumbs(p, cat.tree))));
     }
     if (r.kind === 'gone') return withHost(pg(410, goneMeta(), errorSnapshot(ctx, 'gone')));
-    // Production has SUPABASE_SERVICE_ROLE_KEY and 301s a slug whose product
-    // is archived, draft, deleted, or otherwise not active. Preview leaves
-    // that key unset, so the same slug stays 404. The names never enter the HTML.
+    // With SUPABASE_SERVICE_ROLE_KEY, a slug whose product is archived, draft,
+    // deleted, or otherwise not active 301s. Preview needs the staging project's
+    // key; without it the slug stays 404. The names never enter the HTML.
     if (isConcealedProductSlug(segs[1], await loadConcealedProducts())) return redirect('/shop');
     return withHost(pg(404, notFoundMeta(), errorSnapshot(ctx, 'not-found')));
   }
