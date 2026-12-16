@@ -68,9 +68,9 @@ const compact = (select: string) => encodeURIComponent(select.replace(/\s+/g, ''
  * deleted_at only — no prices, suppliers, tax or licence columns. There is
  * no slug column; the renderer slugifies `name` the same way live URLs do.
  *
- * Uses SUPABASE_SERVICE_ROLE_KEY, which is set on Production and intentionally
- * unset on Preview. With no key, loadConcealedProducts() returns [] and an
- * archived slug stays a 404 instead of 301.
+ * Uses SUPABASE_SERVICE_ROLE_KEY, on Production and Preview (Preview needs the
+ * staging project's key). With no key, loadConcealedProducts() returns [] and
+ * an archived slug stays a 404 instead of 301.
  */
 export const CONCEALED_PRODUCTS_PATH =
   'products?select=name,status,deleted_at&or=(status.neq.active,status.is.null,deleted_at.not.is.null)';
@@ -213,8 +213,8 @@ export function resetCatalogCache(): void {
 /**
  * product_claims() rows (product id + claim slug), or null. F14: never called
  * with the anon key (EXECUTE is being revoked from anon/public). Uses
- * SUPABASE_SERVICE_ROLE_KEY when set (Production); with no key (Preview) no
- * request is made and claim badges stay hidden. Does not log the key.
+ * SUPABASE_SERVICE_ROLE_KEY (Preview needs the staging project's key); with no
+ * key no request is made and claim badges stay hidden. Does not log the key.
  */
 async function readClaimRows(): Promise<ClaimRow[] | null> {
   const creds = serviceCredentials(process.env);
@@ -238,7 +238,7 @@ async function readClaimRows(): Promise<ClaimRow[] | null> {
 
 /**
  * Hidden products, for the 301 decision only. Returns [] when the service
- * role key is absent (Preview) or the read fails, so the page stays a 404
+ * role key is absent or the read fails, so the page stays a 404
  * instead of a 500. Does not log the key or the product names.
  */
 export async function loadConcealedProducts(): Promise<ConcealedProduct[]> {
