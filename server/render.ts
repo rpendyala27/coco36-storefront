@@ -29,7 +29,7 @@ import {
 /**
  * Every HTML request on coco36.com lands here (vercel.json rewrites /(.*) to
  * api/render). It decides the REAL HTTP status for the URL — 200, 301 to the
- * canonical URL (or to /shop when Production can see that the product is no
+ * canonical URL (or to /shop when the service-role key shows the product is no
  * longer visible), 404 or 410 — then serves the built SPA shell with that page's
  * <head> and a server-rendered content snapshot injected.
  *
