@@ -123,3 +123,33 @@ describe('business buyers only', () => {
     }
   });
 });
+
+describe('state names and codes (pickup is taxed at the seller state)', () => {
+  const print = (bill: string, shipTo: string, buyer: string | null) => {
+    const html = renderToStaticMarkup(createElement(CreditNoteTemplate, {
+      doc: creditNoteFromRows(HEAD, LINES),
+      seller: { legalName: 'COCO36 Foods Pvt Ltd', addressLine1: '12 Harbour Road', addressLine2: '', city: 'Test City', state: 'Andhra Pradesh', pincode: '500001', gstin: '37AAAAA0000A1Z5', fssaiLicNo: null },
+      customer: { name: 'Alice', email: '', phone: '', gstin: null, line1: '1 Bill Road', line2: '', city: 'BillCity', state: bill, pincode: '500002' },
+      ship: { name: 'Alice', line1: '9 Delivery Lane', line2: '', city: 'ShipCity', state: shipTo, pincode: '500003' },
+      codes: { seller: '37', buyer },
+    }));
+    const text = html.replace(/<[^>]*>/g, '');
+    return {
+      bill: /BillCity, (.*?) — 500002/.exec(text)?.[1],
+      ship: /ShipCity, (.*?) — 500003/.exec(text)?.[1],
+      supply: /Place of supply: (.*?) · /.exec(text)?.[1],
+    };
+  };
+
+  it.each<[string, string, string, string | null, { bill: string; ship: string; supply: string }]>([
+    ['pickup', 'Telangana', 'Telangana', '37', { bill: 'Telangana', ship: 'Telangana', supply: 'Andhra Pradesh (37)' }],
+    ['pickup, billed in the seller state', 'Andhra Pradesh', 'Telangana', '37', { bill: 'Andhra Pradesh', ship: 'Telangana', supply: 'Andhra Pradesh (37)' }],
+    ['ordinary', 'Telangana', 'Telangana', '36', { bill: 'Telangana (36)', ship: 'Telangana (36)', supply: 'Telangana (36)' }],
+    ['ordinary, state typed another way', 'TELANGANA', 'TELANGANA', '36', { bill: 'TELANGANA (36)', ship: 'TELANGANA (36)', supply: 'TELANGANA (36)' }],
+    ['ordinary, billed in another state', 'Karnataka', 'Telangana', '36', { bill: 'Karnataka', ship: 'Telangana (36)', supply: 'Telangana (36)' }],
+    ['no code', 'Telangana', 'Telangana', null, { bill: 'Telangana', ship: 'Telangana', supply: 'Telangana' }],
+    ['unknown code', 'Telangana', 'Telangana', '99', { bill: 'Telangana', ship: 'Telangana', supply: 'Telangana (99)' }],
+  ])('%s', (_n, bill, shipTo, buyer, expected) => {
+    expect(print(bill, shipTo, buyer)).toEqual(expected);
+  });
+});

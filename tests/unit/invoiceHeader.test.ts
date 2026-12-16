@@ -88,22 +88,24 @@ function mockStoreName(value: string | null = 'COCO36 Store') {
   });
 }
 
+const invoiceProps = (settings: InvoiceSettings) => ({
+  invoiceNumber: 'INV-1001',
+  invoiceDate: new Date('2026-11-01T00:00:00+05:30'),
+  orderNumber: 'C36-1001',
+  orderDate: new Date('2026-11-01T00:00:00+05:30'),
+  paymentMethod: 'prepaid',
+  customer: { name: 'Asha Rao', email: 'asha@example.com', phone: '9000000000', gstin: null },
+  ship: { name: 'Asha Rao', line1: '1 Test Lane', line2: '', city: 'Test City', state: 'Test State', pincode: '500001' },
+  breakup: BREAKUP,
+  settings,
+});
+
 function viewHtml(settings: InvoiceSettings): string {
   const ready = sellerHeaderReady(settings.seller);
   const actions = ready
     ? renderToStaticMarkup(createElement(InvoicePrintButton))
     : renderToStaticMarkup(createElement(SellerDetailsUnavailable, { onRetry: () => {} }));
-  const doc = renderToStaticMarkup(createElement(InvoiceTemplate, {
-    invoiceNumber: 'INV-1001',
-    invoiceDate: new Date('2026-11-01T00:00:00+05:30'),
-    orderNumber: 'C36-1001',
-    orderDate: new Date('2026-11-01T00:00:00+05:30'),
-    paymentMethod: 'prepaid',
-    customer: { name: 'Asha Rao', email: 'asha@example.com', phone: '9000000000', gstin: null },
-    ship: { name: 'Asha Rao', line1: '1 Test Lane', line2: '', city: 'Test City', state: 'Test State', pincode: '500001' },
-    breakup: BREAKUP,
-    settings,
-  }));
+  const doc = renderToStaticMarkup(createElement(InvoiceTemplate, invoiceProps(settings)));
   return actions + doc;
 }
 
@@ -224,5 +226,24 @@ describe('customer invoice header', () => {
     expect(settings.seller).toBeNull();
     refusesTaxInvoice(viewHtml(settings));
     expect(console.error).not.toHaveBeenCalled();
+  });
+});
+
+describe('customer invoice place of supply', () => {
+  it.each<[string, string, string | undefined, string]>([
+    ['pickup, taxed at the seller state', 'Telangana', '37', 'Andhra Pradesh (37)'],
+    ['ordinary', 'Telangana', '36', 'Telangana (36)'],
+    ['ordinary, state typed another way', 'TELANGANA', '36', 'TELANGANA (36)'],
+    ['no code', 'Telangana', undefined, 'Telangana'],
+    ['unknown code', 'Telangana', '99', 'Telangana (99)'],
+  ])('%s', async (_n, state, buyerStateCode, expected) => {
+    rpc.mockResolvedValue({ data: HEADER, error: null });
+    const text = renderToStaticMarkup(createElement(InvoiceTemplate, {
+      ...invoiceProps(await loadInvoiceSettings()),
+      ship: { name: 'Asha Rao', line1: '1 Test Lane', line2: '', city: 'ShipCity', state, pincode: '500003' },
+      breakup: { ...BREAKUP, buyerStateCode },
+    })).replace(/<[^>]*>/g, '');
+    expect(/Place of Supply: (.*?) · /.exec(text)?.[1]).toBe(expected);
+    expect(text).toContain(`ShipCity, ${state} — 500003`);
   });
 });
