@@ -14,8 +14,8 @@ export type BuyerSnapshot = { name: string | null; gstin: string | null; state: 
 
 /**
  * The buyer frozen on the invoice when it was issued, or null on an older
- * invoice with none. A snapshot with no GSTIN means the buyer gave none: use it
- * as it is. Same rule as buyerSnapshot in coco36-next lib/invoices/load.ts.
+ * invoice with none. A snapshot with no GSTIN is used as it is: that invoice was
+ * issued without one. Same rule as buyerSnapshot in coco36-next lib/invoices/load.ts.
  */
 export function buyerSnapshot(row: { buyer_name?: unknown; buyer_gstin?: unknown; buyer_state?: unknown; buyer_state_code?: unknown }): BuyerSnapshot | null {
   const t = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : null);

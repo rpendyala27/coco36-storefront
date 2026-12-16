@@ -99,8 +99,8 @@ const NO_SNAPSHOT = { buyer_name: null, buyer_gstin: null, buyer_state: null, bu
 const invoice = (number: string, status: 'issued' | 'cancelled', extra: Record<string, unknown> = {}) => ({
   id: number, invoice_number: number, issued_at: '2026-12-10T06:00:00Z', status, gst_breakup: breakup('37'), ...NO_SNAPSHOT, ...extra,
 });
-const note = (id: string, number: string, invoiceNumber: string) => ({
-  id, credit_note_number: number, issued_at: '2026-12-12T06:00:00Z', status: 'issued', is_test: true, reason: 'Goods returned', order_id: ORDER_ID, order_number: 'SO-0001',
+const note = (id: string, number: string, invoiceNumber: string, status: 'issued' | 'cancelled' = 'issued') => ({
+  id, credit_note_number: number, issued_at: '2026-12-12T06:00:00Z', status, is_test: true, reason: 'Goods returned', order_id: ORDER_ID, order_number: 'SO-0001',
   invoice_number: invoiceNumber, invoice_date: '2026-12-10T06:00:00Z', taxable_paise: 1000, cgst_paise: 25, sgst_paise: 25, igst_paise: 0, total_paise: 1050,
 });
 
@@ -219,6 +219,9 @@ describe('credit notes follow the invoice they name', () => {
     expect(page).toContain('CN-1');
     expect(page).toContain(FROZEN_GSTIN);
     expect(page).not.toContain(ADDRESS_GSTIN);
+    // The same buyer as on that invoice, not the profile as edited later.
+    expect(page).toContain('Frozen Traders');
+    expect(page).not.toContain('Profile Name');
   });
 
   it('a snapshot without a GSTIN hides the note even if the address has one, and reads no notes', async () => {
@@ -234,7 +237,9 @@ describe('credit notes follow the invoice they name', () => {
     for (const embed of [invoice('INV-1', 'issued'), [invoice('INV-1', 'issued')]]) {
       setOrder(embed, withAddressGstin);
       expect(await open(AccountOrderDetail)).toContain(noteLink('cn1'));
-      expect(await open(AccountCreditNote)).toContain(ADDRESS_GSTIN);
+      const page = await open(AccountCreditNote);
+      expect(page).toContain(ADDRESS_GSTIN);
+      expect(page).toContain('Profile Name');
       setOrder(embed);
       expect(await open(AccountOrderDetail)).not.toContain(noteLink('cn1'));
       expect(await open(AccountCreditNote)).toContain('Credit note not available here');
@@ -242,20 +247,27 @@ describe('credit notes follow the invoice they name', () => {
   });
 
   it('a note on a cancelled invoice keeps that invoice\'s state code and GSTIN, not the new one\'s', async () => {
-    db.notes = [note('cn1', 'CN-1', 'INV-OLD')];
-    setOrder([invoice('INV-NEW', 'issued', { ...business, buyer_gstin: PROFILE_GSTIN, gst_breakup: breakup('37') }), invoice('INV-OLD', 'cancelled', business)]);
+    db.notes = [note('cn1', 'CN-1', 'INV-OLD', 'cancelled')];
+    setOrder([invoice('INV-NEW', 'issued', { ...business, buyer_name: 'New Traders', buyer_gstin: PROFILE_GSTIN, gst_breakup: breakup('37') }), invoice('INV-OLD', 'cancelled', business)]);
     const page = await open(AccountCreditNote);
     expect(page).toContain('Test State (29)');
     expect(page).toContain(FROZEN_GSTIN);
     expect(page).not.toContain(PROFILE_GSTIN);
+    expect(page).toContain('Frozen Traders');
+    expect(page).not.toContain('New Traders');
   });
 
-  it('the order page decides note by note, so a link never opens a refusal', async () => {
-    db.notes = [note('cn1', 'CN-1', 'INV-OLD'), note('cn2', 'CN-2', 'INV-NEW')];
+  it('the order page and the note page decide note by note, so a link never opens a refusal', async () => {
+    db.notes = [note('cn1', 'CN-1', 'INV-OLD', 'cancelled'), note('cn2', 'CN-2', 'INV-NEW')];
     setOrder([invoice('INV-OLD', 'cancelled', business), invoice('INV-NEW', 'issued', consumer)]);
     const page = await open(AccountOrderDetail);
     expect(page).toContain(noteLink('cn1'));
     expect(page).not.toContain(noteLink('cn2'));
+    expect(page).toContain('Credit note (cancelled)');
+    // The fake database answers a one-row read with the first note.
+    expect(await open(AccountCreditNote)).toContain('CN-1');
+    db.notes = [note('cn2', 'CN-2', 'INV-NEW')];
+    expect(await open(AccountCreditNote)).toContain('Credit note not available here');
   });
 });
 
@@ -281,7 +293,10 @@ describe('invoice columns', () => {
     }
   });
 
-  it('nothing reads the invoices table directly, where this check would not see the columns', () => {
-    for (const { file, text } of sources) expect(text, file).not.toMatch(/from\(\s*['"`]invoices['"`]/);
+  it('nothing reads invoices any other way, where this check would not see the columns', () => {
+    // The table by name (from, q), a REST url, or an embed through credit_notes.invoice_id.
+    const direct = /['"`]invoices['"`?]|\/v1\/invoices\b|\binvoice_id(?:![\w!]+)?\s*\(/;
+    for (const read of ["q(client, 'invoices')", "rest(env, 'invoices?select=*')", 'invoice:invoice_id(*)', 'invoice_id!inner(*)', '/rest/v1/invoices?select=*']) expect(read).toMatch(direct);
+    for (const { file, text } of sources) expect(text, file).not.toMatch(direct);
   });
 });

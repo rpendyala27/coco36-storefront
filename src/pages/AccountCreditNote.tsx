@@ -8,7 +8,7 @@ import { creditNoteGstin, creditNoteInvoice, loadOwnCreditNote, showCreditNotes,
 import { creditNoteReconciles, type CreditNoteDoc } from '../lib/credit-note-types';
 import { InvoicePrintButton, SellerDetailsUnavailable } from '../components/InvoiceTemplate';
 import { CreditNoteTemplate } from '../components/CreditNoteTemplate';
-import type { Embed } from '../lib/invoices';
+import { buyerSnapshot, type Embed } from '../lib/invoices';
 import type { InvoiceSettings } from '../lib/invoice-types';
 
 type Party = { name?: string | null; email?: string | null; phone?: string | null; gstin?: string | null };
@@ -65,14 +65,17 @@ export const AccountCreditNote = () => {
       const bill = one(row?.bill);
       setDoc(note);
       const ship = one(row?.ship) ?? {};
-      const breakup = creditNoteInvoice(row?.invoice, note.invoiceNumber)?.gst_breakup;
-      // State codes as on that invoice (place of supply = buyer); seller falls back to the GSTIN prefix.
+      const invoice = creditNoteInvoice(row?.invoice, note.invoiceNumber);
+      const breakup = invoice?.gst_breakup;
+      // Buyer name and state codes as on that invoice (place of supply = buyer); seller falls back to the GSTIN prefix.
       const sellerGstin = chrome.seller?.gstin ?? '';
       const codes = {
         seller: breakup?.sellerStateCode ?? (/^[0-9]{2}/.test(sellerGstin) ? sellerGstin.slice(0, 2) : null),
         buyer:  breakup?.buyerStateCode ?? null,
       };
-      setParty(row ? { customer: { ...(one(row.customer) ?? {}), gstin }, addr: (bill && bill.line1 ? bill : ship), ship, codes } : null);
+      const customer = one(row?.customer) ?? {};
+      const name = buyerSnapshot(invoice ?? {})?.name ?? customer.name;
+      setParty(row ? { customer: { ...customer, name, gstin }, addr: (bill && bill.line1 ? bill : ship), ship, codes } : null);
       setSettings(chrome);
       setLoading(false);
     })().catch(() => setLoading(false));

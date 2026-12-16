@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { loadOwnCreditNote, loadOwnCreditNotes, orderBillGstin, showCreditNotes } from '../../src/lib/creditNotes';
 import { CreditNoteTemplate } from '../../src/components/CreditNoteTemplate';
-import { creditNoteFromRows } from '../../src/lib/credit-note-types';
+import { CREDIT_NOTE_COLUMNS, creditNoteFromRows } from '../../src/lib/credit-note-types';
 
 /**
  * P25 · the shopper's credit notes: read with their own session (RLS), never
@@ -51,6 +51,8 @@ describe('reads', () => {
       { id: 'cn1', number: 'TEST-CNW2627-00001', issuedAt: HEAD.issued_at, totalPaise: 1100, cancelled: false },
     ]);
     expect(calls[0]).toMatchObject({ table: 'credit_notes', eq: [['order_id', 'o1']] });
+    // A misspelt column is an error from the database, and then no note is listed.
+    expect(CREDIT_NOTE_COLUMNS.split(', ')).toEqual(expect.arrayContaining(calls[0].select!.split(', ')));
   });
 
   it('a failed read (migration not applied, RLS) shows no credit note', async () => {
