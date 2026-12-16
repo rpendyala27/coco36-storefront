@@ -4,6 +4,7 @@ import {
   creditNoteFromRows,
   type CreditNoteDoc,
 } from './credit-note-types';
+import { buyerSnapshot, invoiceRows, type Embed } from './invoices';
 
 /**
  * P25 · the shopper's own GST credit notes. Reads go through the shopper's
@@ -23,14 +24,12 @@ export type CreditNoteClient = { from: (table: string) => unknown };
 const q = (client: CreditNoteClient, table: string) => client.from(table) as Query;
 
 /**
- * Credit notes are shown only to business buyers: the order's billing address
- * carried a GSTIN (Rohan, 27 Nov). Retail buyers see their refund status and
- * can ask support for a copy. Known gap: the GSTIN is read from the saved
- * billing address, not frozen on the invoice; post-launch the invoice
- * snapshots the buyer GSTIN and this check moves to that value.
+ * Credit notes are shown only to business buyers: the buyer had a GSTIN
+ * (Rohan, 27 Nov). Retail buyers see their refund status and can ask support
+ * for a copy. The GSTIN comes from creditNoteGstin below.
  */
-export function showCreditNotes(billGstin: unknown): boolean {
-  return typeof billGstin === 'string' && /^[0-9]{2}[A-Z0-9]{13}$/.test(billGstin.trim().toUpperCase());
+export function showCreditNotes(gstin: unknown): boolean {
+  return typeof gstin === 'string' && /^[0-9]{2}[A-Z0-9]{13}$/.test(gstin.trim().toUpperCase());
 }
 
 /** The order's billing-address GSTIN from an orders row with `bill:addresses!bill_address_id(gstin)`. */
@@ -40,16 +39,38 @@ export function orderBillGstin(row: { bill?: unknown } | null | undefined): stri
   return typeof g === 'string' && g.trim() ? g.trim() : null;
 }
 
+export type NoteInvoice = {
+  invoice_number?: unknown;
+  buyer_name?: unknown; buyer_gstin?: unknown; buyer_state?: unknown; buyer_state_code?: unknown;
+  gst_breakup?: { sellerStateCode?: string; buyerStateCode?: string } | null;
+};
+
+/** The invoice a credit note names (issued or cancelled since). */
+export function creditNoteInvoice<T extends NoteInvoice>(embed: Embed<T>, invoiceNumber: string): T | null {
+  return invoiceRows(embed).find((row) => row.invoice_number === invoiceNumber) ?? null;
+}
+
+/**
+ * The buyer GSTIN for a credit note: the one frozen on the invoice it names,
+ * even when that is empty. An older invoice with no snapshot: the order's
+ * billing address.
+ */
+export function creditNoteGstin(row: { bill?: unknown; invoice?: Embed<NoteInvoice> } | null | undefined, invoiceNumber: string): string | null {
+  const buyer = buyerSnapshot(creditNoteInvoice(row?.invoice, invoiceNumber) ?? {});
+  return buyer ? buyer.gstin : orderBillGstin(row);
+}
+
 export type OwnCreditNote = { id: string; number: string; issuedAt: string; totalPaise: number; cancelled: boolean };
 
-export async function loadOwnCreditNotes(client: CreditNoteClient, orderId: string): Promise<OwnCreditNote[]> {
+/** The order's credit notes; `shows` picks them by the invoice number each one names. */
+export async function loadOwnCreditNotes(client: CreditNoteClient, orderId: string, shows: (invoiceNumber: string) => boolean = () => true): Promise<OwnCreditNote[]> {
   try {
     const { data, error } = await q(client, 'credit_notes')
-      .select('id, credit_note_number, issued_at, total_paise, status')
+      .select('id, credit_note_number, issued_at, total_paise, status, invoice_number')
       .eq('order_id', orderId)
       .order('issued_at', { ascending: true });
     if (error || !Array.isArray(data)) return [];
-    return (data as Record<string, unknown>[]).map((r) => ({
+    return (data as Record<string, unknown>[]).filter((r) => shows(String(r.invoice_number ?? ''))).map((r) => ({
       id:         String(r.id),
       number:     String(r.credit_note_number ?? ''),
       issuedAt:   String(r.issued_at ?? ''),

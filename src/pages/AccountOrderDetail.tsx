@@ -11,7 +11,8 @@ import { customerOrderHeadline } from '../lib/orderHeadline';
 import { loadOwnSettlementLines } from '../lib/accountSettlement';
 import type { SettlementCopy } from '../lib/refundCopy';
 import { OrderStatusNotes } from '../components/OrderStatusNotes';
-import { loadOwnCreditNotes, orderBillGstin, showCreditNotes, type OwnCreditNote } from '../lib/creditNotes';
+import { creditNoteGstin, loadOwnCreditNotes, showCreditNotes, type NoteInvoice, type OwnCreditNote } from '../lib/creditNotes';
+import { currentInvoice, invoiceRows } from '../lib/invoices';
 
 interface OrderDetail {
   id:             string;
@@ -109,7 +110,7 @@ export const AccountOrderDetail = () => {
           ),
           shipping:addresses!ship_address_id ( name, line1, line2, city, state, pincode ),
           shipment:shipments ( awb, courier, status ),
-          invoice:invoices ( id ),
+          invoice:invoices ( id, status, invoice_number, buyer_name, buyer_gstin, buyer_state, buyer_state_code ),
           bill:addresses!bill_address_id ( gstin )
         `)
         .eq('id', id)
@@ -125,12 +126,15 @@ export const AccountOrderDetail = () => {
           ...row,
           cancel_reason: typeof row.cancel_reason === 'string' ? row.cancel_reason : null,
           shipment: Array.isArray(row.shipment) ? row.shipment[0] ?? null : row.shipment ?? null,
-          has_invoice: Array.isArray(row.invoice) ? row.invoice.length > 0 : !!row.invoice,
+          has_invoice: currentInvoice(row.invoice) !== null,
         };
         setOrder(next);
-        // P25: GST credit notes (own session, RLS), only for a business order:
-        // its billing address carried a GSTIN. A failed read shows none.
-        if (showCreditNotes(orderBillGstin(row))) setCreditNotes(await loadOwnCreditNotes(supabase, next.id));
+        // P25: GST credit notes (own session, RLS), only for a business buyer:
+        // each note by the GSTIN on the invoice it names. A failed read shows none.
+        const shows = (invoiceNumber: string) => showCreditNotes(creditNoteGstin(row, invoiceNumber));
+        if (invoiceRows<NoteInvoice>(row.invoice).some((i) => shows(String(i.invoice_number)))) {
+          setCreditNotes(await loadOwnCreditNotes(supabase, next.id, shows));
+        }
         if (next.status === 'cancelled') {
           try {
             const lines = await loadOwnSettlementLines(supabase, [{
