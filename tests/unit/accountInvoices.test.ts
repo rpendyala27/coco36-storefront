@@ -250,7 +250,7 @@ describe('credit notes follow the invoice they name', () => {
     db.notes = [note('cn1', 'CN-1', 'INV-OLD', 'cancelled')];
     setOrder([invoice('INV-NEW', 'issued', { ...business, buyer_name: 'New Traders', buyer_gstin: PROFILE_GSTIN, gst_breakup: breakup('37') }), invoice('INV-OLD', 'cancelled', business)]);
     const page = await open(AccountCreditNote);
-    expect(page).toContain('Test State (29)');
+    expect(page).toContain('Karnataka (29)');
     expect(page).toContain(FROZEN_GSTIN);
     expect(page).not.toContain(PROFILE_GSTIN);
     expect(page).toContain('Frozen Traders');
