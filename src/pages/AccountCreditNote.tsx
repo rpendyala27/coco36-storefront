@@ -4,10 +4,11 @@ import { ArrowLeft } from 'lucide-react';
 import { AuthPending, useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
 import { loadInvoiceSettings, sellerHeaderReady } from '../lib/invoiceHeader';
-import { loadOwnCreditNote, orderBillGstin, showCreditNotes } from '../lib/creditNotes';
+import { creditNoteGstin, creditNoteInvoice, loadOwnCreditNote, showCreditNotes, type NoteInvoice } from '../lib/creditNotes';
 import { creditNoteReconciles, type CreditNoteDoc } from '../lib/credit-note-types';
 import { InvoicePrintButton, SellerDetailsUnavailable } from '../components/InvoiceTemplate';
 import { CreditNoteTemplate } from '../components/CreditNoteTemplate';
+import type { Embed } from '../lib/invoices';
 import type { InvoiceSettings } from '../lib/invoice-types';
 
 type Party = { name?: string | null; email?: string | null; phone?: string | null; gstin?: string | null };
@@ -44,17 +45,16 @@ export const AccountCreditNote = () => {
             customer:customers(name, email, phone, gstin),
             bill:addresses!bill_address_id(name, line1, line2, city, state, pincode, gstin),
             ship:addresses!ship_address_id(name, line1, line2, city, state, pincode),
-            invoice:invoices(gst_breakup)`)
+            invoice:invoices(invoice_number, status, gst_breakup, buyer_name, buyer_gstin, buyer_state, buyer_state_code)`)
           .eq('id', id)
           .eq('customer_id', user.id)
           .maybeSingle(),
         loadInvoiceSettings().catch(() => ({ seller: null, storeName: 'COCO36' })),
       ]);
-      type Breakup = { sellerStateCode?: string; buyerStateCode?: string };
-      const row = (orderRes.data ?? null) as { customer?: Party | Party[]; bill?: Addr | Addr[]; ship?: Addr | Addr[]; invoice?: { gst_breakup?: Breakup } | { gst_breakup?: Breakup }[] } | null;
-      // Business orders only (billing address carried a GSTIN); others ask support.
-      const gstin = orderBillGstin(row);
-      if (!showCreditNotes(gstin)) {
+      const row = (orderRes.data ?? null) as { customer?: Party | Party[]; bill?: Addr | Addr[]; ship?: Addr | Addr[]; invoice?: Embed<NoteInvoice> } | null;
+      // Business buyers only (a GSTIN on the invoice this note names); others ask support.
+      const gstin = note && creditNoteGstin(row, note.invoiceNumber);
+      if (!note || !showCreditNotes(gstin)) {
         setDoc(null);
         setParty(null);
         setSettings(chrome);
@@ -65,8 +65,8 @@ export const AccountCreditNote = () => {
       const bill = one(row?.bill);
       setDoc(note);
       const ship = one(row?.ship) ?? {};
-      const breakup = one(row?.invoice)?.gst_breakup;
-      // State codes as on the original invoice (place of supply = buyer); seller falls back to the GSTIN prefix.
+      const breakup = creditNoteInvoice(row?.invoice, note.invoiceNumber)?.gst_breakup;
+      // State codes as on that invoice (place of supply = buyer); seller falls back to the GSTIN prefix.
       const sellerGstin = chrome.seller?.gstin ?? '';
       const codes = {
         seller: breakup?.sellerStateCode ?? (/^[0-9]{2}/.test(sellerGstin) ? sellerGstin.slice(0, 2) : null),

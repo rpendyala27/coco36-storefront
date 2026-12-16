@@ -5,6 +5,7 @@ import { AuthPending, useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
 import { loadInvoiceSettings, sellerHeaderReady } from '../lib/invoiceHeader';
 import { InvoicePrintButton, InvoiceTemplate, SellerDetailsUnavailable } from '../components/InvoiceTemplate';
+import { buyerSnapshot, currentInvoice, type Embed } from '../lib/invoices';
 import type { InvoiceBreakup, InvoiceSettings } from '../lib/invoice-types';
 import { INVOICE_CANCELLED_NONE, INVOICE_CANCELLED_NOTE, INVOICE_NOT_YET } from '../content/accountCopy';
 
@@ -13,6 +14,11 @@ interface InvoiceRow {
   invoice_number: string;
   issued_at:      string;
   gst_breakup:    InvoiceBreakup;
+  status:         string;
+  buyer_name:       string | null;
+  buyer_gstin:      string | null;
+  buyer_state:      string | null;
+  buyer_state_code: string | null;
 }
 
 interface OrderRow {
@@ -23,7 +29,7 @@ interface OrderRow {
   placed_at:      string;
   customer:       { name: string; email: string; phone: string | null; gstin: string | null } | null;
   ship:           { name: string; line1: string; line2: string | null; city: string; state: string; pincode: string } | null;
-  invoice:        InvoiceRow[] | InvoiceRow | null;
+  invoice:        Embed<InvoiceRow>;
 }
 
 /**
@@ -43,7 +49,8 @@ interface OrderRow {
  * The invoice is issued when the order ships (P22a-1, invoice at AWB). Before
  * that, or for an order cancelled before it shipped, there is no invoice and
  * the page says so instead of a confusing 404. A cancelled order that does
- * have an invoice keeps it, with a note above it.
+ * have an invoice keeps it, with a note above it. A cancelled invoice is never
+ * shown: only the issued one (admin P25r can cancel and reissue).
  */
 export const AccountInvoice = () => {
   const { id } = useParams<{ id: string }>();
@@ -73,7 +80,7 @@ export const AccountInvoice = () => {
             id, order_number, status, payment_method, placed_at,
             customer:customers(name, email, phone, gstin),
             ship:addresses!ship_address_id(name, line1, line2, city, state, pincode),
-            invoice:invoices(id, invoice_number, issued_at, gst_breakup)
+            invoice:invoices(id, invoice_number, issued_at, gst_breakup, status, buyer_name, buyer_gstin, buyer_state, buyer_state_code)
           `)
           .eq('id', id)
           .eq('customer_id', user.id)
@@ -128,7 +135,7 @@ export const AccountInvoice = () => {
     );
   }
 
-  const invoice = Array.isArray(order.invoice) ? order.invoice[0] ?? null : order.invoice;
+  const invoice = currentInvoice(order.invoice);
   const canPrint = sellerHeaderReady(settings.seller);
 
   const cancelled = order.status === 'cancelled';
@@ -156,6 +163,8 @@ export const AccountInvoice = () => {
   }
 
   // ── Invoice ready ──────────────────────────────────────────────────────
+  // Null on an invoice issued before the snapshot: print the profile, as then.
+  const buyer = buyerSnapshot(invoice);
   return (
     <>
       {/* Toolbar — hidden on print */}
@@ -192,10 +201,10 @@ export const AccountInvoice = () => {
           orderDate={new Date(order.placed_at)}
           paymentMethod={order.payment_method}
           customer={{
-            name:  order.customer?.name  ?? '',
+            name:  buyer?.name ?? order.customer?.name ?? '',
             email: order.customer?.email ?? '',
             phone: order.customer?.phone ?? '',
-            gstin: order.customer?.gstin ?? null,
+            gstin: buyer ? buyer.gstin : order.customer?.gstin ?? null,
           }}
           ship={{
             name:    order.ship?.name    ?? '',

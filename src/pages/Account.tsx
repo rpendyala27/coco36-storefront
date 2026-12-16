@@ -7,6 +7,7 @@ import { AuthPending, useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
 import { formatMoney } from '../lib/currency';
 import { formatIndiaDate } from '../lib/indiaDate';
+import { currentInvoice } from '../lib/invoices';
 import { customerStatusLabel } from '../lib/orderHeadline';
 import { getOrderStatusMeta } from '../lib/order-status';
 import { loadOwnSettlementLines } from '../lib/accountSettlement';
@@ -110,7 +111,7 @@ export const Account = () => {
     (async () => {
       const { data, error } = await supabase
         .from('orders')
-        .select('id, order_number, status, total_paise, placed_at, payment_method, cancel_reason, order_items(id), invoice:invoices(id)')
+        .select('id, order_number, status, total_paise, placed_at, payment_method, cancel_reason, order_items(id), invoice:invoices(id, status)')
         .eq('customer_id', user.id)
         .order('placed_at', { ascending: false })
         .limit(50);
@@ -125,7 +126,7 @@ export const Account = () => {
           payment_method: o.payment_method,
           cancel_reason:  typeof o.cancel_reason === 'string' ? o.cancel_reason : null,
           item_count:     o.order_items?.length ?? 0,
-          has_invoice:    Array.isArray(o.invoice) ? o.invoice.length > 0 : !!o.invoice,
+          has_invoice:    currentInvoice(o.invoice) !== null,
         }));
         setOrders(rows);
         const cancelled = rows.filter((o) => o.status === 'cancelled');
