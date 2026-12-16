@@ -3,6 +3,7 @@ import type { InvoiceBreakup, InvoiceSeller, InvoiceSettings } from '../lib/invo
 import { sellerHeaderReady } from '../lib/invoiceHeader';
 import { INVOICE_FOOTER } from '../content/accountCopy';
 import { formatIndiaDate } from '../lib/indiaDate';
+import { placeOfSupplyName } from '../lib/gst-states';
 
 /**
  * Customer-facing invoice template.
@@ -86,7 +87,7 @@ export function InvoiceTemplate({
             {ship.city}, {ship.state} — {ship.pincode}
           </p>
           <p className="text-xs text-gray-500 mt-2">
-            Place of Supply: <span className="font-bold">{ship.state}{breakup.buyerStateCode ? ` (${breakup.buyerStateCode})` : ''}</span>
+            Place of Supply: <span className="font-bold">{placeOfSupplyName(ship.state, breakup.buyerStateCode)}{breakup.buyerStateCode ? ` (${breakup.buyerStateCode})` : ''}</span>
             {' · '}
             {breakup.isIntraState ? 'Intra-state (CGST+SGST)' : 'Inter-state (IGST)'}
           </p>
