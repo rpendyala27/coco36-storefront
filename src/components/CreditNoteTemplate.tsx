@@ -33,8 +33,8 @@ export function CreditNoteTemplate({ doc, seller, customer, ship, codes }: {
   doc: CreditNoteDoc; seller: InvoiceSeller; customer: CreditNoteRecipient; ship: CreditNoteAddress; codes: CreditNoteStateCodes;
 }) {
   const intra = creditNoteIsIntraState(doc);
-  // Ship-to state code: the buyer code when it is that state's own (on a pickup it is the seller state's).
-  const shipCode = gstStateCode(ship.state) === codes.buyer ? codes.buyer : null;
+  // Ship-to state code: that state's own, not codes.buyer (on a pickup, the seller state's). None when the invoice has no codes.
+  const shipCode = codes.buyer ? gstStateCode(ship.state) : null;
   // Bill-to state code: the same one when billing and delivery are in the same state.
   const customerCode = customer.state && customer.state === ship.state ? shipCode : null;
   const place = [seller.city, seller.state].filter(Boolean).join(', ') + (seller.pincode ? ` — ${seller.pincode}` : '');

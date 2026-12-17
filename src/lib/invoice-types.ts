@@ -38,7 +38,7 @@ export interface InvoiceBreakup {
   isIntraState:        boolean;
   sellerState:         string;
   buyerState:          string;
-  /** GST state codes (place of supply = buyer). Invoices since Phase 1. */
+  /** GST state codes (buyer = place of supply; on a pickup, the seller state). Invoices since Phase 1. */
   sellerStateCode?:    string;
   buyerStateCode?:     string;
   lines:               GstLine[];

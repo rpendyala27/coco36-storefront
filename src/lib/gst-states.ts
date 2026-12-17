@@ -6,8 +6,9 @@
  * supabase/migrations/20261103052358_phase1_tax_data_and_product_guards.sql.
  * tests/db/gst-state-code.test.ts checks every alias here against the SQL.
  *
- * ⚠️ MIRROR: coco36-storefront/src/lib/gst-states.ts is a byte-identical copy.
- * Edit both together.
+ * ⚠️ MIRROR: coco36-next/lib/tax/states.ts (canonical; the SQL and its test are
+ * there) and coco36-storefront/src/lib/gst-states.ts are byte-identical. Edit
+ * both together.
  */
 
 export const GST_STATES: Record<string, { name: string; aliases: string[] }> = {
