@@ -4,6 +4,7 @@ import { GST_STATES, gstStateCode, placeOfSupplyName } from '../../src/lib/gst-s
 /** Copy of admin lib/tax/states.ts, which is checked against the SQL there. */
 describe('GST state table', () => {
   it('finds every state by code, name and alias, and no alias twice', () => {
+    expect(Object.keys(GST_STATES)).toHaveLength(36);
     for (const [code, { name, aliases }] of Object.entries(GST_STATES)) {
       for (const s of [code, name, name.toUpperCase(), ...aliases]) expect(gstStateCode(s)).toBe(code);
     }

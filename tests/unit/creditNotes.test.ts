@@ -142,13 +142,13 @@ describe('state names and codes (pickup is taxed at the seller state)', () => {
   };
 
   it.each<[string, string, string, string | null, { bill: string; ship: string; supply: string }]>([
-    ['pickup', 'Telangana', 'Telangana', '37', { bill: 'Telangana', ship: 'Telangana', supply: 'Andhra Pradesh (37)' }],
-    ['pickup, billed in the seller state', 'Andhra Pradesh', 'Telangana', '37', { bill: 'Andhra Pradesh', ship: 'Telangana', supply: 'Andhra Pradesh (37)' }],
+    ['pickup', 'Telangana', 'Telangana', '37', { bill: 'Telangana (36)', ship: 'Telangana (36)', supply: 'Andhra Pradesh (37)' }],
+    ['pickup, billed in the seller state', 'Andhra Pradesh', 'Telangana', '37', { bill: 'Andhra Pradesh', ship: 'Telangana (36)', supply: 'Andhra Pradesh (37)' }],
     ['ordinary', 'Telangana', 'Telangana', '36', { bill: 'Telangana (36)', ship: 'Telangana (36)', supply: 'Telangana (36)' }],
     ['ordinary, state typed another way', 'TELANGANA', 'TELANGANA', '36', { bill: 'TELANGANA (36)', ship: 'TELANGANA (36)', supply: 'TELANGANA (36)' }],
     ['ordinary, billed in another state', 'Karnataka', 'Telangana', '36', { bill: 'Karnataka', ship: 'Telangana (36)', supply: 'Telangana (36)' }],
     ['no code', 'Telangana', 'Telangana', null, { bill: 'Telangana', ship: 'Telangana', supply: 'Telangana' }],
-    ['unknown code', 'Telangana', 'Telangana', '99', { bill: 'Telangana', ship: 'Telangana', supply: 'Telangana (99)' }],
+    ['unknown code', 'Telangana', 'Telangana', '99', { bill: 'Telangana (36)', ship: 'Telangana (36)', supply: 'Telangana (99)' }],
   ])('%s', (_n, bill, shipTo, buyer, expected) => {
     expect(print(bill, shipTo, buyer)).toEqual(expected);
   });
