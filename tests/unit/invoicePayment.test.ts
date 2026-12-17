@@ -103,6 +103,8 @@ describe('GET /api/account/invoice-payment', () => {
     const ordersRead = new URL(calls.find((c) => c.includes('/rest/v1/orders?'))!);
     expect(ordersRead.searchParams.get('select')).toBe('id');
     expect(ordersRead.searchParams.get('customer_id')).toBe(`eq.${USER}`);
+    // As RLS customers_read_own_orders: a deleted order is not theirs to read.
+    expect(ordersRead.searchParams.get('deleted_at')).toBe('is.null');
     const paymentsRead = new URL(calls.find((c) => c.includes('/rest/v1/payments?'))!);
     expect(paymentsRead.searchParams.get('select')).toBe('gateway,method,status');
     expect(paymentsRead.searchParams.get('order_id')).toBe(`eq.${OWN}`);

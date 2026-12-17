@@ -63,7 +63,7 @@ export async function handleAccountInvoicePayment(req: InvoicePaymentRequest): P
     const id = encodeURIComponent(orderId);
     const orders = await rest(
       req.env,
-      `orders?select=id&id=eq.${id}&customer_id=eq.${encodeURIComponent(userId)}`,
+      `orders?select=id&id=eq.${id}&customer_id=eq.${encodeURIComponent(userId)}&deleted_at=is.null`,
       fetchImpl,
     );
     const owned = Array.isArray(orders) && orders.some((row) => (row as { id?: unknown } | null)?.id === orderId);
