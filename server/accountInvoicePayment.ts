@@ -10,6 +10,7 @@
 import type { InvoicePayment } from '../src/lib/invoicePaymentLabel.js';
 import { serviceCredentials, type ServiceEnv } from './notifyStore.js';
 import { userIdFromBearer } from './accountRefunds.js';
+import { reportServerException } from './sentry.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -22,7 +23,7 @@ async function rest(env: ServiceEnv, path: string, fetchImpl: typeof fetch): Pro
   const res = await fetchImpl(`${creds.url}/rest/v1/${path}`, {
     headers: { apikey: creds.key, Authorization: `Bearer ${creds.key}`, Accept: 'application/json' },
   });
-  if (!res.ok) throw new Error('postgrest');
+  if (!res.ok) throw new Error(`account/invoice-payment: PostgREST ${res.status}`);
   return res.json();
 }
 
@@ -46,12 +47,18 @@ type Result =
   | { status: 400 | 401 | 404 | 503; body: { error: string } };
 
 export async function handleAccountInvoicePayment(req: InvoicePaymentRequest): Promise<Result> {
-  const orderId = req.orderId ?? '';
-  if (!UUID.test(orderId)) return { status: 400, body: { error: 'Check the order and try again.' } };
+  const raw = req.orderId ?? '';
+  if (!UUID.test(raw)) return { status: 400, body: { error: 'Check the order and try again.' } };
   const fetchImpl = req.fetchImpl ?? fetch;
   const userId = await userIdFromBearer(req.authorization, req.env, fetchImpl);
   if (!userId) return { status: 401, body: { error: 'Please sign in.' } };
-  if (!serviceCredentials(req.env)) return { status: 503, body: { error: 'Payment details are not available yet.' } };
+  // Postgres matches a uuid in any case and returns it lower-case.
+  const orderId = raw.toLowerCase();
+  if (!serviceCredentials(req.env)) {
+    // A manual order's tax invoice cannot print without this read: say why.
+    console.error('[account/invoice-payment] SUPABASE_SERVICE_ROLE_KEY or SUPABASE_URL is not set');
+    return { status: 503, body: { error: 'Payment details are not available yet.' } };
+  }
   try {
     const id = encodeURIComponent(orderId);
     const orders = await rest(
@@ -64,7 +71,8 @@ export async function handleAccountInvoicePayment(req: InvoicePaymentRequest): P
     const rows = await rest(req.env, `payments?select=${PAYMENT_SELECT}&order_id=eq.${id}`, fetchImpl);
     if (!Array.isArray(rows)) throw new Error('shape');
     return { status: 200, body: { payments: rows.flatMap((row) => project(row) ?? []) } };
-  } catch {
+  } catch (err) {
+    await reportServerException(err);
     return { status: 503, body: { error: 'Payment details are not available yet.' } };
   }
 }

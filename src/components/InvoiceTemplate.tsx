@@ -178,7 +178,7 @@ export function InvoiceTemplate({
   );
 }
 
-/** Shown instead of the document when the seller header cannot be printed. */
+/** Shown instead of the document when the seller header, or a manual order's payment (A7a), cannot be read. */
 export function SellerDetailsUnavailable({ onRetry, message = SELLER_DETAILS_UNAVAILABLE }: { onRetry: () => void; message?: string }) {
   return (
     <div className="px-6 pt-16 max-w-2xl mx-auto text-center">
@@ -196,7 +196,7 @@ export function SellerDetailsUnavailable({ onRetry, message = SELLER_DETAILS_UNA
   );
 }
 
-/** Print control. The page mounts this only when the seller header is complete. */
+/** Print control. The page mounts this only when the document renders (seller header complete, payment read). */
 export function InvoicePrintButton() {
   return (
     <button

@@ -326,7 +326,7 @@ describe('payment line on the tax invoice (A7a)', () => {
     ];
     for (const [method, rows, label] of cases) {
       pay.rows = rows;
-      setOrder([NEW], { payment_method: method });
+      setOrder([NEW], { payment_method: method, channel: 'M' });
       const page = await open(AccountInvoice);
       expect(page, label).toContain(LINE(label));
       if (label !== 'Paid online') expect(page, label).not.toContain('Paid online');
@@ -336,7 +336,7 @@ describe('payment line on the tax invoice (A7a)', () => {
 
   it('a test-series invoice prints the same line as any other', async () => {
     pay.rows = [{ gateway: 'offline', method: 'cash', status: 'captured' }];
-    setOrder([invoice('TEST/2026/0001', 'issued')]);
+    setOrder([invoice('TEST/2026/0001', 'issued')], { channel: 'M' });
     const page = await open(AccountInvoice);
     expect(page).toContain('TEST/2026/0001');
     expect(page).toContain(LINE('Paid by cash'));
@@ -344,12 +344,36 @@ describe('payment line on the tax invoice (A7a)', () => {
 
   it('is not printed when the payment read fails: no invoice, no Print button', async () => {
     pay.rows = null;
-    setOrder([NEW], { payment_method: 'credit' });
+    setOrder([NEW], { payment_method: 'credit', channel: 'M' });
     const page = await open(AccountInvoice);
     expect(page).toContain("Payment details couldn&#x27;t load. Please refresh the page.");
     expect(page).not.toContain('Print / Save PDF');
     expect(page).not.toContain('Paid online');
     expect(page).not.toContain('Tax Invoice');
+  });
+
+  it('a web order prints the old line without the payment read, so it prints even when that read would fail', async () => {
+    pay.rows = null;
+    for (const [method, label] of [['prepaid', 'Paid online'], ['cod', 'Cash on Delivery']]) {
+      setOrder([NEW], { payment_method: method, channel: 'W' });
+      const page = await open(AccountInvoice);
+      expect(page, label).toContain(LINE(label));
+      expect(page, label).toContain('Print / Save PDF');
+    }
+    expect(pay.asked).toEqual([]);
+  });
+
+  it('an order with no channel is treated as manual: it needs the read', async () => {
+    pay.rows = null;
+    setOrder([NEW], { payment_method: 'prepaid', channel: null });
+    expect(await open(AccountInvoice)).not.toContain('Print / Save PDF');
+    expect(pay.asked).toEqual([ORDER_ID]);
+  });
+
+  it('asks for the order id the database returned, not the URL text', async () => {
+    setOrder([NEW], { id: 'abcdef12-3456-4789-8abc-def012345678', channel: 'M' });
+    await open(AccountInvoice);
+    expect(pay.asked).toEqual(['abcdef12-3456-4789-8abc-def012345678']);
   });
 
   it('is not asked for when there is no invoice yet', async () => {

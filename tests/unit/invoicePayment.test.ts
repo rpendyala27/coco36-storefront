@@ -1,8 +1,15 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { invoicePaymentLabel } from '../../src/lib/invoicePaymentLabel';
-import { fetchInvoicePayments } from '../../src/lib/accountInvoicePayment';
+const session = vi.hoisted(() => ({ token: null as string | null }));
+vi.mock('../../src/lib/supabase', () => ({
+  supabase: { auth: { getSession: async () => ({ data: { session: session.token ? { access_token: session.token } : null } }) } },
+  isSupabaseConfigured: true,
+  API_URL: '',
+}));
+
+import { fetchInvoicePayments, loadOwnInvoicePayments } from '../../src/lib/accountInvoicePayment';
 import {
   PAYMENT_SELECT,
   handleAccountInvoicePayment,
@@ -101,6 +108,21 @@ describe('GET /api/account/invoice-payment', () => {
     expect(paymentsRead.searchParams.get('order_id')).toBe(`eq.${OWN}`);
   });
 
+  it('an upper-case order id is the same order (Postgres returns uuids lower-case)', async () => {
+    const HEX = 'abcdef12-3456-4789-8abc-def012345678';
+    const asked: string[] = [];
+    const fetchImpl = (async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith('/auth/v1/user')) return json({ id: USER });
+      asked.push(url);
+      if (url.includes('/rest/v1/orders?')) return json([{ id: HEX }]);
+      return json([{ gateway: 'offline', method: 'upi', status: 'captured' }]);
+    }) as typeof fetch;
+    const res = await handleAccountInvoicePayment({ authorization: 'Bearer good-token', orderId: HEX.toUpperCase(), env: ENV, fetchImpl });
+    expect(res).toEqual({ status: 200, body: { payments: [{ gateway: 'offline', method: 'upi', status: 'captured' }] } });
+    expect(asked.every((url) => url.includes(HEX) && !url.includes(HEX.toUpperCase()))).toBe(true);
+  });
+
   it('names its columns: no *, no ids, no amounts', () => {
     expect(PAYMENT_SELECT).toBe('gateway,method,status');
   });
@@ -169,5 +191,25 @@ describe('fetchInvoicePayments (browser)', () => {
     expect(await fetchInvoicePayments(OWN, 'tok', reply({ payments: 'nope' }))).toBeNull();
     expect(await fetchInvoicePayments(OWN, 'tok', (async () => { throw new Error('offline'); }) as typeof fetch)).toBeNull();
     expect(await fetchInvoicePayments(OWN, 'tok', reply({ payments: [] }))).toEqual([]);
+  });
+});
+
+describe('loadOwnInvoicePayments (browser, signed-in session)', () => {
+  it('sends the session token; signed out it asks nothing and returns null', async () => {
+    const seen: string[] = [];
+    vi.stubGlobal('fetch', (async (_input: RequestInfo | URL, init?: RequestInit) => {
+      seen.push((init?.headers as Record<string, string>).Authorization);
+      return json({ payments: [{ gateway: 'offline', method: 'cash', status: 'captured' }] });
+    }) as typeof fetch);
+    try {
+      session.token = 'session-token';
+      expect(await loadOwnInvoicePayments(OWN)).toEqual([{ gateway: 'offline', method: 'cash', status: 'captured' }]);
+      expect(seen).toEqual(['Bearer session-token']);
+      session.token = null;
+      expect(await loadOwnInvoicePayments(OWN)).toBeNull();
+      expect(seen).toHaveLength(1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
