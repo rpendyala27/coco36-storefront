@@ -4,7 +4,9 @@ import { ArrowLeft } from 'lucide-react';
 import { AuthPending, useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
 import { loadInvoiceSettings, sellerHeaderReady } from '../lib/invoiceHeader';
-import { InvoicePrintButton, InvoiceTemplate, SellerDetailsUnavailable } from '../components/InvoiceTemplate';
+import { InvoicePrintButton, InvoiceTemplate, PAYMENT_DETAILS_UNAVAILABLE, SellerDetailsUnavailable } from '../components/InvoiceTemplate';
+import { loadOwnInvoicePayments } from '../lib/accountInvoicePayment';
+import { invoicePaymentLabel, type InvoicePayment } from '../lib/invoicePaymentLabel';
 import { buyerSnapshot, currentInvoice, type Embed } from '../lib/invoices';
 import type { InvoiceBreakup, InvoiceSettings } from '../lib/invoice-types';
 import { INVOICE_CANCELLED_NONE, INVOICE_CANCELLED_NOTE, INVOICE_NOT_YET } from '../content/accountCopy';
@@ -59,6 +61,8 @@ export const AccountInvoice = () => {
 
   const [order, setOrder]       = useState<OrderRow | null>(null);
   const [settings, setSettings] = useState<InvoiceSettings | null>(null);
+  // A7a: null until read, or when the read failed. Then no tax invoice prints.
+  const [payments, setPayments] = useState<InvoicePayment[] | null>(null);
   const [loading, setLoading]   = useState(true);
   const [error, setError]       = useState<string | null>(null);
 
@@ -99,8 +103,15 @@ export const AccountInvoice = () => {
           return;
         }
 
+        // A7a: payments has no customer policy; the account route reads this
+        // order's rows for the payment line. Only when there is an invoice.
+        const rows = currentInvoice((orderRes.data as unknown as OrderRow).invoice)
+          ? await loadOwnInvoicePayments(id).catch(() => null)
+          : null;
+
         setOrder(orderRes.data as any);
         setSettings(chrome);
+        setPayments(rows);
         setLoading(false);
       } catch {
         setError('Could not load invoice.');
@@ -136,7 +147,9 @@ export const AccountInvoice = () => {
   }
 
   const invoice = currentInvoice(order.invoice);
-  const canPrint = sellerHeaderReady(settings.seller);
+  // A7a: a tax invoice needs the seller header and the payment rows. Without
+  // the rows an offline or credit order would print "Paid online".
+  const canPrint = sellerHeaderReady(settings.seller) && payments !== null;
 
   const cancelled = order.status === 'cancelled';
 
@@ -199,7 +212,7 @@ export const AccountInvoice = () => {
           invoiceDate={new Date(invoice.issued_at)}
           orderNumber={order.order_number}
           orderDate={new Date(order.placed_at)}
-          paymentMethod={order.payment_method}
+          paymentLabel={invoicePaymentLabel({ payment_method: order.payment_method }, payments ?? [])}
           customer={{
             name:  buyer?.name ?? order.customer?.name ?? '',
             email: order.customer?.email ?? '',
@@ -218,7 +231,10 @@ export const AccountInvoice = () => {
           settings={settings}
         />
       ) : (
-        <SellerDetailsUnavailable onRetry={() => window.location.reload()} />
+        <SellerDetailsUnavailable
+          onRetry={() => window.location.reload()}
+          message={sellerHeaderReady(settings.seller) ? PAYMENT_DETAILS_UNAVAILABLE : undefined}
+        />
       )}
     </>
   );

@@ -1,0 +1,70 @@
+/**
+ * A7a · payment rows for the customer's tax invoice.
+ *
+ * payments has RLS and no customer policy, so the browser cannot read it. This
+ * route checks the shopper's Supabase access token, confirms with the service
+ * role that the order is theirs, then returns gateway, method and status of
+ * that order's payments. Ids, amounts and gateway references stay here.
+ */
+
+import type { InvoicePayment } from '../src/lib/invoicePaymentLabel.js';
+import { serviceCredentials, type ServiceEnv } from './notifyStore.js';
+import { userIdFromBearer } from './accountRefunds.js';
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Columns the service role may read from payments. */
+export const PAYMENT_SELECT = 'gateway,method,status';
+
+async function rest(env: ServiceEnv, path: string, fetchImpl: typeof fetch): Promise<unknown> {
+  const creds = serviceCredentials(env);
+  if (!creds) throw new Error('unconfigured');
+  const res = await fetchImpl(`${creds.url}/rest/v1/${path}`, {
+    headers: { apikey: creds.key, Authorization: `Bearer ${creds.key}`, Accept: 'application/json' },
+  });
+  if (!res.ok) throw new Error('postgrest');
+  return res.json();
+}
+
+const text = (v: unknown): string | null => (typeof v === 'string' ? v : null);
+
+function project(row: unknown): InvoicePayment | null {
+  if (!row || typeof row !== 'object') return null;
+  const r = row as Record<string, unknown>;
+  return { gateway: text(r.gateway), method: text(r.method), status: text(r.status) };
+}
+
+export interface InvoicePaymentRequest {
+  authorization?: string;
+  orderId: string | null;
+  env: ServiceEnv;
+  fetchImpl?: typeof fetch;
+}
+
+type Result =
+  | { status: 200; body: { payments: InvoicePayment[] } }
+  | { status: 400 | 401 | 404 | 503; body: { error: string } };
+
+export async function handleAccountInvoicePayment(req: InvoicePaymentRequest): Promise<Result> {
+  const orderId = req.orderId ?? '';
+  if (!UUID.test(orderId)) return { status: 400, body: { error: 'Check the order and try again.' } };
+  const fetchImpl = req.fetchImpl ?? fetch;
+  const userId = await userIdFromBearer(req.authorization, req.env, fetchImpl);
+  if (!userId) return { status: 401, body: { error: 'Please sign in.' } };
+  if (!serviceCredentials(req.env)) return { status: 503, body: { error: 'Payment details are not available yet.' } };
+  try {
+    const id = encodeURIComponent(orderId);
+    const orders = await rest(
+      req.env,
+      `orders?select=id&id=eq.${id}&customer_id=eq.${encodeURIComponent(userId)}`,
+      fetchImpl,
+    );
+    const owned = Array.isArray(orders) && orders.some((row) => (row as { id?: unknown } | null)?.id === orderId);
+    if (!owned) return { status: 404, body: { error: 'Order not found.' } };
+    const rows = await rest(req.env, `payments?select=${PAYMENT_SELECT}&order_id=eq.${id}`, fetchImpl);
+    if (!Array.isArray(rows)) throw new Error('shape');
+    return { status: 200, body: { payments: rows.flatMap((row) => project(row) ?? []) } };
+  } catch {
+    return { status: 503, body: { error: 'Payment details are not available yet.' } };
+  }
+}
