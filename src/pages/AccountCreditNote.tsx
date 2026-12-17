@@ -67,7 +67,7 @@ export const AccountCreditNote = () => {
       const ship = one(row?.ship) ?? {};
       const invoice = creditNoteInvoice(row?.invoice, note.invoiceNumber);
       const breakup = invoice?.gst_breakup;
-      // Buyer name and state codes as on that invoice (place of supply = buyer); seller falls back to the GSTIN prefix.
+      // Buyer name and state codes as on that invoice (buyer = place of supply); seller falls back to the GSTIN prefix.
       const sellerGstin = chrome.seller?.gstin ?? '';
       const codes = {
         seller: breakup?.sellerStateCode ?? (/^[0-9]{2}/.test(sellerGstin) ? sellerGstin.slice(0, 2) : null),

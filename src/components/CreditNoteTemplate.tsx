@@ -1,6 +1,7 @@
 import type { InvoiceSeller } from '../lib/invoice-types';
 import { creditNoteIsIntraState, type CreditNoteDoc } from '../lib/credit-note-types';
 import { formatIndiaDate } from '../lib/indiaDate';
+import { gstStateCode, placeOfSupplyName } from '../lib/gst-states';
 
 /** Customer copy: computer-generated, no signature (Rohan, 27 Nov; same as the invoice). */
 export const CREDIT_NOTE_FOOTER = 'This is a computer-generated credit note and does not need a signature.';
@@ -22,7 +23,7 @@ export type CreditNoteRecipient = {
   line1: string; line2: string; city: string; state: string; pincode: string;
 };
 export type CreditNoteAddress = { name: string; line1: string; line2: string; city: string; state: string; pincode: string };
-/** GST state codes from the original invoice (place of supply = buyer). */
+/** GST state codes from the original invoice (buyer = place of supply; on a pickup, the seller state). */
 export type CreditNoteStateCodes = { seller: string | null; buyer: string | null };
 
 const inr = (paise: number) =>
@@ -32,8 +33,10 @@ export function CreditNoteTemplate({ doc, seller, customer, ship, codes }: {
   doc: CreditNoteDoc; seller: InvoiceSeller; customer: CreditNoteRecipient; ship: CreditNoteAddress; codes: CreditNoteStateCodes;
 }) {
   const intra = creditNoteIsIntraState(doc);
-  // Bill-to state code: the buyer code when billing and delivery are in the same state.
-  const customerCode = customer.state && customer.state === ship.state ? codes.buyer : null;
+  // Ship-to state code: that state's own, not codes.buyer (on a pickup, the seller state's). None when the invoice has no codes.
+  const shipCode = codes.buyer ? gstStateCode(ship.state) : null;
+  // Bill-to state code: the same one when billing and delivery are in the same state.
+  const customerCode = customer.state && customer.state === ship.state ? shipCode : null;
   const place = [seller.city, seller.state].filter(Boolean).join(', ') + (seller.pincode ? ` — ${seller.pincode}` : '');
   return (
     <div className="bg-white p-10 print:p-0 print:m-0 max-w-4xl mx-auto text-gray-900 text-[13px] leading-relaxed" data-testid="credit-note">
@@ -97,10 +100,10 @@ export function CreditNoteTemplate({ doc, seller, customer, ship, codes }: {
           <p className="font-bold">{ship.name}</p>
           <p className="text-xs text-gray-600 leading-tight">
             {ship.line1}{ship.line2 ? <>, {ship.line2}</> : null}<br />
-            {ship.city}, {ship.state}{codes.buyer ? ` (${codes.buyer})` : ''} — {ship.pincode}
+            {ship.city}, {ship.state}{shipCode ? ` (${shipCode})` : ''} — {ship.pincode}
           </p>
           <p className="text-xs text-gray-500 mt-2">
-            Place of supply: <span className="font-bold">{ship.state}{codes.buyer ? ` (${codes.buyer})` : ''}</span> · {intra ? 'Intra-state (CGST+SGST)' : 'Inter-state (IGST)'}
+            Place of supply: <span className="font-bold">{placeOfSupplyName(ship.state, codes.buyer)}{codes.buyer ? ` (${codes.buyer})` : ''}</span> · {intra ? 'Intra-state (CGST+SGST)' : 'Inter-state (IGST)'}
           </p>
         </div>
       </section>
