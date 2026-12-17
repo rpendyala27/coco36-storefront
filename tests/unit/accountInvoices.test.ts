@@ -39,6 +39,12 @@ vi.mock('react-router-dom', async (original) => ({
   useParams: () => ({ id: ORDER_ID, cnId: 'cn1' }),
 }));
 
+// A7a: the payment rows come from /api/account/invoice-payment, not the database client.
+const pay = vi.hoisted(() => ({ rows: [] as unknown[] | null, asked: [] as string[] }));
+vi.mock('../../src/lib/accountInvoicePayment', () => ({
+  loadOwnInvoicePayments: async (orderId: string) => { pay.asked.push(orderId); return pay.rows; },
+}));
+
 vi.mock('../../src/context/AuthContext', () => ({
   AuthPending: () => null,
   useAuth: () => ({ user: { id: 'u1', email: 'asha@example.test' }, profile: null, loading: false, signingOut: false }),
@@ -137,6 +143,8 @@ const noteLink = (id: string) => `href="/account/orders/${ORDER_ID}/credit-notes
 beforeEach(() => {
   db.notes = [];
   db.reads = [];
+  pay.rows = [];
+  pay.asked = [];
 });
 
 describe('currentInvoice', () => {
@@ -300,5 +308,77 @@ describe('invoice columns', () => {
     const direct = /['"`]invoices['"`?]|\/v1\/invoices\b|\binvoice_id(?:![\w!]+)?\s*\(/;
     for (const read of ["q(client, 'invoices')", "rest(env, 'invoices?select=*')", 'invoice:invoice_id(*)', 'invoice_id!inner(*)', '/rest/v1/invoices?select=*']) expect(read).toMatch(direct);
     for (const { file, text } of sources) expect(text, file).not.toMatch(direct);
+  });
+});
+
+describe('payment line on the tax invoice (A7a)', () => {
+  const LINE = (label: string) => `font-bold pt-1">${label}</td>`;
+
+  it('is the admin label for each kind of payment', async () => {
+    const cases: [string, unknown[], string][] = [
+      ['prepaid', [{ gateway: 'razorpay', method: 'card', status: 'captured' }], 'Paid online'],
+      ['cod', [{ gateway: 'cod', method: null, status: 'created' }], 'Cash on Delivery'],
+      ['prepaid', [{ gateway: 'offline', method: 'cash', status: 'captured' }], 'Paid by cash'],
+      ['prepaid', [{ gateway: 'offline', method: 'upi', status: 'captured' }], 'Paid by UPI'],
+      ['prepaid', [{ gateway: 'offline', method: 'bank_transfer', status: 'captured' }], 'Paid by bank transfer'],
+      ['credit', [{ gateway: 'offline', method: 'credit', status: 'created' }], 'Credit · Unpaid'],
+      ['credit', [{ gateway: 'offline', method: 'upi', status: 'captured' }], 'Credit · Paid by UPI'],
+    ];
+    for (const [method, rows, label] of cases) {
+      pay.rows = rows;
+      setOrder([NEW], { payment_method: method, channel: 'M' });
+      const page = await open(AccountInvoice);
+      expect(page, label).toContain(LINE(label));
+      if (label !== 'Paid online') expect(page, label).not.toContain('Paid online');
+    }
+    expect(pay.asked.every((id) => id === ORDER_ID)).toBe(true);
+  });
+
+  it('a test-series invoice prints the same line as any other', async () => {
+    pay.rows = [{ gateway: 'offline', method: 'cash', status: 'captured' }];
+    setOrder([invoice('TEST/2026/0001', 'issued')], { channel: 'M' });
+    const page = await open(AccountInvoice);
+    expect(page).toContain('TEST/2026/0001');
+    expect(page).toContain(LINE('Paid by cash'));
+  });
+
+  it('is not printed when the payment read fails: no invoice, no Print button', async () => {
+    pay.rows = null;
+    setOrder([NEW], { payment_method: 'credit', channel: 'M' });
+    const page = await open(AccountInvoice);
+    expect(page).toContain("Payment details couldn&#x27;t load. Please refresh the page.");
+    expect(page).not.toContain('Print / Save PDF');
+    expect(page).not.toContain('Paid online');
+    expect(page).not.toContain('Tax Invoice');
+  });
+
+  it('a web order prints the old line without the payment read, so it prints even when that read would fail', async () => {
+    pay.rows = null;
+    for (const [method, label] of [['prepaid', 'Paid online'], ['cod', 'Cash on Delivery']]) {
+      setOrder([NEW], { payment_method: method, channel: 'W' });
+      const page = await open(AccountInvoice);
+      expect(page, label).toContain(LINE(label));
+      expect(page, label).toContain('Print / Save PDF');
+    }
+    expect(pay.asked).toEqual([]);
+  });
+
+  it('an order with no channel is treated as manual: it needs the read', async () => {
+    pay.rows = null;
+    setOrder([NEW], { payment_method: 'prepaid', channel: null });
+    expect(await open(AccountInvoice)).not.toContain('Print / Save PDF');
+    expect(pay.asked).toEqual([ORDER_ID]);
+  });
+
+  it('asks for the order id the database returned, not the URL text', async () => {
+    setOrder([NEW], { id: 'abcdef12-3456-4789-8abc-def012345678', channel: 'M' });
+    await open(AccountInvoice);
+    expect(pay.asked).toEqual(['abcdef12-3456-4789-8abc-def012345678']);
+  });
+
+  it('is not asked for when there is no invoice yet', async () => {
+    setOrder([OLD]);
+    await open(AccountInvoice);
+    expect(pay.asked).toEqual([]);
   });
 });

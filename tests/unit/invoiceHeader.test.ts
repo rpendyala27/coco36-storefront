@@ -93,7 +93,7 @@ const invoiceProps = (settings: InvoiceSettings) => ({
   invoiceDate: new Date('2026-11-01T00:00:00+05:30'),
   orderNumber: 'C36-1001',
   orderDate: new Date('2026-11-01T00:00:00+05:30'),
-  paymentMethod: 'prepaid',
+  paymentLabel: 'Paid online',
   customer: { name: 'Asha Rao', email: 'asha@example.com', phone: '9000000000', gstin: null },
   ship: { name: 'Asha Rao', line1: '1 Test Lane', line2: '', city: 'Test City', state: 'Test State', pincode: '500001' },
   breakup: BREAKUP,

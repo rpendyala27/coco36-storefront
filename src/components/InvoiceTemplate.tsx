@@ -18,13 +18,15 @@ import { placeOfSupplyName } from '../lib/gst-states';
  */
 
 export const SELLER_DETAILS_UNAVAILABLE = "Seller details couldn't load. Please refresh the page.";
+export const PAYMENT_DETAILS_UNAVAILABLE = "Payment details couldn't load. Please refresh the page.";
 
 interface Props {
   invoiceNumber: string;
   invoiceDate:   Date;
   orderNumber:   string;
   orderDate:     Date;
-  paymentMethod: string;
+  /** A7a: invoicePaymentLabel (gateway + method), the same line as the admin invoice. */
+  paymentLabel:  string;
   customer:      { name: string; email: string; phone: string; gstin: string | null };
   ship:          { name: string; line1: string; line2: string; city: string; state: string; pincode: string };
   breakup:       InvoiceBreakup;
@@ -36,7 +38,7 @@ const inr = (paise: number) =>
 
 export function InvoiceTemplate({
   invoiceNumber, invoiceDate, orderNumber, orderDate,
-  paymentMethod, customer, ship, breakup, settings,
+  paymentLabel, customer, ship, breakup, settings,
 }: Props) {
   if (!sellerHeaderReady(settings.seller)) return null;
   const seller = settings.seller;
@@ -163,7 +165,7 @@ export function InvoiceTemplate({
               <tr><td className="py-1 text-gray-600">Shipping</td><td className="py-1 text-right font-mono">{inr(breakup.totalShippingPaise)}</td></tr>
             )}
             <tr className="border-t-2 border-gray-900"><td className="pt-2 font-bold uppercase tracking-widest text-xs">Total Payable</td><td className="pt-2 text-right font-mono font-bold text-lg">{inr(breakup.totalAmountPaise)}</td></tr>
-            <tr><td colSpan={2} className="text-right text-[10px] uppercase tracking-widest text-gray-500 font-bold pt-1">{paymentMethod === 'cod' ? 'Cash on Delivery' : 'Paid online'}</td></tr>
+            <tr><td colSpan={2} className="text-right text-[10px] uppercase tracking-widest text-gray-500 font-bold pt-1">{paymentLabel}</td></tr>
           </tbody>
         </table>
       </section>
@@ -176,12 +178,12 @@ export function InvoiceTemplate({
   );
 }
 
-/** Shown instead of the document when the seller header cannot be printed. */
-export function SellerDetailsUnavailable({ onRetry }: { onRetry: () => void }) {
+/** Shown instead of the document when the seller header, or a manual order's payment (A7a), cannot be read. */
+export function SellerDetailsUnavailable({ onRetry, message = SELLER_DETAILS_UNAVAILABLE }: { onRetry: () => void; message?: string }) {
   return (
     <div className="px-6 pt-16 max-w-2xl mx-auto text-center">
       <p className="text-sm text-red-700 bg-red-50 border border-red-200 px-4 py-3 mb-6">
-        {SELLER_DETAILS_UNAVAILABLE}
+        {message}
       </p>
       <button
         type="button"
@@ -194,7 +196,7 @@ export function SellerDetailsUnavailable({ onRetry }: { onRetry: () => void }) {
   );
 }
 
-/** Print control. The page mounts this only when the seller header is complete. */
+/** Print control. The page mounts this only when the document renders (seller header complete, payment read). */
 export function InvoicePrintButton() {
   return (
     <button

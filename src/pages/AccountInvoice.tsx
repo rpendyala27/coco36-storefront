@@ -4,7 +4,9 @@ import { ArrowLeft } from 'lucide-react';
 import { AuthPending, useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
 import { loadInvoiceSettings, sellerHeaderReady } from '../lib/invoiceHeader';
-import { InvoicePrintButton, InvoiceTemplate, SellerDetailsUnavailable } from '../components/InvoiceTemplate';
+import { InvoicePrintButton, InvoiceTemplate, PAYMENT_DETAILS_UNAVAILABLE, SellerDetailsUnavailable } from '../components/InvoiceTemplate';
+import { loadOwnInvoicePayments } from '../lib/accountInvoicePayment';
+import { invoicePaymentLabel, type InvoicePayment } from '../lib/invoicePaymentLabel';
 import { buyerSnapshot, currentInvoice, type Embed } from '../lib/invoices';
 import type { InvoiceBreakup, InvoiceSettings } from '../lib/invoice-types';
 import { INVOICE_CANCELLED_NONE, INVOICE_CANCELLED_NOTE, INVOICE_NOT_YET } from '../content/accountCopy';
@@ -26,6 +28,8 @@ interface OrderRow {
   order_number:   string;
   status:         string;
   payment_method: string;
+  /** W web, M manual (P47). Only a non-web order's payment line needs its payment rows. */
+  channel:        string | null;
   placed_at:      string;
   customer:       { name: string; email: string; phone: string | null; gstin: string | null } | null;
   ship:           { name: string; line1: string; line2: string | null; city: string; state: string; pincode: string } | null;
@@ -44,6 +48,13 @@ interface OrderRow {
  * missing the legal name, an address, or the GSTIN, the tax invoice is not
  * rendered and Print stays hidden.
  *
+ * A7a: the payment line is the admin's invoicePaymentLabel. A web order's line
+ * follows from payment_method alone (prepaid or cod, Razorpay or COD rows
+ * only), so it prints as before. A manual order's line needs its payment rows
+ * (cash, UPI, bank transfer, credit paid or owed); payments has no customer
+ * policy, so they come from /api/account/invoice-payment. If that read fails,
+ * the tax invoice is not rendered and Print stays hidden.
+ *
  * Browser print (File → Print → Save as PDF) gives the customer a takeaway PDF.
  *
  * The invoice is issued when the order ships (P22a-1, invoice at AWB). Before
@@ -59,6 +70,8 @@ export const AccountInvoice = () => {
 
   const [order, setOrder]       = useState<OrderRow | null>(null);
   const [settings, setSettings] = useState<InvoiceSettings | null>(null);
+  // A7a: null until read, or when a manual order's read failed. Then no tax invoice prints.
+  const [payments, setPayments] = useState<InvoicePayment[] | null>(null);
   const [loading, setLoading]   = useState(true);
   const [error, setError]       = useState<string | null>(null);
 
@@ -69,6 +82,8 @@ export const AccountInvoice = () => {
       return;
     }
     if (!id) return;
+    // A later run (another order, another user) wins over a slower earlier one.
+    let cancelled = false;
 
     (async () => {
       try {
@@ -77,7 +92,7 @@ export const AccountInvoice = () => {
         const orderQuery = supabase
           .from('orders')
           .select(`
-            id, order_number, status, payment_method, placed_at,
+            id, order_number, status, payment_method, channel, placed_at,
             customer:customers(name, email, phone, gstin),
             ship:addresses!ship_address_id(name, line1, line2, city, state, pincode),
             invoice:invoices(id, invoice_number, issued_at, gst_breakup, status, buyer_name, buyer_gstin, buyer_state, buyer_state_code)
@@ -93,21 +108,40 @@ export const AccountInvoice = () => {
           loadInvoiceSettings().catch(() => ({ seller: null, storeName: 'COCO36' })),
         ]);
 
+        if (cancelled) return;
         if (orderRes.error || !orderRes.data) {
           setError('Order not found.');
           setLoading(false);
           return;
         }
 
+        // A7a: a manual order's payment rows, read by the account route for
+        // the order id the database returned. Not for a web order, and not
+        // before there is an invoice.
+        const loaded = orderRes.data as unknown as OrderRow;
+        const rows = !currentInvoice(loaded.invoice)
+          ? null
+          : loaded.channel === 'W'
+            ? []
+            : await loadOwnInvoicePayments(loaded.id).catch(() => null);
+        if (cancelled) return;
+
         setOrder(orderRes.data as any);
         setSettings(chrome);
+        setPayments(rows);
+        setError(null);
         setLoading(false);
       } catch {
+        if (cancelled) return;
         setError('Could not load invoice.');
         setLoading(false);
       }
     })();
-  }, [authLoading, id, user, navigate]);
+    return () => { cancelled = true; };
+    // user?.id, not user: AuthContext hands out a new user object on every
+    // auth event (each tab refocus), which must not reload a shown invoice.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [authLoading, id, user?.id, navigate]);
 
   if (authLoading) return <AuthPending />;
   if (!user) return null;
@@ -136,7 +170,9 @@ export const AccountInvoice = () => {
   }
 
   const invoice = currentInvoice(order.invoice);
-  const canPrint = sellerHeaderReady(settings.seller);
+  // A7a: a tax invoice needs the seller header and, for a manual order, its
+  // payment rows. Without them an offline or credit order would print "Paid online".
+  const canPrint = sellerHeaderReady(settings.seller) && payments !== null;
 
   const cancelled = order.status === 'cancelled';
 
@@ -199,7 +235,7 @@ export const AccountInvoice = () => {
           invoiceDate={new Date(invoice.issued_at)}
           orderNumber={order.order_number}
           orderDate={new Date(order.placed_at)}
-          paymentMethod={order.payment_method}
+          paymentLabel={invoicePaymentLabel({ payment_method: order.payment_method }, payments ?? [])}
           customer={{
             name:  buyer?.name ?? order.customer?.name ?? '',
             email: order.customer?.email ?? '',
@@ -218,7 +254,10 @@ export const AccountInvoice = () => {
           settings={settings}
         />
       ) : (
-        <SellerDetailsUnavailable onRetry={() => window.location.reload()} />
+        <SellerDetailsUnavailable
+          onRetry={() => window.location.reload()}
+          message={sellerHeaderReady(settings.seller) ? PAYMENT_DETAILS_UNAVAILABLE : undefined}
+        />
       )}
     </>
   );
