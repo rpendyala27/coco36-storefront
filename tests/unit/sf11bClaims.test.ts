@@ -8,6 +8,7 @@ import { PHASES } from '../../src/data/thirtySixSteps';
 import { trustLines } from '../../src/lib/trustLines';
 import { Impact } from '../../src/pages/Impact';
 import { ThirtySixSteps } from '../../src/pages/ThirtySixSteps';
+import { Coco36Seal } from '../../src/components/Coco36Seal';
 
 // SF-11b: the claims copy Rohan approved in the SF-11a sheet (18 Dec 2026).
 
@@ -88,5 +89,33 @@ describe('SF-11b claims copy', () => {
     expect(page).toContain('Measured, not estimated');
     expect(page).not.toContain('>03<');
     expect(page).toContain('Read about our 36 steps');
+  });
+  it('final wording (Rohan, 18 Dec): seal, supplier papers, phase IV, impact note', () => {
+    const seal = renderToStaticMarkup(createElement(Coco36Seal));
+    expect(seal).toContain('aria-label="COCO36 — 36 steps, from crop to craft"');
+    expect(seal).toContain('>36 STEPS<');
+    expect(seal).toContain('>FROM CROP TO CRAFT<');
+    expect(seal.match(/CROP TO CRAFT/g)).toHaveLength(1);
+
+    const trade = src('pages/Trade.tsx');
+    expect(trade).toContain("title: 'Supplier papers'");
+    expect(trade).toContain("['Bulk pricing', 'Supplier papers', 'Wholesale account', 'Trial pack', 'Other']");
+    expect(trade).toContain('Bulk pricing, supplier papers and consistent lots');
+    const server = readFileSync(path.resolve(__dirname, '../../server/snapshot.ts'), 'utf8');
+    expect(server).toContain('Bulk pricing, supplier papers and consistent lots');
+    expect(src('seo/meta.ts')).toContain('Bulk pricing, supplier papers and consistent lots');
+    expect(src('pages/ProductDetail.tsx')).toContain('Request supplier papers');
+    for (const [name, text] of [['Trade.tsx', trade], ['snapshot.ts', server], ['meta.ts', src('seo/meta.ts')], ['ProductDetail.tsx', src('pages/ProductDetail.tsx')]]) {
+      expect(text, name).not.toMatch(/full documentation|spec sheet|\bCoA\b/i);
+    }
+
+    expect(PHASES.find((p) => p.id === 'craft')!.description)
+      .toBe('The ingredient is brought to its finished form, with consistency checked before it is packed.');
+    expect(src('data/thirtySixSteps.ts')).not.toContain('published specification');
+
+    const impact = html(createElement(Impact));
+    expect(impact).toContain('We share numbers only once they are measured.');
+    expect(impact).not.toContain('as the harvests come in');
+    expect(impact).not.toContain('report the measured results');
   });
 });

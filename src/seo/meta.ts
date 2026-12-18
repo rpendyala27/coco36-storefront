@@ -72,7 +72,7 @@ const STATIC_PAGES: Record<string, StaticEntry> = {
   },
   '/trade': {
     title: 'Wholesale & Bulk Baking Ingredients in India | COCO36',
-    description: () => 'Bulk pricing, full documentation and consistent lots for kitchens, cafés, bakeries and brands across India. Apply for a COCO36 trade account.',
+    description: () => 'Bulk pricing, supplier papers and consistent lots for kitchens, cafés, bakeries and brands across India. Apply for a COCO36 trade account.',
     crumb: 'Trade & wholesale',
   },
   '/impact': {

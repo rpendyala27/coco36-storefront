@@ -70,7 +70,7 @@ export const PHASES: Phase[] = [
     number: 'IV',
     title: 'Craft & Transformation',
     subtitle: 'Steps 19-24',
-    description: 'The ingredient is brought to its finished form, with consistency held to a published specification.',
+    description: 'The ingredient is brought to its finished form, with consistency checked before it is packed.',
     steps: [
       { number: 19, title: 'Intake check',            description: 'The lot is re-verified as it enters the craft stage.' },
       { number: 20, title: 'Transformation',          description: 'The category-appropriate craft step, such as roasting, milling, refining or blending.' },

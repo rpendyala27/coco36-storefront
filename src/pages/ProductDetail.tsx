@@ -379,7 +379,7 @@ export const ProductDetail = () => {
                 <Link to={bulkGuideHref(product)!} className="text-sm text-brand-leaf hover:underline">{BULK_GUIDE_LABEL}</Link>
               )}
               <Link to="/trade" className="btn-ghost !py-2.5 text-sm"><HandCoins size={15} /> Request bulk pricing</Link>
-              <Link to="/trade" className="inline-flex items-center gap-2 text-sm font-medium text-brand-forest border border-brand-line rounded-full px-5 py-2.5 hover:border-brand-forest transition-colors"><FileText size={15} /> Request spec sheet / CoA</Link>
+              <Link to="/trade" className="inline-flex items-center gap-2 text-sm font-medium text-brand-forest border border-brand-line rounded-full px-5 py-2.5 hover:border-brand-forest transition-colors"><FileText size={15} /> Request supplier papers</Link>
             </div>
           </div>
 

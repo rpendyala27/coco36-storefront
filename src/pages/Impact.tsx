@@ -57,8 +57,8 @@ export const Impact = () => {
         <div className="max-w-4xl mx-auto">
           <p className="text-2xl md:text-3xl font-display italic leading-relaxed">
             We're early. Rather than publish numbers we can't yet stand behind, we're sharing the
-            standards we hold ourselves to from day one, and we'll report the measured results as
-            the harvests come in.
+            standards we hold ourselves to from day one. We share numbers only once they are
+            measured.
           </p>
         </div>
       </section>
