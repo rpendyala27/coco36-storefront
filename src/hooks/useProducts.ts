@@ -101,13 +101,23 @@ export function useProduct(id: string | undefined): {
  * mounts on every route — no longer pulls the entire catalogue on pages that
  * only host the search box (e.g. /trade). Not realtime; a slightly stale search
  * index is fine.
+ *
+ * The header and the footer both read it, so the fetch is shared: one request
+ * per page load. `loaded` is false until it answers, so a caller can tell
+ * "no products" from "not fetched yet".
  */
-export function useSearchIndex(): SearchProduct[] {
-  const [items, setItems] = useState<SearchProduct[]>([]);
+let searchIndex: Promise<SearchProduct[]> | null = null;
+
+export function useSearchIndex(): { products: SearchProduct[]; loaded: boolean } {
+  const [state, setState] = useState<{ products: SearchProduct[]; loaded: boolean }>({ products: [], loaded: false });
   useEffect(() => {
     let active = true;
-    productService.listSearch().then((list) => { if (active) setItems(list); });
+    searchIndex ??= productService.listSearch();
+    searchIndex.then(
+      (products) => { if (active) setState({ products, loaded: true }); },
+      () => { searchIndex = null; },
+    );
     return () => { active = false; };
   }, []);
-  return items;
+  return state;
 }

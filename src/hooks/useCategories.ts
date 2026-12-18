@@ -8,8 +8,11 @@ export type { Category, CategoryTree };
  * Live category tree for the storefront. Categories are few and change rarely,
  * so we fetch them once (with a realtime refresh on admin edits) and compute the
  * tree client-side — no recursive SQL needed.
+ *
+ * `live: false` fetches once and opens no realtime channel. The footer uses
+ * it: it is on every page, and most pages hold no realtime connection.
  */
-export function useCategories(): { tree: CategoryTree; loading: boolean } {
+export function useCategories({ live = true }: { live?: boolean } = {}): { tree: CategoryTree; loading: boolean } {
   const [cats, setCats]       = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -30,6 +33,7 @@ export function useCategories(): { tree: CategoryTree; loading: boolean } {
       setLoading(false);
     }
     void load();
+    if (!live) return () => { active = false; };
 
     // Unique topic per effect run. supabase.channel() RETURNS the existing
     // channel for a reused topic, and removeChannel() is async — so under
@@ -45,7 +49,7 @@ export function useCategories(): { tree: CategoryTree; loading: boolean } {
       .subscribe();
 
     return () => { active = false; void supabase.removeChannel(channel); };
-  }, []);
+  }, [live]);
 
   const tree = useMemo(() => buildTree(cats), [cats]);
   return { tree, loading };

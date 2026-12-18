@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { ProductCard } from '../components/ProductCard';
 import { SearchBox } from '../components/SearchBox';
+import { ShopNotOpen } from '../components/ShopNotOpen';
 import { RequestProduct } from '../components/RequestProduct';
 import { TrustBand } from '../components/TrustBand';
 import { ValueProps } from '../components/ValueProps';
@@ -20,7 +21,7 @@ import { categoryListingMeta, categoryPage } from '../content/categoryPages';
 import { SHOP_LEDE, shopSeoBelowGrid } from '../content/shopIntro';
 import { ShopPromises } from '../components/ShopPromises';
 import { ComingSoonRow } from '../components/ComingSoonRow';
-import { browseCategories, listingIntro, productsInCategory } from '../lib/catalog';
+import { browseCategories, listingIntro, productsInCategory, stockedRootCategories } from '../lib/catalog';
 import { designationBrowseTiles } from '../lib/designationTiles';
 import { readTagSlugs, withTagSlugs } from '../lib/shopTags';
 import { useSeo } from '../lib/seo';
@@ -302,10 +303,10 @@ export const Shop = () => {
   const designationTiles = useMemo(() => designationBrowseTiles(PRODUCTS), [PRODUCTS]);
   const categoryTiles = useMemo(() => browseCategories(tree, PRODUCTS), [tree, PRODUCTS]);
   // Pill bar: stocked roots only (F21), plus the active one so it stays highlighted.
-  const pillCategories = useMemo(
-    () => tree.roots.filter((c) => c.id === categoryId || productsInCategory(c, tree, PRODUCTS).length > 0),
-    [tree, PRODUCTS, categoryId],
-  );
+  const pillCategories = useMemo(() => {
+    const stocked = new Set(stockedRootCategories(tree, PRODUCTS));
+    return tree.roots.filter((c) => c.id === categoryId || stocked.has(c));
+  }, [tree, PRODUCTS, categoryId]);
   // The tile strip is the category nav now (the old pill row is gone), so it
   // stays visible whether or not something is selected.
   const showTiles = (categoryTiles.length + designationTiles.length) > 0;
@@ -360,6 +361,9 @@ export const Shop = () => {
 
   const crumbs = activeCategory ? categoryCrumbs(activeCategory, tree) : [{ name: 'Home', path: '/' }, { name: 'Shop', path: '/shop' }];
   const emptyCategory = !!activeCategory && !loading && inCategory.length === 0;
+  // Loaded, and nothing is live: the shop is not open yet (SF-01). Not a
+  // filter miss, so there is nothing to clear and nothing to request.
+  const shopEmpty = !loading && PRODUCTS.length === 0;
   const shortIntro = activeCategory && loading && !activeCategory.description
     ? `${activeCategory.name}. Ships across India.`
     : listingIntro(activeCategory, inCategory.length);
@@ -406,7 +410,7 @@ export const Shop = () => {
               <p className="mt-3 max-w-3xl text-[16px] leading-relaxed text-brand-ink/80">{SHOP_LEDE}</p>
               <ShopPromises policy={cfg} />
               <div className="mt-6 max-w-xl">
-                <SearchBox variant="hero" initialValue={search} products={PRODUCTS} onSubmitQuery={runSearch} />
+                <SearchBox variant="hero" initialValue={search} products={PRODUCTS} shopEmpty={shopEmpty} onSubmitQuery={runSearch} />
               </div>
             </div>
           ) : introParas.length > 1 ? (
@@ -431,7 +435,7 @@ export const Shop = () => {
                 </p>
               )}
               <div className="mt-6 max-w-xl">
-                <SearchBox variant="hero" initialValue={search} products={PRODUCTS} onSubmitQuery={runSearch} />
+                <SearchBox variant="hero" initialValue={search} products={PRODUCTS} shopEmpty={shopEmpty} onSubmitQuery={runSearch} />
               </div>
             </div>
           ) : (
@@ -453,7 +457,7 @@ export const Shop = () => {
                   </p>
                 )}
               </div>
-              <SearchBox variant="hero" initialValue={search} products={PRODUCTS} onSubmitQuery={runSearch} />
+              <SearchBox variant="hero" initialValue={search} products={PRODUCTS} shopEmpty={shopEmpty} onSubmitQuery={runSearch} />
             </div>
           )}
         </div>
@@ -676,6 +680,8 @@ export const Shop = () => {
                   </div>
                 ))}
               </div>
+            ) : shopEmpty ? (
+              <ShopNotOpen />
             ) : emptyCategory ? (
               <div className="py-20 px-6 text-center border border-dashed border-brand-line rounded-xl bg-brand-surface">
                 <p className="font-display italic text-2xl text-brand-leaf mb-2">Nothing from {activeCategory!.name} right now</p>

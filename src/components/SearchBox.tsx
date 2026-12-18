@@ -5,6 +5,7 @@ import type { SearchProduct } from '../services/productService';
 import { imageUrl } from '../lib/img';
 import { productPath } from '../lib/productPath';
 import { RequestProduct } from './RequestProduct';
+import { ShopNotOpen } from './ShopNotOpen';
 
 /**
  * Shared catalogue search with typeahead.
@@ -12,7 +13,8 @@ import { RequestProduct } from './RequestProduct';
  * - Suggestions appear as you type (top matches by name/brand/origin/category).
  * - Click a suggestion → product page. Enter / "see all" → catalogue filtered
  *   by `?q=`, then anchor-scrolls to the grid (no manual scrolling).
- * - Zero matches → inline "Request this product" (RequestProduct → /api/enquiry).
+ * - Zero matches → inline "Request this product" (RequestProduct → /api/enquiry),
+ *   or "The shop opens soon" when the catalogue has no product at all (SF-01).
  *
  * Used in two places: the global header overlay (`variant="overlay"`, navigates)
  * and the Shop hero (`variant="hero"`, the parent runs the filter + scroll via
@@ -23,6 +25,8 @@ const SCROLL_FLAG = 'coco36.scrollCatalog';
 
 interface Props {
   products:       SearchProduct[];
+  /** The catalogue has loaded and has no product. Not just "still loading". */
+  shopEmpty:      boolean;
   variant?:       'hero' | 'overlay';
   initialValue?:  string;
   autoFocus?:     boolean;
@@ -32,8 +36,13 @@ interface Props {
   onNavigated?:   () => void;
 }
 
+/** What the dropdown shows when the query matches nothing. */
+export function SearchNoMatch({ query, shopEmpty }: { query: string; shopEmpty: boolean }) {
+  return shopEmpty ? <ShopNotOpen compact /> : <RequestProduct query={query} compact />;
+}
+
 export function SearchBox({
-  products, variant = 'hero', initialValue = '', autoFocus, onSubmitQuery, onNavigated,
+  products, shopEmpty, variant = 'hero', initialValue = '', autoFocus, onSubmitQuery, onNavigated,
 }: Props) {
   const navigate = useNavigate();
   const [q, setQ]       = useState(initialValue);
@@ -141,7 +150,7 @@ export function SearchBox({
               </li>
             </ul>
           ) : (
-            <RequestProduct query={q.trim()} compact />
+            <SearchNoMatch query={q.trim()} shopEmpty={shopEmpty} />
           )}
         </div>
       )}

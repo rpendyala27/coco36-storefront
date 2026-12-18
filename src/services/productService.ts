@@ -42,6 +42,8 @@ export interface SearchProduct {
    *  ("cocoa") matches a product filed under a child ("Chocolate"). Present
    *  only on the lean index; full Product falls back to `category`. */
   categoryText?: string;
+  /** The product's own category id. The footer rolls it up to a root (SF-01). */
+  categoryId?: string;
   image:    string;
 }
 
@@ -177,6 +179,7 @@ export const productService = {
         origin:       [row.origin_country, row.origin_region].filter(Boolean).join(' · '),
         category:     row.category?.name ?? '',
         categoryText: categoryPath(row.category?.id),
+        categoryId:   row.category?.id ?? undefined,
         image:        primary?.url ?? '',
       };
     });

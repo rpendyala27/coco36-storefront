@@ -19,7 +19,7 @@ const countryOf = (origin: string) => (origin.split('·')[0] ?? '').trim() || or
  * the homepage and /shop became separate pages. A hero search navigates to
  * /shop?q=… (SearchBox's default when no onSubmitQuery is passed).
  */
-export const HomeHero = ({ products }: { products: Product[] }) => {
+export const HomeHero = ({ products, shopEmpty }: { products: Product[]; shopEmpty: boolean }) => {
   const reduceMotion = useReducedMotion();
   const heroEnter = (delay: number) => ({
     initial: reduceMotion ? { opacity: 0 } : { opacity: 0, y: 12 },
@@ -98,7 +98,7 @@ export const HomeHero = ({ products }: { products: Product[] }) => {
             strip as before. */}
         <div className="absolute inset-0 flex items-end md:items-center justify-center px-6 pb-6 md:pb-0 pointer-events-none">
           <div className="w-full max-w-xl pointer-events-auto drop-shadow-[0_10px_30px_rgba(4,35,29,0.45)]">
-            <SearchBox variant="hero" products={products} />
+            <SearchBox variant="hero" products={products} shopEmpty={shopEmpty} />
           </div>
         </div>
       </motion.div>

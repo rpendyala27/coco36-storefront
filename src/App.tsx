@@ -1,4 +1,4 @@
-import { BrowserRouter as Router, Routes, Route, useLocation, Navigate } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Link, useLocation, Navigate } from 'react-router-dom';
 import { lazy, Suspense, useEffect, useRef } from 'react';
 import { Navigation } from './components/Navigation';
 import { CartDrawer } from './components/CartDrawer';
@@ -18,6 +18,7 @@ import { browserChunkStorage, clearChunkReloadGuard } from './lib/chunkLoad';
 import { GUIDE_LINKS, guidePath } from './content/guideIndex';
 import { SOCIAL_LINKS } from './seo/site';
 import { SupportContactLink } from './components/SupportContact';
+import { FooterShopLinks } from './components/FooterShopLinks';
 // The homepage is eagerly imported as the above-the-fold experience.
 import { Home } from './pages/Home';
 
@@ -152,16 +153,6 @@ function AccountOrdersRedirect() {
   return <Navigate to={dest} replace />;
 }
 
-// Footer category links — clean /shop/category/<slug> URLs (were ?category=
-// query strings). Slugs match the `categories` table.
-const FOOTER_CATEGORIES = [
-  { slug: 'extracts-flavors',  name: 'Extracts & Flavors' },
-  { slug: 'sugars-sweeteners', name: 'Sugars & Sweeteners' },
-  { slug: 'flours-grains',     name: 'Flours & Grains' },
-  { slug: 'spices-pantry',     name: 'Spices & Pantry' },
-  { slug: 'mixes-kits',        name: 'Mixes & Kits' },
-];
-
 export default function App() {
   return (
     <Router>
@@ -275,43 +266,38 @@ export default function App() {
               {/* Nav columns */}
               <div>
                 <h4 className="text-xs uppercase tracking-widest font-bold text-brand-leaf-bright mb-5">Shop</h4>
-                <ul className="space-y-3 text-sm text-white/70">
-                  <li><a href="/shop" className="hover:text-brand-leaf-bright transition-colors">All Ingredients</a></li>
-                  {FOOTER_CATEGORIES.map((c) => (
-                    <li key={c.slug}><a href={`/shop/category/${c.slug}`} className="hover:text-brand-leaf-bright transition-colors">{c.name}</a></li>
-                  ))}
-                </ul>
+                <FooterShopLinks />
               </div>
               <div>
                 <h4 className="text-xs uppercase tracking-widest font-bold text-brand-leaf-bright mb-5">Guides</h4>
                 <ul className="space-y-3 text-sm text-white/70">
-                  <li><a href="/guides" className="hover:text-brand-leaf-bright transition-colors">Ingredient notes</a></li>
-                  <li><a href="/recipes" className="hover:text-brand-leaf-bright transition-colors">Recipes</a></li>
+                  <li><Link to="/guides" className="hover:text-brand-leaf-bright transition-colors">Ingredient notes</Link></li>
+                  <li><Link to="/recipes" className="hover:text-brand-leaf-bright transition-colors">Recipes</Link></li>
                   {GUIDE_LINKS.map((g) => (
-                    <li key={g.slug}><a href={guidePath(g)} className="hover:text-brand-leaf-bright transition-colors">{g.name}</a></li>
+                    <li key={g.slug}><Link to={guidePath(g)} className="hover:text-brand-leaf-bright transition-colors">{g.name}</Link></li>
                   ))}
                 </ul>
               </div>
               <div>
                 <h4 className="text-xs uppercase tracking-widest font-bold text-brand-leaf-bright mb-5">Brand</h4>
                 <ul className="space-y-3 text-sm text-white/70">
-                  <li><a href="/about" className="hover:text-brand-leaf-bright transition-colors">About</a></li>
-                  <li><a href="/36-steps" className="hover:text-brand-leaf-bright transition-colors">36 Steps</a></li>
-                  <li><a href="/impact" className="hover:text-brand-leaf-bright transition-colors">Impact</a></li>
-                  <li><a href="/ingredients" className="hover:text-brand-leaf-bright transition-colors">Ingredient Guides</a></li>
-                  <li><a href="/contact" className="hover:text-brand-leaf-bright transition-colors">Contact</a></li>
-                  <li><a href="/faq" className="hover:text-brand-leaf-bright transition-colors">FAQ</a></li>
-                  <li><a href="/shipping" className="hover:text-brand-leaf-bright transition-colors">Shipping</a></li>
-                  <li><a href="/returns" className="hover:text-brand-leaf-bright transition-colors">Returns</a></li>
+                  <li><Link to="/about" className="hover:text-brand-leaf-bright transition-colors">About</Link></li>
+                  <li><Link to="/36-steps" className="hover:text-brand-leaf-bright transition-colors">36 Steps</Link></li>
+                  <li><Link to="/impact" className="hover:text-brand-leaf-bright transition-colors">Impact</Link></li>
+                  <li><Link to="/ingredients" className="hover:text-brand-leaf-bright transition-colors">Ingredient Guides</Link></li>
+                  <li><Link to="/contact" className="hover:text-brand-leaf-bright transition-colors">Contact</Link></li>
+                  <li><Link to="/faq" className="hover:text-brand-leaf-bright transition-colors">FAQ</Link></li>
+                  <li><Link to="/shipping" className="hover:text-brand-leaf-bright transition-colors">Shipping</Link></li>
+                  <li><Link to="/returns" className="hover:text-brand-leaf-bright transition-colors">Returns</Link></li>
                 </ul>
               </div>
               <div>
                 <h4 className="text-xs uppercase tracking-widest font-bold text-brand-leaf-bright mb-5">Business</h4>
                 <ul className="space-y-3 text-sm text-white/70">
-                  <li><a href="/partnerships" className="hover:text-brand-leaf-bright transition-colors">Partnerships</a></li>
-                  <li><a href="/trade" className="hover:text-brand-leaf-bright transition-colors">Trade &amp; Wholesale</a></li>
-                  <li><a href="/guides/how-to-buy-wholesale-baking-ingredients-india" className="hover:text-brand-leaf-bright transition-colors">Wholesale guide</a></li>
-                  <li><a href="/auth" className="hover:text-brand-leaf-bright transition-colors">Partner Portal</a></li>
+                  <li><Link to="/partnerships" className="hover:text-brand-leaf-bright transition-colors">Partnerships</Link></li>
+                  <li><Link to="/trade" className="hover:text-brand-leaf-bright transition-colors">Trade &amp; Wholesale</Link></li>
+                  <li><Link to="/guides/how-to-buy-wholesale-baking-ingredients-india" className="hover:text-brand-leaf-bright transition-colors">Wholesale guide</Link></li>
+                  <li><Link to="/auth" className="hover:text-brand-leaf-bright transition-colors">Partner Portal</Link></li>
                 </ul>
               </div>
             </div>
