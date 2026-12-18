@@ -81,6 +81,7 @@ describe('SF-11b claims copy', () => {
   it('/impact shows three commitments and two principles', () => {
     const page = html(createElement(Impact));
     expect(page).toContain('Three commitments.');
+    expect(page.match(/<article/g)).toHaveLength(3);
     for (const title of ['Regenerative farming', 'Direct partnerships', 'Traceability']) expect(page).toContain(title);
     expect(page).not.toContain('Community investment');
     expect(page).toContain('We record every lot we receive.');
