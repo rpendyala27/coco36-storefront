@@ -370,3 +370,17 @@ describe('traceability on the server', () => {
     expect(f.mock.calls.map(([u]) => String(u)).find((u) => u.includes('lot_passport'))).toContain('p_lot=C36-VANL-20261203-01');
   });
 });
+
+describe('SF-11b: server snapshots match the approved claims copy', () => {
+  it('/36-steps lists a step with no description without a dangling colon', async () => {
+    const r = await render('/36-steps', '', 'coco36.com');
+    expect(r.body).toContain('<li>Finished form</li>');
+    expect(r.body).toContain('<li>Supplier papers: We check the supplier&#39;s papers for the lot.</li>');
+  });
+
+  it('/impact lede matches the page hero', async () => {
+    const r = await render('/impact', '', 'coco36.com');
+    expect(r.body).toContain('measure success in soil health and fair farmer income. Not just kilos shipped.');
+    expect(r.body).not.toContain('full traceability');
+  });
+});

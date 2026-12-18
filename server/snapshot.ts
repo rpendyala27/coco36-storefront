@@ -326,7 +326,7 @@ const STATIC_COPY: Record<string, { h1: string; lede: string }> = {
   '/36-steps':     { h1: 'The 36-step journey from crop to craft', lede: 'Six phases, thirty-six checkpoints. The same framework protects every ingredient we ship, from named origin to your kitchen.' },
   '/partnerships': { h1: 'Innovations for food makers', lede: 'From concept to production, we partner with brands to co-create scalable ingredient solutions, from custom cocoa blends to ready-to-use mixes.' },
   '/trade':        { h1: 'Buy at volume, direct from origin', lede: 'Bulk pricing, full documentation and consistent lots for kitchens, cafés, bakeries and brands. One account, transparent terms.' },
-  '/impact':       { h1: 'Impact from the ground up', lede: 'We’re building COCO36 to measure success in soil health, fair farmer income and full traceability. Not just kilos shipped.' },
+  '/impact':       { h1: 'Impact from the ground up', lede: 'We’re building COCO36 to measure success in soil health and fair farmer income. Not just kilos shipped.' },
   '/privacy':      { h1: 'Privacy notice', lede: `How ${LEGAL_NAME} collects, uses and protects your personal data.` },
   '/terms':        { h1: 'Terms of sale', lede: 'Who is selling, prices and GST, payment, shipping and returns.' },
   '/quick-order':  { h1: 'Quick order', lede: 'Choose sizes and quantities from a single list and check out in one step.' },
@@ -382,7 +382,7 @@ export function staticSnapshot(ctx: SnapshotCtx, pathname: string, crumbs: Crumb
       : pathname.startsWith('/account/') ? { h1: 'Your order', lede: 'Order details and invoice.' }
       : { h1: 'COCO36', lede: '' });
   const extra = pathname === '/36-steps'
-    ? PHASES.map((ph) => `<h2>Phase ${esc(ph.number)}: ${esc(ph.title)}</h2><p>${esc(ph.description)}</p><ol>${ph.steps.map((s) => `<li>${esc(s.title)}: ${esc(s.description)}</li>`).join('')}</ol>`).join('\n')
+    ? PHASES.map((ph) => `<h2>Phase ${esc(ph.number)}: ${esc(ph.title)}</h2><p>${esc(ph.description)}</p><ol>${ph.steps.map((s) => `<li>${esc(s.title)}${s.description ? `: ${esc(s.description)}` : ''}</li>`).join('')}</ol>`).join('\n')
     : pathname === '/terms' ? `<p>${esc(REGISTERED_OFFICE_LINE)}</p><h2 id="shipping">Shipping</h2><p>${esc(deliveryLine(ctx.policy))} ${esc(trackingLine())}</p>`
     : pathname === '/trade' ? [
       '<h2>Four steps to start.</h2>',

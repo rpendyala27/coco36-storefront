@@ -74,7 +74,7 @@ export const Impact = () => {
             </p>
           </header>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-px bg-brand-ink/10 border border-brand-ink/10">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-px bg-brand-ink/10 border border-brand-ink/10">
             {COMMITMENTS.map((c, i) => (
               <motion.article
                 key={c.title}
@@ -82,7 +82,7 @@ export const Impact = () => {
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
                 transition={{ delay: i * 0.1, duration: 0.6 }}
-                className="bg-brand-paper p-8 md:p-12 group hover:bg-brand-surface/30 transition-colors"
+                className="bg-brand-paper p-8 md:p-12 lg:p-8 xl:p-12 group hover:bg-brand-surface/30 transition-colors"
               >
                 <div className="w-12 h-12 border border-brand-ink/20 group-hover:border-brand-leaf group-hover:bg-brand-leaf group-hover:text-brand-paper transition-all duration-500 flex items-center justify-center mb-6">
                   <c.icon size={20} strokeWidth={1.5} />
