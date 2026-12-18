@@ -33,7 +33,7 @@ vi.mock('../../src/hooks/useCategories', async () => {
 import { SHOP_NOT_OPEN_BODY, SHOP_NOT_OPEN_TITLE } from '../../src/content/shopNotOpen';
 import { ShopNotOpen } from '../../src/components/ShopNotOpen';
 import { SearchNoMatch } from '../../src/components/SearchBox';
-import { FooterShopLinks } from '../../src/components/FooterShopLinks';
+import { FooterShopLinks, footerLinkToTop } from '../../src/components/FooterShopLinks';
 import { stockedRootCategories } from '../../src/lib/catalog';
 import { buildTree } from '../../src/lib/categoryTree';
 import { CartProvider } from '../../src/context/CartContext';
@@ -210,5 +210,30 @@ describe('footer shop links', () => {
 
   it('the Shop pill bar uses the same helper', () => {
     expect(read('src/pages/Shop.tsx')).toContain('stockedRootCategories(tree, PRODUCTS)');
+  });
+});
+
+describe('footer link click', () => {
+  const click = (anchor: { target: string } | null, keys: Partial<Record<'button' | 'metaKey' | 'ctrlKey' | 'shiftKey' | 'altKey', number | boolean>> = {}) =>
+    ({ target: { closest: () => anchor }, button: 0, metaKey: false, ctrlKey: false, shiftKey: false, altKey: false, ...keys }) as never;
+
+  it('goes to the top for a plain click on a same-tab link', () => {
+    const scrollTo = vi.fn();
+    footerLinkToTop(click({ target: '' }), scrollTo);
+    expect(scrollTo).toHaveBeenCalledWith(0, 0);
+  });
+
+  it('leaves new-tab links, modified clicks and non-link clicks alone', () => {
+    const scrollTo = vi.fn();
+    footerLinkToTop(click({ target: '_blank' }), scrollTo);
+    footerLinkToTop(click({ target: '' }, { ctrlKey: true }), scrollTo);
+    footerLinkToTop(click({ target: '' }, { metaKey: true }), scrollTo);
+    footerLinkToTop(click({ target: '' }, { button: 1 }), scrollTo);
+    footerLinkToTop(click(null), scrollTo);
+    expect(scrollTo).not.toHaveBeenCalled();
+  });
+
+  it('is wired to the footer nav columns', () => {
+    expect(read('src/App.tsx')).toContain('onClick={(e) => footerLinkToTop(e)}');
   });
 });
