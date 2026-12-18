@@ -28,7 +28,7 @@ const AUDIENCES = ['chocolatiers', 'pâtissiers', 'bakers', 'cafés', 'home cook
 export const Navigation: React.FC = () => {
   const { user } = useAuth();
   const { itemCount, openCart } = useCart();
-  const products = useSearchIndex();
+  const { products, loaded: indexLoaded } = useSearchIndex();
   const cfg = useStoreConfig();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -197,6 +197,7 @@ export const Navigation: React.FC = () => {
             >
               <SearchBox
                 products={products}
+                shopEmpty={indexLoaded && products.length === 0}
                 variant="overlay"
                 autoFocus
                 onNavigated={() => setSearchOpen(false)}

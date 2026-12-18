@@ -30,13 +30,17 @@ export const Home = () => {
 
   const featured   = useMemo(() => featuredProducts(products), [products]);
   const categories = useMemo(() => browseCategories(tree, products), [tree, products]);
+  // Loaded, and nothing is live: the shop is not open yet (SF-01).
+  const shopEmpty = !loading && products.length === 0;
 
   return (
     <div className="pt-20 bg-brand-paper min-h-screen">
-      <HomeHero products={products} />
+      <HomeHero products={products} shopEmpty={shopEmpty} />
       <TrustBand />
 
-      {/* ── Featured ingredients — every live product, linked ── */}
+      {/* ── Featured ingredients — every live product, linked. Hidden when
+          the shop has nothing live, like the categories section below. ── */}
+      {!shopEmpty && (
       <section aria-labelledby="featured-heading" className="px-4 md:px-12 lg:px-20 py-10 md:py-14">
         <div className="max-w-7xl mx-auto">
           <div className="flex items-end justify-between gap-4 flex-wrap mb-6 md:mb-8">
@@ -61,6 +65,7 @@ export const Home = () => {
           )}
         </div>
       </section>
+      )}
 
       {/* ── Shop by category — real links to /shop/category/<slug> ── */}
       {categories.length > 0 && (
@@ -83,8 +88,9 @@ export const Home = () => {
         </section>
       )}
 
-      {/* ── Ingredient guides ── */}
-      <section aria-labelledby="guides-heading" className="px-4 md:px-12 lg:px-20 pb-14 md:pb-20">
+      {/* ── Ingredient guides. First section under the trust band when the
+          shop is empty, so it takes the top padding Featured would have given. ── */}
+      <section aria-labelledby="guides-heading" className={`px-4 md:px-12 lg:px-20 pb-14 md:pb-20 ${shopEmpty ? 'pt-10 md:pt-14' : ''}`}>
         <div className="max-w-7xl mx-auto">
           <div className="flex items-end justify-between gap-4 flex-wrap mb-6 md:mb-8">
             <div>

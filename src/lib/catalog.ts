@@ -8,7 +8,7 @@ import type { Category, CategoryTree } from './categoryTree';
  */
 
 /** Live products filed anywhere in `c`'s subtree (parent categories roll up). */
-export function productsInCategory(c: Category, tree: CategoryTree, products: readonly Product[]): Product[] {
+export function productsInCategory<P extends { categoryId?: string }>(c: Category, tree: CategoryTree, products: readonly P[]): P[] {
   const ids = tree.descendantIds(c.id);
   return products.filter((p) => p.categoryId && ids.has(p.categoryId));
 }
@@ -33,9 +33,10 @@ export function featuredProducts(products: readonly Product[], limit = 12): Prod
 /**
  * Root categories with at least one live product (P38, F21): an empty
  * category stays out of the nav, the tiles and the sitemap even while it still
- * exists in admin.
+ * exists in admin. Only reads `categoryId`, so the footer can pass the lean
+ * search index (SF-01).
  */
-export const stockedRootCategories = (tree: CategoryTree, products: readonly Product[]) =>
+export const stockedRootCategories = (tree: CategoryTree, products: readonly { categoryId?: string }[]) =>
   tree.roots.filter((c) => productsInCategory(c, tree, products).length > 0);
 
 /** Root categories shown as browse tiles: stocked, and the admin gave them an image. */
