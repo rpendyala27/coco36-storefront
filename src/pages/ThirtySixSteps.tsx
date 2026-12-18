@@ -115,7 +115,7 @@ export const ThirtySixSteps = () => {
                           </span>
                           <div className="min-w-0">
                             <h3 className="text-[13px] font-display font-bold text-white leading-snug">{step.title}</h3>
-                            <p className="text-xs text-white/65 leading-relaxed mt-0.5">{step.description}</p>
+                            {step.description ? <p className="text-xs text-white/65 leading-relaxed mt-0.5">{step.description}</p> : null}
                           </div>
                         </li>
                       ))}

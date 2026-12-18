@@ -126,20 +126,20 @@ export const INFO_PAGES: InfoPage[] = [
           {
             heading: 'Our mission',
             paragraphs: [
-              'To bring traceable, premium baking and cocoa ingredients from origin to your kitchen, with a supply chain that is fair to the farmers who grow them and open about every step in between.',
+              'To bring premium baking and cocoa ingredients direct from origin to your kitchen, from named farms and makers, never anonymous brokers.',
             ],
           },
           {
             heading: 'Our vision',
             paragraphs: [
-              'A food supply where you can verify, not just trust, where an ingredient came from, how it was grown, and who it benefited.',
+              'A food supply where you know where an ingredient came from and who grew it.',
             ],
           },
           {
             heading: 'What we value',
             bullets: [
               'Fair share for farmers. Growers should earn more of what their crop is worth.',
-              'Traceability. We know where our lots come from, and we show you.',
+              'Traceability. We know where our lots come from.',
               'Quality from crop to craft. How an ingredient is grown, fermented, dried and shipped matters as much as the ingredient itself.',
               "Teach, don't hype. We share what we learn at origin, plainly and with sources.",
             ],

@@ -320,7 +320,7 @@ describe('ingredient notes', () => {
     expect(note?.published).toBe(COUVERTURE_BUYING_GUIDE_PUBLISH_DATE);
     const r = await render(path, '', 'coco36.com');
     expect(r.status).toBe(200);
-    expect(titleOf(r.body)).toBe('Best Couverture Chocolate in India (2027) | COCO36');
+    expect(titleOf(r.body)).toBe('Best Couverture Chocolate in India | COCO36');
     expect(canonicalOf(r.body)).toBe(`https://coco36.com${path}`);
     expect(r.body.match(/<h1[\s>]/g)?.length).toBe(1);
     expect(decode(r.body.match(/property="og:title" content="([^"]*)"/)?.[1] ?? '')).toBe(note!.title);

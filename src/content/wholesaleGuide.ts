@@ -48,7 +48,7 @@ export const WHOLESALE_GUIDE: BakingNote = {
     {
       heading: 'The four steps',
       blocks: [
-        { type: 'p', text: '**1. Enquire.** Tell us the products, the pack sizes you have in mind, and roughly how much you use. If you already have a GSTIN, a city and a sense of monthly volume, include those so the quote is faster. You can also ask for a spec sheet or a Certificate of Analysis before you commit to a lot, as described on the [Trade page](/trade).' },
+        { type: 'p', text: '**1. Enquire.** Tell us the products, the pack sizes you have in mind, and roughly how much you use. If you already have a GSTIN, a city and a sense of monthly volume, include those so the quote is faster. You can also ask for the supplier\'s papers for a lot before you commit, as described on the [Trade page](/trade).' },
         { type: 'p', text: `**2. Trial pack.** Once launch stock lands, you can buy a small paid pack and bake with it in your own kitchen. That is the point of the trial: to judge the ingredient in your recipes, on your equipment, before you take a full wholesale quantity. ${TRIAL}` },
         { type: 'p', text: '**3. First order.** After you have tried a pack, place a first wholesale order at the product minimum. We confirm the quantity, the pack format, taxes and delivery in the quote before you pay.' },
         { type: 'p', text: '**4. Scale up.** When the first lot works, move to larger, repeat or standing orders against your production calendar. Share a forecast if you have one, so we can plan consistent lots with you.' },
@@ -84,14 +84,14 @@ export const WHOLESALE_GUIDE: BakingNote = {
           "For cocoa butter, melt a little and see how cleanly it melts and sets in your kitchen's temperature.",
           'For coconut sugar or palm jaggery, use it in a batter or syrup you already make, and check flavour, colour and how it dissolves.',
         ] },
-        { type: 'p', text: 'If you requested a spec sheet or a Certificate of Analysis with your enquiry, read those alongside the bake, not instead of it.' },
+        { type: 'p', text: 'If you requested the supplier\'s papers for a lot with your enquiry, read those alongside the bake, not instead of it.' },
       ],
     },
     {
       heading: 'What a wholesale quote covers',
       blocks: [
         { type: 'p', text: 'A trade quote is prepared for the products, pack sizes and quantities you asked for. We confirm packing, taxes and delivery in that quote before you pay. We do not publish wholesale rupee prices on this page; the figure that applies is the one on your quote.' },
-        { type: 'p', text: 'On request, you can also receive a spec sheet and a Certificate of Analysis for a lot, along with origin provenance, before you commit, as already offered on the [Trade page](/trade). If you need those documents to qualify an ingredient, say so in the enquiry.' },
+        { type: 'p', text: 'On request, you can also receive the supplier\'s papers for a lot, along with origin provenance, before you commit, as already offered on the [Trade page](/trade). If you need those documents to qualify an ingredient, say so in the enquiry.' },
         { type: 'p', text: `Shipping, damage and returns follow the published [shipping](/shipping) and [returns](/returns) policies unless your quote states a different trade arrangement. Food items are not returnable for a change of mind. Damaged, wrong, missing, or expired or near-expiry items can be reported within ${REPORT_DAYS} days of delivery, as set out on the returns page.` },
       ],
     },

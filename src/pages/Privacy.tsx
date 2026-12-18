@@ -15,7 +15,7 @@ export const Privacy = () => {
 
       <Section title="Who we are">
         <p>
-          COCO36 is operated by COCO36 Foods Pvt Ltd. We sell origin-traceable
+          COCO36 is operated by COCO36 Foods Pvt Ltd. We sell
           ingredients direct to home kitchens and craft makers from{' '}
           <a href="https://coco36.com" className="text-brand-leaf hover:underline">coco36.com</a>.
         </p>

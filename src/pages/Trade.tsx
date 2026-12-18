@@ -30,7 +30,7 @@ const VALUE_PROPS = [
   {
     icon: FileCheck2,
     title: 'Full documentation',
-    description: 'Certificate of Analysis, spec sheets and origin provenance for every lot, before you commit.',
+    description: "Ask for the supplier's papers for a lot before you commit.",
   },
   {
     icon: CalendarClock,
@@ -40,7 +40,7 @@ const VALUE_PROPS = [
   {
     icon: Sprout,
     title: 'Direct from origin',
-    description: 'The same traceable, 36-step sourcing as our retail catalogue, on trade terms.',
+    description: 'The same direct-from-origin sourcing as our retail catalogue, on trade terms.',
   },
 ];
 

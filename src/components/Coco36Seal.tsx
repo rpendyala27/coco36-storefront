@@ -26,7 +26,7 @@ export const Coco36Seal = ({ size = 34, className = '' }: { size?: number; class
       className={`relative inline-flex items-center justify-center shrink-0 ${className}`}
       style={{ width: size, height: size }}
       role="img"
-      aria-label="COCO36 — 36-step traceable, crop to craft"
+      aria-label="COCO36 — 36 steps, crop to craft"
     >
       <svg viewBox="0 0 100 100" className="absolute inset-0 size-full" fill="none" aria-hidden="true">
         <defs>
@@ -48,7 +48,7 @@ export const Coco36Seal = ({ size = 34, className = '' }: { size?: number; class
 
         {/* curved text */}
         <text className="font-display" fontSize="5.4" fontWeight="700" letterSpacing="0.4" fill="currentColor">
-          <textPath href={`#${uid}-t`} startOffset="50%" textAnchor="middle">FULLY TRACEABLE</textPath>
+          <textPath href={`#${uid}-t`} startOffset="50%" textAnchor="middle">CROP TO CRAFT</textPath>
         </text>
         <text className="font-display" fontSize="5.4" fontWeight="700" letterSpacing="0.4" fill="currentColor">
           <textPath href={`#${uid}-b`} startOffset="50%" textAnchor="middle">CROP TO CRAFT</textPath>

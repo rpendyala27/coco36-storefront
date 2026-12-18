@@ -52,7 +52,7 @@ export const Navigation: React.FC = () => {
           <div className="max-w-7xl w-full mx-auto px-4 md:px-8 lg:px-12 flex items-center justify-between gap-6 font-display font-semibold text-[11px] md:text-xs uppercase tracking-[0.09em] leading-none">
             {/* Left (hero) — positioning leads at the extreme left, on every breakpoint */}
             <span className="truncate text-white/90">
-              The pure-ingredient marketplace
+              Specialty baking ingredients
               <span className="hidden lg:inline text-white/50"> · built for </span>
               <span className="hidden lg:inline-block min-w-[7em] text-brand-lime font-bold">{AUDIENCES[audienceIdx]}</span>
             </span>

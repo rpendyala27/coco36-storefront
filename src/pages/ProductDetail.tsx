@@ -385,7 +385,7 @@ export const ProductDetail = () => {
 
           {/* Content clustering — link adjacent resources, build buyer confidence */}
           <div className="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-sm">
-            <Link to="/36-steps" className="inline-flex items-center gap-1.5 text-brand-leaf hover:gap-2.5 transition-all"><Network size={15} /> See the 36-step trace <ArrowRight size={14} /></Link>
+            <Link to="/36-steps" className="inline-flex items-center gap-1.5 text-brand-leaf hover:gap-2.5 transition-all"><Network size={15} /> Read about our 36 steps <ArrowRight size={14} /></Link>
             {guide && (
               <Link to={guidePath(guide)} className="inline-flex items-center gap-1.5 text-brand-leaf hover:gap-2.5 transition-all"><BookOpen size={15} /> Read the {guide.name.toLowerCase()} guide <ArrowRight size={14} /></Link>
             )}

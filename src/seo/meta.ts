@@ -61,7 +61,7 @@ const STATIC_PAGES: Record<string, StaticEntry> = {
     crumb: p.crumb,
   }])),
   '/36-steps': {
-    title: 'The 36-Step Crop-to-Craft Traceability Method | COCO36',
+    title: 'The 36-Step Crop-to-Craft Method | COCO36',
     description: () => 'Six phases, thirty-six checkpoints: the crop-to-craft framework behind every COCO36 ingredient, from a named origin to your kitchen.',
     crumb: '36 Steps',
   },
@@ -76,8 +76,8 @@ const STATIC_PAGES: Record<string, StaticEntry> = {
     crumb: 'Trade & wholesale',
   },
   '/impact': {
-    title: 'Impact: Soil, Farmer Income & Traceability | COCO36',
-    description: () => 'We are building COCO36 to measure success in soil health, fair farmer income and full traceability, not just kilos shipped. Read our commitments.',
+    title: 'Impact: Soil and Farmer Income | COCO36',
+    description: () => 'We are building COCO36 to measure success in soil health and fair farmer income, not just kilos shipped. Read our commitments.',
     crumb: 'Impact',
   },
   '/privacy': {
@@ -87,7 +87,7 @@ const STATIC_PAGES: Record<string, StaticEntry> = {
   },
   '/terms': {
     title: 'Terms of Sale, Shipping & Returns | COCO36',
-    description: (p) => `Terms of sale for COCO36: prices in INR including GST, Razorpay payments, shipping across India via our courier partners and our ${p.returnWindowDays}-day returns window.`,
+    description: (p) => `Terms of sale for COCO36: prices in INR including GST, Razorpay payments, shipping across India via our courier partners and how to report an issue within ${p.returnWindowDays} days of delivery.`,
     crumb: 'Terms of sale',
   },
   // ── Not for the index: thin or transactional pages ──

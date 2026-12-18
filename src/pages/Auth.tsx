@@ -202,7 +202,7 @@ export const AuthPage = () => {
           {isLogin ? 'Sign in' : 'Create account'}
         </h1>
         <p className="text-center text-brand-muted text-sm mb-8">
-          {isLogin ? 'Access your orders, addresses and reorders.' : 'Track orders and reorder in one tap.'}
+          Track your orders and save addresses.
         </p>
 
         <button
