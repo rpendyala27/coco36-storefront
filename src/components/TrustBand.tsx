@@ -8,7 +8,7 @@ import { useStoreConfig } from '../lib/storeConfig';
 const LINE = 'font-display font-bold text-[10px] uppercase tracking-[0.07em] leading-[1.35] text-center text-brand-forest/70 whitespace-normal md:whitespace-nowrap';
 
 /**
- * Six plain lines, then certification marks only for claim types
+ * Up to four plain lines, then certification marks only for claim types
  * product_claims() returned. No placeholder logos. Pass `marks` to render a
  * known list, including [] when the read failed.
  */

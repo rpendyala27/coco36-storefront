@@ -379,13 +379,13 @@ export const ProductDetail = () => {
                 <Link to={bulkGuideHref(product)!} className="text-sm text-brand-leaf hover:underline">{BULK_GUIDE_LABEL}</Link>
               )}
               <Link to="/trade" className="btn-ghost !py-2.5 text-sm"><HandCoins size={15} /> Request bulk pricing</Link>
-              <Link to="/trade" className="inline-flex items-center gap-2 text-sm font-medium text-brand-forest border border-brand-line rounded-full px-5 py-2.5 hover:border-brand-forest transition-colors"><FileText size={15} /> Request spec sheet / CoA</Link>
+              <Link to="/trade" className="inline-flex items-center gap-2 text-sm font-medium text-brand-forest border border-brand-line rounded-full px-5 py-2.5 hover:border-brand-forest transition-colors"><FileText size={15} /> Request supplier papers</Link>
             </div>
           </div>
 
           {/* Content clustering — link adjacent resources, build buyer confidence */}
           <div className="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-sm">
-            <Link to="/36-steps" className="inline-flex items-center gap-1.5 text-brand-leaf hover:gap-2.5 transition-all"><Network size={15} /> See the 36-step trace <ArrowRight size={14} /></Link>
+            <Link to="/36-steps" className="inline-flex items-center gap-1.5 text-brand-leaf hover:gap-2.5 transition-all"><Network size={15} /> Read about our 36 steps <ArrowRight size={14} /></Link>
             {guide && (
               <Link to={guidePath(guide)} className="inline-flex items-center gap-1.5 text-brand-leaf hover:gap-2.5 transition-all"><BookOpen size={15} /> Read the {guide.name.toLowerCase()} guide <ArrowRight size={14} /></Link>
             )}

@@ -186,7 +186,7 @@ export const RECIPES: RecipeDoc[] = [
       },
     ],
     afterIngredients: [
-      'Use couverture, not compound. Couverture is cocoa-butter chocolate and emulsifies more reliably in a ganache; compound uses a different principal fat. See [couverture vs compound](/guides/couverture-vs-compound) and the [2027 couverture buying guide](/guides/best-couverture-chocolate-india) for how to read a pack. COCO36 couverture is coming soon to the COCO36 shop.',
+      'Use couverture, not compound. Couverture is cocoa-butter chocolate and emulsifies more reliably in a ganache; compound uses a different principal fat. See [couverture vs compound](/guides/couverture-vs-compound) and the [couverture buying guide](/guides/best-couverture-chocolate-india) for how to read a pack. COCO36 couverture is coming soon to the COCO36 shop.',
       'Fresh cream sold in India is often lower in fat than the “heavy cream” or “double cream” in many imported recipes, so a 2:1 ganache may set a little softer than those recipes describe. If it will not hold for rolling, use slightly less cream next time, or chill it longer. There is no need to invent a fat percentage for the carton in your fridge — read the pack.',
     ],
     schemaExtras: [],

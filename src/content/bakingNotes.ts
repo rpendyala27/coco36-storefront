@@ -129,7 +129,7 @@ export const BAKING_NOTES: BakingNote[] = [
             '**[Natural (non-alkalised) vs Dutch-process cocoa powder: which one for your bake](/guides/natural-vs-dutch-cocoa)**\nAcidity, colour and leavening — darker is not automatically better.',
             '**[Pistachio paste for baking, gelato, viennoiserie and mithai](/guides/pistachio-paste-dubai-chocolate-at-home)**\nUnsweetened paste versus sweetened cream — for gelato, frangipane, entremets and mithai, with a Dubai-style bar as one method.',
           ] },
-          { type: 'p', text: '**[Best couverture chocolate brands in India (2027 buying guide)](/guides/best-couverture-chocolate-india)**\nImported professional lines and Indian makers — cocoa percentage, format and the job, and how to tell couverture from compound. COCO36 couverture is coming soon to the COCO36 shop.' },
+          { type: 'p', text: '**[Best couverture chocolate brands in India (buying guide)](/guides/best-couverture-chocolate-india)**\nImported professional lines and Indian makers — cocoa percentage, format and the job, and how to tell couverture from compound. COCO36 couverture is coming soon to the COCO36 shop.' },
           { type: 'p', text: '**[Chocolate and cocoa for Christmas baking in India: plum cake, brownies, ganache and gifts](/guides/christmas-chocolate-baking)**\nWhich chocolate and cocoa to use for Indian Christmas baking — plum cake, brownies, ganache, hot chocolate and gift boxes — plus tips for a warm kitchen. Dutch-process cocoa, couverture and pistachio paste are coming soon to the COCO36 shop.' },
           { type: 'p', text: '**[How to buy wholesale baking ingredients in India](/guides/how-to-buy-wholesale-baking-ingredients-india)**\nEnquire, a paid trial pack, a first order, then scale up. For bakeries, cafés and chocolatiers.' },
           { type: 'p', text: 'Also browse our longer [ingredient library](/ingredients) (vanilla, cocoa & chocolate, sugars & jaggery, flours, spices & salt) and the [shop](/shop).' },
@@ -567,10 +567,10 @@ export const BAKING_NOTES: BakingNote[] = [
   },
   {
     path: '/guides/best-couverture-chocolate-india',
-    title: 'Best Couverture Chocolate in India (2027) | COCO36',
-    description: 'Couverture brands Indian bakers can buy in 2027: cocoa %, format and best use, and how to tell couverture from compound. Check current prices.',
-    schemaDescription: 'Couverture brands Indian bakers can buy in 2027: cocoa %, format and best use, and how to tell couverture from compound. Check current prices.',
-    h1: 'Best couverture chocolate brands in India (2027 buying guide)',
+    title: 'Best Couverture Chocolate in India | COCO36',
+    description: 'Couverture brands Indian bakers can buy: cocoa %, format and best use, and how to tell couverture from compound. Check current prices.',
+    schemaDescription: 'Couverture brands Indian bakers can buy: cocoa %, format and best use, and how to tell couverture from compound. Check current prices.',
+    h1: 'Best couverture chocolate brands in India (buying guide)',
     crumb: 'Couverture brands',
     updated: '2026-11-10',
     published: COUVERTURE_BUYING_GUIDE_PUBLISH_DATE,
@@ -719,7 +719,7 @@ export const BAKING_NOTES: BakingNote[] = [
         heading: 'Ganache and truffles',
         blocks: [
           { type: 'p', text: 'A chocolate truffle is typically a ball of set ganache, rolled in cocoa, chopped nuts or coconut, or dipped in a thin chocolate shell. Ganache itself is only chocolate and cream (sometimes a little butter or salt). For a ganache that emulsifies cleanly and tastes of cocoa butter, use **dark couverture**, not compound. A mid-cocoa dark (around 55–70%) is the usual workhorse: high enough for a proper chocolate flavour, not so high that the ganache becomes harsh or brittle.' },
-          { type: 'p', text: 'Ratios are by weight. A **2:1** mix of dark couverture to cream sets firm enough to roll into truffles or to use as a tart filling. A **1:1** mix stays softer, and is better as a glaze or a looser filling. Fresh cream sold in India is often lower in fat than the “heavy cream” in many imported recipes, so the same ratio may set a little softer; if truffles will not hold, use slightly less cream next time, or chill the batch longer. The method is in the [dark couverture ganache](/recipes/dark-couverture-ganache) recipe. Brand options, formats and how to read a pack are in the [2027 couverture buying guide](/guides/best-couverture-chocolate-india).' },
+          { type: 'p', text: 'Ratios are by weight. A **2:1** mix of dark couverture to cream sets firm enough to roll into truffles or to use as a tart filling. A **1:1** mix stays softer, and is better as a glaze or a looser filling. Fresh cream sold in India is often lower in fat than the “heavy cream” in many imported recipes, so the same ratio may set a little softer; if truffles will not hold, use slightly less cream next time, or chill the batch longer. The method is in the [dark couverture ganache](/recipes/dark-couverture-ganache) recipe. Brand options, formats and how to read a pack are in the [couverture buying guide](/guides/best-couverture-chocolate-india).' },
           { type: 'p', text: 'COCO36 couverture is coming soon to the COCO36 shop. Until then, buy a couverture you can actually get, and read the ingredient list: cocoa mass, sugar, cocoa butter — not a named vegetable fat as the principal fat.' }
         ],
       },

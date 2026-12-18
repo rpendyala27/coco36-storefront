@@ -22,7 +22,7 @@ const OFFERINGS = [
   {
     icon: Tag,
     title: 'Private Label',
-    description: 'Origin-driven ingredients packaged under your brand, with full provenance documentation included.',
+    description: 'Origin-driven ingredients packaged under your brand, with provenance documents on request.',
   },
   {
     icon: Cpu,

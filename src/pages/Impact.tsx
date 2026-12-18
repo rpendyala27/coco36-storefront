@@ -1,43 +1,36 @@
 import { motion } from 'motion/react';
 import { Link } from 'react-router-dom';
-import { Leaf, Handshake, Eye, HeartHandshake, ArrowRight, Network } from 'lucide-react';
+import { Leaf, Handshake, Eye, ArrowRight, Network } from 'lucide-react';
 
 /**
  * /impact — our commitments page.
  *
  * Soft-launch honest: COCO36 is early, so we publish the STANDARDS we hold
- * ourselves to, not fabricated metrics or testimonials. Real measured results
- * (and an annual impact report) follow once the harvests are in. No vanity
- * numbers before they're true.
+ * ourselves to, not fabricated metrics or testimonials. Numbers are shared
+ * only once they are measured. No vanity numbers before they're true.
  */
 
 const COMMITMENTS = [
   {
     icon: Leaf,
     title: 'Regenerative farming',
-    description: 'We prioritise soil-first, agroforestry-grown lots and water-positive practices, and will report our regenerative share openly as our supply base grows.',
+    description: 'We prefer growers who look after their soil.',
   },
   {
     icon: Handshake,
-    title: 'Fair pricing & long partnerships',
-    description: 'Multi-year relationships and transparent floor pricing, settled directly with farm collectives and named estates, never anonymous brokers.',
+    title: 'Direct partnerships',
+    description: 'Direct from named farms and makers, never anonymous brokers.',
   },
   {
     icon: Eye,
-    title: 'Traceability & transparency',
-    description: 'Every batch logged through our 36 checkpoints, with QR-linked provenance you can follow from harvest to delivery.',
-  },
-  {
-    icon: HeartHandshake,
-    title: 'Community investment',
-    description: 'A share of every order is reinvested into the communities we source from, supporting schooling, health access and co-op infrastructure.',
+    title: 'Traceability',
+    description: 'We record every lot we receive.',
   },
 ];
 
 const PRINCIPLES = [
   { n: '01', t: 'Source direct', d: 'We buy from named estates and collectives, not anonymous commodity channels, so the people who grew it are part of the story.' },
-  { n: '02', t: 'Document everything', d: 'Certificate of Analysis, provenance and the full 36-step trace travel with every lot we ship.' },
-  { n: '03', t: 'Reinvest & report', d: 'As volumes grow we will publish an annual impact report with measured results, not estimates made to look good.' },
+  { n: '02', t: 'Measured, not estimated', d: 'We share numbers only once they are measured, not estimates made to look good.' },
 ];
 
 export const Impact = () => {
@@ -54,7 +47,7 @@ export const Impact = () => {
             <span className="italic">the ground up.</span>
           </h1>
           <p className="text-xl md:text-2xl text-brand-ink/70 leading-relaxed font-display italic max-w-3xl">
-            We're building COCO36 to measure success in soil health, fair farmer income and full traceability. Not just kilos shipped.
+            We're building COCO36 to measure success in soil health and fair farmer income. Not just kilos shipped.
           </p>
         </div>
       </section>
@@ -64,8 +57,8 @@ export const Impact = () => {
         <div className="max-w-4xl mx-auto">
           <p className="text-2xl md:text-3xl font-display italic leading-relaxed">
             We're early. Rather than publish numbers we can't yet stand behind, we're sharing the
-            standards we hold ourselves to from day one, and we'll report the measured results as
-            the harvests come in.
+            standards we hold ourselves to from day one. We share numbers only once they are
+            measured.
           </p>
         </div>
       </section>
@@ -75,13 +68,13 @@ export const Impact = () => {
         <div className="max-w-7xl mx-auto">
           <header className="mb-16 max-w-3xl">
             <p className="text-[10px] uppercase tracking-[0.3em] text-brand-leaf font-bold mb-4">What we hold ourselves to</p>
-            <h2 className="text-4xl md:text-6xl mb-6">Four commitments.</h2>
+            <h2 className="text-4xl md:text-6xl mb-6">Three commitments.</h2>
             <p className="text-lg text-brand-ink/65 leading-relaxed font-display italic">
-              Every commercial decision is weighed against these, and we will audit and publish against them as we scale.
+              Every commercial decision is weighed against these.
             </p>
           </header>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-px bg-brand-ink/10 border border-brand-ink/10">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-px bg-brand-ink/10 border border-brand-ink/10">
             {COMMITMENTS.map((c, i) => (
               <motion.article
                 key={c.title}
@@ -89,7 +82,7 @@ export const Impact = () => {
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
                 transition={{ delay: i * 0.1, duration: 0.6 }}
-                className="bg-brand-paper p-8 md:p-12 group hover:bg-brand-surface/30 transition-colors"
+                className="bg-brand-paper p-8 md:p-12 lg:p-8 xl:p-12 group hover:bg-brand-surface/30 transition-colors"
               >
                 <div className="w-12 h-12 border border-brand-ink/20 group-hover:border-brand-leaf group-hover:bg-brand-leaf group-hover:text-brand-paper transition-all duration-500 flex items-center justify-center mb-6">
                   <c.icon size={20} strokeWidth={1.5} />
@@ -111,7 +104,7 @@ export const Impact = () => {
             <p className="text-[10px] uppercase tracking-[0.3em] text-brand-leaf font-bold mb-4">How we work with origin</p>
             <h2 className="text-4xl md:text-6xl">From farm to your kitchen.</h2>
           </header>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {PRINCIPLES.map((p, i) => (
               <motion.div
                 key={p.n}
@@ -135,7 +128,7 @@ export const Impact = () => {
         <h2 className="text-4xl md:text-5xl mb-8">See it for yourself.</h2>
         <div className="flex flex-wrap items-center justify-center gap-4">
           <Link to="/36-steps" className="btn-primary !px-8 !py-4">
-            <Network size={15} /> Follow the 36-step trace
+            <Network size={15} /> Read about our 36 steps
           </Link>
           <Link to="/" className="inline-flex items-center gap-2 text-sm font-medium text-brand-forest border border-brand-line rounded-full px-7 py-4 hover:border-brand-forest transition-colors">
             Shop ingredients <ArrowRight size={14} />

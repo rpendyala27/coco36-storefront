@@ -248,12 +248,12 @@ describe('trust band', () => {
       { slug: 'usda-organic', label: 'USDA Organic' },
     ]);
     const empty = html(createElement(TrustBand, { marks: [] }));
-    for (const line of ['Traceable to origin', 'Sealed original packs', 'Secure checkout with Razorpay']) {
-      expect(empty).toContain(line);
-    }
+    expect(empty).toContain('Secure checkout with Razorpay');
+    expect(empty).not.toContain('Traceable to origin');
+    expect(empty).not.toContain('Sealed original packs');
     expect(empty).not.toContain('Free shipping');
     expect(empty).not.toContain('business day');
-    expect(empty).not.toContain('day returns');
+    expect(empty).not.toContain('Report issues');
     for (const word of FORBIDDEN_MARKS) expect(empty, word).not.toContain(word);
     const one = html(createElement(TrustBand, { marks: [{ slug: 'usda-organic', label: 'USDA Organic' }] }));
     expect(one).toContain('USDA Organic');
@@ -262,18 +262,12 @@ describe('trust band', () => {
     expect(one).not.toContain('opacity');
   });
 
-  it('builds the six lines from live numbers and hides a missing one', () => {
-    expect(trustLines()).toEqual([
-      'Traceable to origin',
-      'Sealed original packs',
-      'Secure checkout with Razorpay',
-    ]);
+  it('builds the lines from live numbers and hides a missing one', () => {
+    expect(trustLines()).toEqual(['Secure checkout with Razorpay']);
     expect(trustLines({ handlingDays: 1, freeShippingPaise: 120000, returnWindowDays: 7 })).toEqual([
-      'Traceable to origin',
-      'Sealed original packs',
       'Ships in 1 business day',
       'Free shipping over ₹1,200',
-      '7-day returns',
+      'Report issues within 7 days',
       'Secure checkout with Razorpay',
     ]);
     expect(trustLines({ handlingDays: 3 })).toContain('Ships in 3 business days');
@@ -284,8 +278,6 @@ describe('trust band', () => {
       returnWindowDays: 7,
       sourced: { handlingDays: false, freeShippingPaise: true, returnWindowDays: false },
     })).toEqual([
-      'Traceable to origin',
-      'Sealed original packs',
       'Free shipping over ₹1,200',
       'Secure checkout with Razorpay',
     ]);

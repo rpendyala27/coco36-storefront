@@ -14,7 +14,7 @@ import { TRADE_GUIDE_HREF, TRADE_GUIDE_LABEL, TRADE_STEPS } from '../content/tra
  *
  * Distinct from /partnerships (product innovation / co-development). Trade is
  * for kitchens, cafés, bakeries and brands buying the EXISTING catalogue at
- * volume: bulk pricing, spec sheets / CoA, and ongoing wholesale accounts.
+ * volume: bulk pricing, supplier papers, and ongoing wholesale accounts.
  *
  * Shares one backend with Partnerships — both POST to the admin `/api/enquiry`
  * endpoint, differentiated by `source` so they land tagged in one inbox.
@@ -29,8 +29,8 @@ const VALUE_PROPS = [
   },
   {
     icon: FileCheck2,
-    title: 'Full documentation',
-    description: 'Certificate of Analysis, spec sheets and origin provenance for every lot, before you commit.',
+    title: 'Supplier papers',
+    description: "Ask for the supplier's papers for a lot before you commit.",
   },
   {
     icon: CalendarClock,
@@ -40,11 +40,11 @@ const VALUE_PROPS = [
   {
     icon: Sprout,
     title: 'Direct from origin',
-    description: 'The same traceable, 36-step sourcing as our retail catalogue, on trade terms.',
+    description: 'The same direct-from-origin sourcing as our retail catalogue, on trade terms.',
   },
 ];
 
-const REQUEST_TYPES = ['Bulk pricing', 'Spec sheet & CoA', 'Wholesale account', 'Trial pack', 'Other'] as const;
+const REQUEST_TYPES = ['Bulk pricing', 'Supplier papers', 'Wholesale account', 'Trial pack', 'Other'] as const;
 
 export const Trade = () => {
   const [submitted, setSubmitted] = useState(false);
@@ -112,7 +112,7 @@ export const Trade = () => {
               <span className="italic">direct from origin.</span>
             </h1>
             <p className="text-lg md:text-xl text-brand-ink/70 leading-relaxed font-display italic max-w-2xl mb-10">
-              Bulk pricing, full documentation and consistent lots for kitchens, cafés, bakeries and brands. One account, transparent terms.
+              Bulk pricing, supplier papers and consistent lots for kitchens, cafés, bakeries and brands. One account, transparent terms.
             </p>
             <a href="#enquire" className="btn-primary !px-8 !py-4">
               Request trade pricing <ArrowRight size={14} />

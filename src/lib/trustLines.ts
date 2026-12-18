@@ -1,3 +1,4 @@
+import { reportIssuesLabel } from '../content/policyLabels.js';
 import { businessDayPhrase, rupees } from '../seo/site.js';
 
 /**
@@ -9,7 +10,7 @@ export function trustLines(input: {
   freeShippingPaise?: number | null;
   returnWindowDays?: number | null;
 } = {}): string[] {
-  const lines = ['Traceable to origin', 'Sealed original packs'];
+  const lines: string[] = [];
   const days = input.handlingDays;
   if (typeof days === 'number' && Number.isInteger(days) && days >= 1) {
     lines.push(`Ships in ${businessDayPhrase(String(days))}`);
@@ -20,7 +21,7 @@ export function trustLines(input: {
   }
   const returns = input.returnWindowDays;
   if (typeof returns === 'number' && Number.isInteger(returns) && returns >= 1) {
-    lines.push(`${returns}-day returns`);
+    lines.push(reportIssuesLabel({ returnWindowDays: returns }));
   }
   lines.push('Secure checkout with Razorpay');
   return lines;
