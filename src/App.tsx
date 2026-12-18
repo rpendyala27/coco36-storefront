@@ -18,7 +18,7 @@ import { browserChunkStorage, clearChunkReloadGuard } from './lib/chunkLoad';
 import { GUIDE_LINKS, guidePath } from './content/guideIndex';
 import { SOCIAL_LINKS } from './seo/site';
 import { SupportContactLink } from './components/SupportContact';
-import { FooterShopLinks } from './components/FooterShopLinks';
+import { FooterShopLinks, footerLinkToTop } from './components/FooterShopLinks';
 // The homepage is eagerly imported as the above-the-fold experience.
 import { Home } from './pages/Home';
 
@@ -235,7 +235,7 @@ export default function App() {
         {/* FOOTER */}
         <footer id="site-footer" className="bg-brand-forest text-white px-6 md:px-12 lg:px-20 pt-16 pb-10 mt-8">
           <div className="max-w-7xl mx-auto">
-            <div className="grid grid-cols-2 md:grid-cols-6 gap-10 mb-12">
+            <div className="grid grid-cols-2 md:grid-cols-6 gap-10 mb-12" onClick={(e) => footerLinkToTop(e)}>
               {/* Brand col */}
               <div className="col-span-2">
                 <div className="flex items-center gap-3 mb-5">

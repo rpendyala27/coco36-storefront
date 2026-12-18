@@ -104,7 +104,11 @@ export function useProduct(id: string | undefined): {
  *
  * The header and the footer both read it, so the fetch is shared: one request
  * per page load. `loaded` is false until it answers, so a caller can tell
- * "no products" from "not fetched yet".
+ * "no products" from "not fetched yet". It stays false without Supabase
+ * credentials (local dev), where the pages show the demo catalogue.
+ *
+ * listSearch() answers [] on a read error, so a failed read is kept for the
+ * page load like any other answer (as before: the header mounts once).
  */
 let searchIndex: Promise<SearchProduct[]> | null = null;
 
@@ -113,10 +117,9 @@ export function useSearchIndex(): { products: SearchProduct[]; loaded: boolean }
   useEffect(() => {
     let active = true;
     searchIndex ??= productService.listSearch();
-    searchIndex.then(
-      (products) => { if (active) setState({ products, loaded: true }); },
-      () => { searchIndex = null; },
-    );
+    void searchIndex.then((products) => {
+      if (active) setState({ products, loaded: isSupabaseConfigured });
+    });
     return () => { active = false; };
   }, []);
   return state;

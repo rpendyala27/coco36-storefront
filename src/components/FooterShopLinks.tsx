@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, type MouseEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { useCategories } from '../hooks/useCategories';
 import { useSearchIndex } from '../hooks/useProducts';
@@ -6,6 +6,18 @@ import { stockedRootCategories } from '../lib/catalog';
 import { categoryPath } from '../lib/productPath';
 
 const LINK = 'hover:text-brand-leaf-bright transition-colors';
+
+/**
+ * Footer links are <Link>s, so from the bottom of the page a click on the page
+ * you are already on, or between shop listings (which ScrollToTop leaves to
+ * the Shop), would change nothing the visitor can see. Go to the top, as the
+ * old full-page links did. New-tab links and modified clicks are left alone.
+ */
+export function footerLinkToTop(e: MouseEvent, scrollTo: (x: number, y: number) => void = (x, y) => window.scrollTo(x, y)) {
+  if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  const link = (e.target as Element).closest('a');
+  if (link && !link.target) scrollTo(0, 0);
+}
 
 /**
  * Footer "Shop" column: All Ingredients, then the root categories that have a
