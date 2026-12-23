@@ -8,7 +8,7 @@ import { findPackBySku } from '../lib/findPack';
 import { canBuy, isComingSoon } from '../lib/availability';
 
 type Row = { sku: string; qty: number };
-/** `added` can be fewer than `qty`: stock or the per-item limit. */
+/** `added` is fewer than `qty` at the per-item limit, or at the stock count when the cart already knows it. */
 type Result = { sku: string; qty: number; added?: number; status: 'added' | 'notfound' | 'oos' | 'soon'; name?: string };
 
 export const QuickOrder = () => {
