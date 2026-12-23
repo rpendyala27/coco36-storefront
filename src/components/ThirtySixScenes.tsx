@@ -297,8 +297,18 @@ const STEP_SCENES: Record<number, React.ReactNode> = {
       <Move k="draw" d={550}><path d="M64 31 H98 M64 39 H86" /></Move>
     </>
   ),
-  // 03 Variety: one of several is picked.
+  // 03 Land & ethical standards: trees standing, soil kept.
   3: (
+    <>
+      {hill}
+      <path d="M30 72 h8 M56 68 h8 M82 72 h8" className="stroke-brand-forest-deep/40" />
+      <Move k="grow" d={150}><At x={42} y={57} s={0.9}>{tree}</At></Move>
+      <Move k="grow" d={350}><At x={86} y={61} s={0.6}>{tree}</At></Move>
+      <At x={66} y={56} s={0.8}>{sprout}</At>
+    </>
+  ),
+  // 04 Variety: one of several is picked.
+  4: (
     <>
       <At x={24} y={62} s={1.1}>{sprout}</At>
       <At x={24} y={78}>{pot}</At>
@@ -307,16 +317,6 @@ const STEP_SCENES: Record<number, React.ReactNode> = {
       <At x={96} y={62} s={0.8}>{sprout}</At>
       <At x={96} y={78}>{pot}</At>
       <Move k="pop" d={550}><At x={82} y={26} s={0.6}>{stamp}</At></Move>
-    </>
-  ),
-  // 04 Land & ethical standards: trees standing, soil kept.
-  4: (
-    <>
-      {hill}
-      <path d="M30 72 h8 M56 68 h8 M82 72 h8" className="stroke-brand-forest-deep/40" />
-      <Move k="grow" d={150}><At x={42} y={57} s={0.9}>{tree}</At></Move>
-      <Move k="grow" d={350}><At x={86} y={61} s={0.6}>{tree}</At></Move>
-      <At x={66} y={56} s={0.8}>{sprout}</At>
     </>
   ),
   // 05 Harvest timing: ripe, and the clock comes round.

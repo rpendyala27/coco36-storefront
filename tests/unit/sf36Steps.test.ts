@@ -18,8 +18,9 @@ const APPROVED: Approved[] = [
   { id: 'origin', numeral: 'I', title: 'Origin & Sourcing', range: '01–06', steps: [
     [1, 'Origin selection', 'We choose regions where each crop thrives.'],
     [2, 'Named source', 'We buy from named growers, estates and makers—never anonymous brokers.'],
-    [3, 'Variety', 'The grower selects varieties aligned to our flavour and quality guidelines.'],
-    [4, 'Land & ethical standards', 'We partner with growers committed to healthy soil, deforestation-free land and zero child labour.'],
+    // Rohan, 23 Dec 2026: "can you swap step3 & Step 4". Same words, new order.
+    [3, 'Land & ethical standards', 'We partner with growers committed to healthy soil, deforestation-free land and zero child labour.'],
+    [4, 'Variety', 'The grower selects varieties aligned to our flavour and quality guidelines.'],
     [5, 'Harvest timing', 'The grower harvests at peak ripeness, guided by our quality standards.'],
     [6, 'First-mile collection', 'The grower collects the harvest and moves it to processing.'],
   ] },
@@ -68,7 +69,7 @@ const APPROVED: Approved[] = [
 // Who each approved sentence names as doing the step (its grammatical
 // subject). The first name is the lane the thread runs through.
 const DONE_BY: Record<number, string[]> = {
-  1: ['coco36'], 2: ['coco36'], 3: ['grower'], 4: ['coco36'], 5: ['grower'], 6: ['grower'],
+  1: ['coco36'], 2: ['coco36'], 3: ['coco36'], 4: ['grower'], 5: ['grower'], 6: ['grower'],
   7: ['maker'], 8: ['maker'], 9: ['maker', 'grower'], 10: ['maker'], 11: ['maker'], 12: ['maker'],
   13: ['maker'], 14: ['maker'], 15: ['maker'], 16: ['maker'], 17: ['maker'], 18: ['maker'],
   19: ['coco36'], 20: ['coco36', 'maker'], 21: ['coco36'], 22: ['coco36'], 23: ['coco36'], 24: ['coco36'],

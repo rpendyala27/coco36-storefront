@@ -44,8 +44,8 @@ export const PHASES: Phase[] = [
     steps: [
       { number: 1, by: ['coco36'], title: 'Origin selection',         description: 'We choose regions where each crop thrives.' },
       { number: 2, by: ['coco36'], title: 'Named source',             description: 'We buy from named growers, estates and makers—never anonymous brokers.' },
-      { number: 3, by: ['grower'], title: 'Variety',                  description: 'The grower selects varieties aligned to our flavour and quality guidelines.' },
-      { number: 4, by: ['coco36'], title: 'Land & ethical standards', description: 'We partner with growers committed to healthy soil, deforestation-free land and zero child labour.' },
+      { number: 3, by: ['coco36'], title: 'Land & ethical standards', description: 'We partner with growers committed to healthy soil, deforestation-free land and zero child labour.' },
+      { number: 4, by: ['grower'], title: 'Variety',                  description: 'The grower selects varieties aligned to our flavour and quality guidelines.' },
       { number: 5, by: ['grower'], title: 'Harvest timing',           description: 'The grower harvests at peak ripeness, guided by our quality standards.' },
       { number: 6, by: ['grower'], title: 'First-mile collection',    description: 'The grower collects the harvest and moves it to processing.' },
     ],

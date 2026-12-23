@@ -61,7 +61,8 @@ describe('SF-11b claims copy', () => {
   it('the 36 steps carry the approved text and still count 36', () => {
     expect(steps.map((s) => s.number)).toEqual(Array.from({ length: 36 }, (_, i) => i + 1));
     // SF-36STEPS (Rohan, 23 Dec 2026): the approved copy replaced the SF-11b wording.
-    expect(step(4).description).toBe('We partner with growers committed to healthy soil, deforestation-free land and zero child labour.');
+    // Rohan, 23 Dec 2026: steps 3 and 4 swapped places. The sentence is the same; it is step 3 now.
+    expect(step(3)).toMatchObject({ title: 'Land & ethical standards', description: 'We partner with growers committed to healthy soil, deforestation-free land and zero child labour.' });
     expect(step(15)).toMatchObject({ title: "Maker's lot number", description: 'The maker prints its batch/lot number on every pack.' });
     expect(step(16)).toMatchObject({ title: 'Origin record', description: 'The maker logs production date, origin and facility against that lot number.' });
     expect(step(17)).toMatchObject({ title: 'Lot documentation', description: 'The maker issues lot documents: invoice, packing list, TDS and COA where applicable.' });
