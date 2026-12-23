@@ -115,7 +115,7 @@ vi.mock('../../src/pages/usePrepaidCheckout', () => {
 const { Checkout } = await import('../../src/pages/Checkout');
 const { AddressForm } = await import('../../src/components/AddressForm');
 const { FormField } = await import('../../src/components/FormField');
-const { PHONE_INVALID_MESSAGE, PHONE_REQUIRED_MESSAGE } = await import('../../src/lib/phone');
+const { PHONE_INVALID_MESSAGE, PHONE_REQUIRED_MESSAGE, mobileDigits, normaliseIndianMobile } = await import('../../src/lib/phone');
 
 type Props = Record<string, unknown> & { children?: unknown };
 const props = (el: ReactElement) => el.props as Props;
@@ -237,6 +237,21 @@ describe('cash on delivery: POST /api/orders/create', () => {
   });
 });
 
+describe('typed one key at a time, as on a phone keyboard', () => {
+  it.each(['9848022338', '919848022338', '09848022338', '+91 98480 22338'])('%j posts the same number as before', async (keys) => {
+    await settle();
+    for (const key of keys) field(render(), 'Phone').onChange(field(render(), 'Phone').value + key);
+    const tree = render();
+    field(tree, 'Full Name').onChange('Asha Rao');
+    const button = elements(render()).find((e) => e.type === 'button' && /^Pay — /.test(text(e).trim()));
+    await (props(button!).onClick as () => Promise<void>)();
+    await tick();
+    expect(posted('/api/checkout/start').map((r) => r.body)).toEqual([
+      `{"items":[{"variantId":"${VARIANT}","qty":2}],"shipAddressId":"addr-1","billAddressId":"addr-1","customerName":"Asha Rao","customerPhone":"9848022338"}`,
+    ]);
+  });
+});
+
 describe('a number that is not an Indian mobile is still refused, and nothing is posted', () => {
   it.each([
     ['12345', PHONE_INVALID_MESSAGE],
@@ -350,7 +365,59 @@ describe('the address form (account and checkout)', () => {
   });
 });
 
+describe('mobileDigits: what the phone field holds', () => {
+  it.each([
+    ['9848022338', '9848022338'],
+    ['+91 98480 22338', '9848022338'],
+    ['+919848022338', '9848022338'],
+    ['919848022338', '9848022338'],
+    ['098480-22338', '9848022338'],
+    ['(98480) 22338', '9848022338'],
+    ['98480', '98480'],
+    ['+91', '91'],
+    ['91984802', '91984802'],
+    ['9198480223', '9198480223'],
+    ['98480223389', '9848022338'],
+    ['91984802233', '91984802233'],
+    ['9198480223389', '91984802233'],
+    ['phone', ''],
+    ['', ''],
+  ])('%j becomes %j', (typed, held) => {
+    expect(mobileDigits(typed)).toBe(held);
+  });
+
+  it('agrees with the rule that decides what is sent, for every number that rule accepts', () => {
+    for (const typed of [...TYPED, '9198480223', '6000000001', '09198480223']) {
+      expect(normaliseIndianMobile(typed), typed).not.toBeNull();
+      expect(normaliseIndianMobile(mobileDigits(typed)), typed).toBe(normaliseIndianMobile(typed));
+    }
+  });
+});
+
 describe('checkout contact fields', () => {
+  it('the phone field is ten digits after a fixed +91, with the number keyboard', async () => {
+    const phone = field(await settle(), 'Phone');
+    expect(phone).toMatchObject({ prefix: '+91', inputMode: 'numeric', type: 'tel', autoComplete: 'tel', name: 'phone', required: true });
+    expect(phone.placeholder).toBeUndefined();
+  });
+
+  it.each([
+    ['+91 98480 22338', '9848022338'],
+    ['098480 22338', '9848022338'],
+    ['98480', '98480'],
+    ['98480223389', '9848022338'],
+    ['91984802233', '91984802233'],
+    ['nine', ''],
+  ])('typing or pasting %j shows %j', async (typed, shown) => {
+    field(await settle(), 'Phone').onChange(typed);
+    expect(field(render(), 'Phone').value).toBe(shown);
+  });
+
+  it('a number saved with +91 shows as its ten digits', async () => {
+    account.profile = { id: 'u1', name: 'Asha Rao', phone: '+91 98480 22338', email: 'asha@example.test' };
+    expect(field(await settle(), 'Phone').value).toBe('9848022338');
+  });
+
   it('name, email and phone each have a linked label and a name', async () => {
     const markup = html(await settle());
     expect(unlabelled(markup)).toEqual([]);

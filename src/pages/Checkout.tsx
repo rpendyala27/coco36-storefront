@@ -26,7 +26,7 @@ import {
   paymentWindowSeconds, placedOrderMethod, pollUntilPaymentConfirmed, razorpayDisplayConfig,
   readOwnOrderCheckout, tryBeginSubmit, withCreatedOrder, type CheckoutAttempt, type PaymentConfirmPhase, type RazorpayFailure,
 } from '../lib/checkout';
-import { normaliseIndianMobile, PHONE_INVALID_MESSAGE, PHONE_REQUIRED_MESSAGE } from '../lib/phone';
+import { mobileDigits, normaliseIndianMobile, PHONE_INVALID_MESSAGE, PHONE_REQUIRED_MESSAGE } from '../lib/phone';
 import { customerNameError } from '../lib/profile';
 import { PriceChangeNotice, RemovedLinesNotice } from '../components/CartSummary';
 import { CartChangeDialog, TotalChangedDialog } from '../components/ConfirmDialog';
@@ -855,7 +855,7 @@ export const Checkout = () => {
               <div className="grid grid-cols-1 gap-5 mt-4">
                 <FormField label="Full Name" name="name" value={form.name} onChange={(v) => setForm({ ...form, name: v })} required autoComplete="name" />
                 <FormField label="Email" name="email" type="email" value={accountEmail} onChange={() => {}} required readOnly autoComplete="email" />
-                <FormField label="Phone" name="phone" type="tel" value={form.phone} onChange={(v) => setForm({ ...form, phone: v })} required placeholder="+91 …" autoComplete="tel" />
+                <FormField label="Phone" name="phone" type="tel" prefix="+91" inputMode="numeric" value={mobileDigits(form.phone)} onChange={(v) => setForm({ ...form, phone: mobileDigits(v) })} required autoComplete="tel" />
               </div>
             </section>
 
