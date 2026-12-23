@@ -187,21 +187,21 @@ describe('SF-36STEPS: page structure', () => {
     for (const ol of lists) expect(ol.match(/<h3/g)).toHaveLength(6);
   });
 
-  // Rohan, 23 Dec 2026: the motion tells the story and the words are the "know
-  // more". Every step stays on the page in words, in a block per phase that is
-  // closed at first and opens with a tap or the keyboard, without script.
-  it('keeps every step in words under Know more: one closed block per phase', () => {
+  // Rohan, 23 Dec 2026, had the player taken out of the hero ("remove these
+  // elements I'm not satisfied the wheel animation and the steps scrolling").
+  // With nothing playing the steps, every one of them is on the page itself
+  // again, in view without a tap.
+  it('shows every step, always: a section per phase, nothing folded away or hidden', () => {
     expect(page).not.toMatch(/opacity-0|opacity:\s*0|\shidden=""|display:\s*none/);
-    const blocks = [...page.matchAll(/<details([^>]*)>([\s\S]*?)<\/details>/g)];
-    expect(blocks).toHaveLength(6);
+    expect(page).not.toMatch(/<details|<summary/);
+    const sections = [...page.matchAll(/<section([^>]*)>([\s\S]*?)<\/section>/g)].filter((m) => /\sid="/.test(m[1]));
+    expect(sections).toHaveLength(6);
     for (const [i, p] of APPROVED.entries()) {
-      const [, attrs, body] = blocks[i];
+      const [, attrs, body] = sections[i];
       expect(attrs, p.id).toContain(`id="${p.id}"`);
-      expect(attrs, `${p.id} starts closed`).not.toMatch(/\sopen(=|\s|$)/);
-      const summary = body.match(/<summary[^>]*>([\s\S]*?)<\/summary>/)?.[1] ?? '';
-      expect(plain(withoutHidden(summary)), p.id).toContain(`Phase ${p.numeral}: ${p.title}`);
-      expect(summary, p.id).toContain(`Steps ${p.range}`);
       const read = withoutHidden(body);
+      expect(plain(read), p.id).toContain(`Phase ${p.numeral}: ${p.title}`);
+      expect(read, p.id).toContain(`Steps ${p.range}`);
       for (const [n, title, description] of p.steps) {
         expect(read, `step ${n} title`).toContain(`>${reactText(title)}</h3>`);
         expect(read, `step ${n} description`).toContain(`>${reactText(description)}</p>`);
@@ -217,53 +217,24 @@ describe('SF-36STEPS: page structure', () => {
     expect(new Set(scenes).size).toBe(6);
   });
 
-  // Rohan, 23 Dec 2026: "I want continuous flow and can It be circular like a
-  // closed loop feel?" The strip is a ring: step 36 comes round into step 01.
-  it('the hero plays the 36 steps on a wheel: a picture for each, six to a turn, step 36 next to step 01', () => {
-    const hero = page.slice(0, page.indexOf('id="know-more"'));
-    const tiles = [...hero.matchAll(/<div[^>]*style="--a:(\d)"[^>]*><div[^>]*data-scene="(play|wait|done)"[^>]*><svg viewBox="0 0 120 100"[^>]*>([\s\S]*?)<\/svg>/g)];
-    // Rohan, 23 Dec 2026: "a circular motion like wheel (semi circle)". A wheel closes by itself: one picture a step, none drawn twice.
-    expect(tiles).toHaveLength(36);
-    const pictures = tiles.map((m) => m[3]);
+  it('every step has its own picture beside its words, with the lot in it', () => {
+    const rows = [...page.matchAll(/<li[^>]*data-step="(\d+)"[^>]*>([\s\S]*?)<\/li>/g)];
+    expect(rows).toHaveLength(36);
+    const pictures = rows.map((m) => m[2].match(/<div[^>]*data-scene="done"[^>]*aria-hidden="true"[^>]*><svg viewBox="0 0 120 100"[^>]*>([\s\S]*?)<\/svg>/)?.[1] ?? '');
     for (const [i, picture] of pictures.entries()) {
       expect(picture, `step ${i + 1} is drawn`).toMatch(/<(path|circle|rect)\b/);
-      // The leaf-green dot is the lot, on the ring that runs under every picture.
+      // The leaf-green dot is the lot, on the line that runs under every picture.
       expect(picture, `step ${i + 1} shows the lot`).toContain('data-lot');
     }
     expect(new Set(pictures).size).toBe(36);
-    // Six places round the rim, so a phase is one turn. Each step is one place on from the last, and step 36 is one place before step 01.
-    expect(tiles.map((m) => Number(m[1]))).toEqual(Array.from({ length: 36 }, (_, i) => i % 6));
-    // Step 01 is at the top, playing; what is ahead waits, and what is behind (the end of the last lap) is finished.
-    const states = tiles.map((m) => m[2]);
-    expect(states.slice(0, 3)).toEqual(['play', 'wait', 'wait']);
-    expect(states.slice(34)).toEqual(['done', 'done']);
-    // The wheel itself is drawn under them.
-    expect(hero).toMatch(/<svg viewBox="-120 -120 240 240"[^>]*>\s*<circle r="120"/);
-    expect(withoutHidden(hero), 'the pictures are decorative').not.toContain('<svg viewBox');
+    expect(withoutHidden(page), 'the pictures are decorative: the words beside them say the step').not.toContain('<svg viewBox="0 0 120 100"');
   });
 
-  it('the slide under the picture says the step in words, with a pause button and one slider through all 36 steps', () => {
-    const raw = page.slice(0, page.indexOf('id="know-more"'));
-    const hero = withoutHidden(raw);
-    const [n, title, description] = APPROVED[0].steps[0];
-    const words = plain(hero);
-    expect(words).toContain(`Phase ${APPROVED[0].numeral} · ${APPROVED[0].title}`);
-    expect(hero).toContain(`>${pad(n)}<`);
-    expect(words).toContain(title);
-    expect(words).toContain(description);
-    expect(words).toContain('Done by COCO36');
-    // It moves by itself, so it can be paused. It waits for the page to start it: a reader who asked for less motion gets it paused.
-    expect(hero.match(/<button/g)).toHaveLength(1);
-    expect(hero).toMatch(/<button[^>]*aria-label="Play"/);
-    // Rohan, 23 Dec 2026: a smooth slider instead of back, play and forward. A real one, so keys and screen readers work it.
-    const slider = hero.match(/<input[^>]*>/g) ?? [];
-    expect(slider).toHaveLength(1);
-    expect(slider[0]).toContain('type="range"');
-    expect(slider[0]).toContain('aria-label="Step"');
-    expect(slider[0]).toContain(`aria-valuetext="${n} of 36: ${title}"`);
-    // The six phases are marked along it.
-    for (const p of APPROVED) expect(raw, p.numeral).toContain(`>${p.numeral}</span>`);
-    expect(hero).toMatch(/<a[^>]*href="#origin"[^>]*>Know more/);
+  it('has no player: nothing plays the steps, and there is nothing to pause or drag', () => {
+    expect(page).not.toMatch(/<button|<input|data-playing|aria-live/);
+    expect(page).not.toContain('viewBox="-120 -120 240 240"');
+    // The steps are read where they stand: no step is shown apart from its phase.
+    expect(page.match(/<svg viewBox="0 0 120 100"/g)).toHaveLength(36);
   });
 
   it('every phase scene shows the lot', () => {
@@ -272,23 +243,14 @@ describe('SF-36STEPS: page structure', () => {
     for (const [i, scene] of scenes.entries()) expect(scene, `scene ${i + 1}`).toContain('data-lot');
   });
 
-  it('no motion follows the scroll, a picture moves only when it is played, and nothing blurs', () => {
+  it('no motion follows the scroll, nothing loops, a scene moves only when it is played, and nothing blurs', () => {
     const css = readFileSync(path.resolve(__dirname, '../../src/pages/ThirtySixSteps.css'), 'utf8');
     expect(css).not.toContain('animation-timeline');
     expect(css).not.toContain('view-timeline');
+    // Every move runs once.
+    expect(css).not.toContain('infinite');
     expect(css).toMatch(/\[data-scene=(["']?)wait\1\] \.sc\s*\{\s*animation-play-state:\s*paused/);
     expect(css).toMatch(/\[data-scene=(["']?)done\1\] \.sc\s*\{\s*animation:\s*none/);
-    // The wheel turns at one speed, without end, until it is paused; pause holds the slider's knob with it.
-    expect(css).toMatch(/\.steps-wheel\s*\{[^}]*animation:\s*steps-wheel[^;]*linear[^;]*infinite/);
-    expect(css).toMatch(/\[data-playing=(["']?)false\1\] \.steps-wheel[^{]*\{\s*animation-play-state:\s*paused/);
-    expect(css).toMatch(/\[data-playing=(["']?)false\1\] \.steps-lap-knob[^{]*\{\s*animation-play-state:\s*paused/);
-    // A lap is a whole number of turns, one place (60 degrees) a step: step 36 hands over to step 01 with no jump.
-    const lap = css.match(/@keyframes steps-wheel\s*\{\s*from\s*\{\s*transform:\s*rotate\((-?\d+)deg\);\s*\}\s*to\s*\{\s*transform:\s*rotate\((-?\d+)deg\);\s*\}/);
-    expect(lap, 'the wheel turns').not.toBeNull();
-    const turned = Number(lap![1]) - Number(lap![2]);
-    expect(turned / 36).toBe(60);
-    expect(turned % 360).toBe(0);
-    expect(css).toMatch(/\.steps-tile\s*\{[^}]*rotate\(calc\(var\(--a\) \* 60deg\)\)/);
     expect(page).not.toContain('backdrop-blur');
   });
 
