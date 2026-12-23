@@ -251,7 +251,7 @@ describe('same order when the window closes', () => {
 
   it('checkout reuses the attempt on dismiss and does not release the order', () => {
     const src = read('src/pages/Checkout.tsx');
-    const dismiss = sliceBetween(src, 'ondismiss:', 'rzp.on(');
+    const dismiss = sliceBetween(src, 'ondismiss: () => {', 'rzp.on(');
     expect(dismiss).toContain('attempt.current = attemptForCart(attempt.current, sig);');
     expect(dismiss).not.toContain('freshAttempt');
     expect(dismiss).not.toContain('abandonCheckout');
@@ -268,7 +268,7 @@ describe('same order when the window closes', () => {
     expect(tooShort).not.toContain("paymentMessage('timed_out')");
     expect(tooShort).not.toContain('don\'t pay again');
 
-    const handler = sliceBetween(src, 'handler:', 'modal:');
+    const handler = sliceBetween(src, 'handler:  () => {', 'modal:');
     expect(handler).toContain('freshAttempt()');
     expect(handler).toContain("phase: typeof orderId === 'string' && orderId ? 'confirming' : 'checking'");
     expect(handler).toContain('confirmStartedAt: Date.now()');
@@ -388,7 +388,7 @@ describe('window-close copy and UPI Collect', () => {
     });
     const src = read('src/pages/Checkout.tsx');
     expect(src).toContain('config:   razorpayDisplayConfig(),');
-    const options = sliceBetween(src, 'new window.Razorpay({', 'handler:');
+    const options = sliceBetween(src, 'new window.Razorpay({', 'handler:  () => {');
     expect(options).toContain('razorpayDisplayConfig()');
     expect(options).not.toContain("flows: ['intent']");
     expect(options).not.toContain("flows: ['qr']");
@@ -434,7 +434,7 @@ describe('confirmation screen copy', () => {
     expect(page).not.toContain(CONFIRMING_PAYMENT_MESSAGE);
     expect(page).not.toContain('Thank you');
     expect(PAYMENT_WINDOW_CLOSED_MESSAGE).toBe(
-      "Payment not completed. If money left your account, don't pay again — we'll confirm your order automatically or refund you.",
+      "Payment not completed. Your cart is saved. If money left your account, don't pay again: we'll confirm your order as soon as the payment reaches us.",
     );
   });
 

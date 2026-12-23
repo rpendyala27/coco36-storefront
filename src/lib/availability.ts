@@ -1,5 +1,5 @@
 import { COMING_SOON_SLUG } from './badges.js';
-import { availableFor, type Stock } from './stock.js';
+import type { Stock } from './stock.js';
 
 /**
  * One availability answer for a pack (R13). The product page buttons, /shop
@@ -11,6 +11,8 @@ import { availableFor, type Stock } from './stock.js';
  *     buyable, whatever its packs say. Notify me takes the place of Add to bag.
  *  2. Live sellable units, when known: the admin `GET /api/public/availability`
  *     (variant_sellable_qty, the same number place_order checks). 0 = sold out.
+ *     It wins over the flag: the flag counts the shopper's own checkout hold
+ *     as sold, the live count (asked with their token) does not.
  *  3. Otherwise the pack's `in_stock` flag.
  *
  * The server render has no live counts, so it passes no stock and falls back
@@ -29,8 +31,13 @@ export function isComingSoon(product: { tags?: readonly TagLike[] }): boolean {
 /** The state of one pack. */
 export function sizeAvailability(product: ProductLike, size: SizeLike, stock: Stock | null = null): Availability {
   if (isComingSoon(product)) return 'coming_soon';
-  if (!size.inStock) return 'sold_out';
-  return availableFor(stock, size.id) === 0 ? 'sold_out' : 'available';
+  const live = stock?.available[size.id];
+  return (live === undefined ? size.inStock : live > 0) ? 'available' : 'sold_out';
+}
+
+/** Packs with `inStock` set from the live count where it is known, for the badges that read the flag. */
+export function liveSizes<S extends SizeLike>(sizes: readonly S[], stock: Stock | null): S[] {
+  return sizes.map((s) => ({ ...s, inStock: sizeAvailability({ sizes: [] }, s, stock) === 'available' }));
 }
 
 /** A pack that can go in the bag right now. */

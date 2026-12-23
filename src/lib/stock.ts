@@ -31,6 +31,12 @@ export function availableFor(stock: Stock | null, sizeId: string): number | unde
   return n >= stock!.maxShown ? undefined : n;
 }
 
+/** The highest quantity the + button may reach: stock, or the most of one item per order if the server has said it. */
+export function lineCap(stock: Stock | null, sizeId: string, maxQty?: number): number | undefined {
+  const n = availableFor(stock, sizeId);
+  return maxQty === undefined ? n : Math.min(n ?? maxQty, maxQty);
+}
+
 /** Quantity the cart may hold. Unknown stock leaves it alone. */
 export function clampQty(qty: number, available: number | undefined): number {
   return available === undefined ? qty : Math.min(qty, available);
@@ -94,11 +100,14 @@ export function parseStock(d: unknown): Stock | null {
   return { available: out, maxShown };
 }
 
-/** GET /api/public/availability. Null on any failure: the cart then stays uncapped and the server decides. */
-export async function fetchStock(apiUrl: string, ids: string[]): Promise<Stock | null> {
+/**
+ * GET /api/public/availability. Null on any failure: the cart then stays uncapped and the server decides.
+ * `auth` is the shopper's token when signed in: units their own checkout holds are then counted as theirs.
+ */
+export async function fetchStock(apiUrl: string, ids: string[], auth?: Record<string, string> | null): Promise<Stock | null> {
   if (ids.length === 0) return { available: {}, maxShown: 0 };
   try {
-    const r = await fetch(`${apiUrl}/api/public/availability?variants=${ids.slice(0, 50).join(',')}`);
+    const r = await fetch(`${apiUrl}/api/public/availability?variants=${ids.slice(0, 50).join(',')}`, auth ? { headers: auth } : undefined);
     return r.ok ? parseStock(await r.json()) : null;
   } catch {
     return null;

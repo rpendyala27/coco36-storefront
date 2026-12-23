@@ -13,6 +13,7 @@
 
 import { parseAttempt, serialiseAttempt } from './checkoutAttempt';
 import type { CheckoutAttempt } from './checkout';
+import type { PendingCheckout } from './prepaidCheckout';
 
 /** Minimal Storage surface, so tests can pass a fake. */
 export interface KeyStore {
@@ -112,6 +113,38 @@ export function writeCheckoutAttempt(
 export function clearCheckoutAttempt(storage: KeyStore | null | undefined, uid: string | null | undefined): void {
   if (!storage || !uid) return;
   try { storage.removeItem(checkoutAttemptKey(uid)); } catch { /* private mode */ }
+}
+
+/**
+ * The last online checkout, one per shopper (prepaidCheckout.ts). Sign-out
+ * leaves it, unlike the drafts above: it holds ids and quantities only, and
+ * it is what stops someone who paid from paying again after signing back in.
+ */
+const pendingKey = (uid: string) => `coco36.checkout-pending:${uid}`;
+/** Used only when the browser refuses to store it (private mode, quota). */
+const unsaved = new Map<string, PendingCheckout>();
+
+export function readPendingCheckout(storage: KeyStore | null | undefined, uid: string | null | undefined): PendingCheckout | null {
+  if (!uid) return null;
+  if (unsaved.has(uid)) return unsaved.get(uid)!;
+  try {
+    const p = JSON.parse(storage?.getItem(pendingKey(uid)) ?? 'null');
+    const ok = typeof p?.checkoutId === 'string' && Array.isArray(p.lines) && ['open', 'closed', 'paid'].includes(p.stage);
+    return ok ? p : null;
+  } catch {
+    return null;
+  }
+}
+
+export function writePendingCheckout(storage: KeyStore | null | undefined, uid: string | null | undefined, p: PendingCheckout | null): void {
+  if (!uid) return;
+  unsaved.delete(uid);
+  try {
+    if (p) storage!.setItem(pendingKey(uid), JSON.stringify(p));
+    else storage?.removeItem(pendingKey(uid));
+  } catch {
+    if (p) unsaved.set(uid, p);
+  }
 }
 
 function isShopperKey(key: string): boolean {

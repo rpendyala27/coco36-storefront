@@ -12,7 +12,7 @@ import { CertStamp } from './CertStamp';
 import { DesignationBadges } from './DesignationBadges';
 import { NotifyMe } from './NotifyMe';
 import { isFssaiClaim } from '../lib/fssai';
-import { allPacksOut, buyableSizes, isComingSoon, productAvailability } from '../lib/availability';
+import { allPacksOut, buyableSizes, isComingSoon, liveSizes, productAvailability } from '../lib/availability';
 import { useLiveStock } from '../lib/liveStock';
 
 interface Props {
@@ -55,7 +55,7 @@ export const ProductCard: React.FC<Props> = ({ product, index = 0 }) => {
 
   // Designation badges stay up when the pack is sold out. Coming Soon
   // replaces the Out of stock pill. Cert + dietary chips are separate.
-  const badgeItems = productBadges(product);
+  const badgeItems = productBadges({ ...product, sizes: liveSizes(product.sizes, liveStock) });
   const certTags = (product.tags ?? [])
     .filter((t) => (t.kind === 'certification' || t.kind === 'dietary') && !isFssaiClaim(t.slug, t.label))
     .slice(0, 5);

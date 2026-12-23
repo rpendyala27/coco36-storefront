@@ -71,3 +71,19 @@ export function RemovedLinesNotice({ removed, onDismiss, className = '' }: { rem
     </div>
   );
 }
+
+/** Prices that changed since the shopper added the item. It goes once they agree to the new total. */
+export function PriceChangeNotice({ items, className = '' }: { items: readonly CartItem[]; className?: string }) {
+  const changed = items.filter((i) => i.priceWasInPaise !== undefined);
+  if (!changed.length) return null;
+  return (
+    <div role="status" className={`flex items-start gap-3 bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 ${className}`} data-testid="price-changed">
+      <AlertTriangle size={16} className="text-amber-600 shrink-0 mt-0.5" aria-hidden />
+      <div className="flex-1 text-xs text-amber-800 leading-snug space-y-1">
+        {changed.map((i) => (
+          <p key={i.sizeId}>{`${i.name} (${i.sizeLabel}) is now ${formatMoney(i.unitPriceInPaise)} (was ${formatMoney(i.priceWasInPaise!)}).`}</p>
+        ))}
+      </div>
+    </div>
+  );
+}

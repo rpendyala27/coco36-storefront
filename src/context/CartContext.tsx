@@ -1,10 +1,11 @@
 import React, { createContext, useContext, useEffect, useRef, useState, useCallback } from 'react';
 import { CartItem, Product, ProductSize } from '../types';
 import { trackAddToCart } from '../lib/analytics';
-import { API_URL } from '../lib/supabase';
-import { availableFor, clampQty, fetchStock, sellableSubtotal, stockIds, type Stock } from '../lib/stock';
+import { availableFor, clampQty, lineCap, sellableSubtotal, stockIds, type Stock } from '../lib/stock';
+import { fetchOwnStock } from '../lib/liveStock';
+import { applyLivePrices } from '../lib/cartCheck';
 
-import { isSupabaseConfigured, supabase } from '../lib/supabase';
+import { API_URL, isSupabaseConfigured, supabase } from '../lib/supabase';
 import { cartVariantIds, splitArchived, type LiveVariantReader } from '../lib/cartReconcile';
 
 interface CartContextType {
@@ -19,6 +20,13 @@ interface CartContextType {
   updateQuantity: (productId: string, sizeId: string, quantity: number) => void;
   removeItem: (productId: string, sizeId: string) => void;
   clear: () => void;
+  /** Several lines at once: a pop-up the shopper agreed to, or a paid order leaving the cart. */
+  changeItems: (change: (items: CartItem[]) => CartItem[]) => void;
+  /** Ask for stock now without changing the cart. Null when it can't be read (or takes too long). */
+  checkStock: () => Promise<Stock | null>;
+  /** Most of one item per order, once the server has said so. The shop has no public read of this setting. */
+  maxQty: number | undefined;
+  setMaxQty: (n: number) => void;
   /** Latest stock for the cart's packs, or null while unknown (then nothing is capped). */
   stock: Stock | null;
   /** Re-read stock now (cart opened, checkout loaded). */
@@ -36,9 +44,9 @@ const STORAGE_KEY = 'coco36-cart';
 const readLiveVariants: LiveVariantReader = async (ids) => {
   if (!isSupabaseConfigured || ids.length === 0) return null;
   try {
-    const { data, error } = await supabase.from('product_variants').select('id').in('id', ids).is('deleted_at', null);
+    const { data, error } = await supabase.from('product_variants').select('id, selling_price_paise').in('id', ids).is('deleted_at', null);
     if (error || !data) return null;
-    return new Set(data.map((r: { id: string }) => r.id));
+    return new Map(data.map((r: { id: string; selling_price_paise: number }) => [r.id, r.selling_price_paise]));
   } catch {
     return null;
   }
@@ -67,6 +75,21 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
     } catch { /* quota or private mode */ }
   }, [items]);
 
+  // Another tab changed the cart (paid for it, say): follow it, or this tab
+  // could pay for the same things again.
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key !== STORAGE_KEY) return;
+      try { setItems(e.newValue ? JSON.parse(e.newValue) : []); } catch { /* not ours */ }
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
+
+  const [maxQty, setMaxQty] = useState<number>();
+  const maxQtyRef = useRef(maxQty);
+  maxQtyRef.current = maxQty;
+
   // ── Stock: fetch when the set of packs changes, or on demand ──────────────
   const idsKey = stockIds(items).join(',');
   const [tick, setTick] = useState(0);
@@ -74,7 +97,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   useEffect(() => {
     let live = true;
-    fetchStock(API_URL, idsKey ? idsKey.split(',') : []).then((s) => {
+    fetchOwnStock(API_URL, idsKey ? idsKey.split(',') : []).then((s) => {
       if (!live || !s) return;
       setStock(s);
       // Cap lines above what's sellable. A sold-out line (0) stays so the
@@ -92,7 +115,13 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return () => { live = false; };
   }, [idsKey, tick]);
 
-  // ── Archived packs: drop them from a saved cart with a notice (F18) ──────
+  const checkStock = useCallback(() => Promise.race([
+    fetchOwnStock(API_URL, stockIds(itemsRef.current)),
+    new Promise<null>((resolve) => { setTimeout(() => resolve(null), 5_000); }),
+  ]), []);
+
+  // ── Archived packs: drop them from a saved cart with a notice (F18), and
+  //    bring the prices up to date ──────────────────────────────────────────
   const [removedLines, setRemovedLines] = useState<CartItem[]>([]);
   const variantKey = cartVariantIds(items).join(',');
   useEffect(() => {
@@ -102,10 +131,10 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (!live || !liveIds) return;
       setItems((prev) => {
         const { keep, removed } = splitArchived(prev, liveIds);
-        if (!removed.length) return prev;
+        if (!removed.length) return applyLivePrices(prev, liveIds);
         // Keyed by pack id: a strict-mode double run of this updater adds nothing twice.
         setRemovedLines((r) => [...r, ...removed.filter((x) => !r.some((y) => y.sizeId === x.sizeId))]);
-        return keep;
+        return applyLivePrices(keep, liveIds);
       });
     });
     return () => { live = false; };
@@ -116,7 +145,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const closeCart = useCallback(() => setIsOpen(false), []);
 
   const addItem = useCallback((product: Product, size: ProductSize, quantity = 1) => {
-    const cap = availableFor(stockRef.current, size.id);
+    const cap = lineCap(stockRef.current, size.id, maxQtyRef.current);
     const prev = itemsRef.current;
     const existing = prev.find((i) => i.productId === product.id && i.sizeId === size.id);
     let addedQty = 0;
@@ -161,7 +190,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   const updateQuantity = useCallback((productId: string, sizeId: string, quantity: number) => {
-    const cap = availableFor(stockRef.current, sizeId);
+    const cap = lineCap(stockRef.current, sizeId, maxQtyRef.current);
     setItems((prev) => {
       if (quantity <= 0) {
         return prev.filter((i) => !(i.productId === productId && i.sizeId === sizeId));
@@ -180,6 +209,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   const clear = useCallback(() => setItems([]), []);
+  const changeItems = useCallback((change: (items: CartItem[]) => CartItem[]) => setItems(change), []);
 
   const itemCount = items.reduce((sum, i) => sum + i.quantity, 0);
   /** Subtotal in INR paise — canonical money type across the app. Sellable units only. */
@@ -187,7 +217,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   return (
     <CartContext.Provider
-      value={{ items, itemCount, subtotal, isOpen, openCart, closeCart, addItem, updateQuantity, removeItem, clear, stock, refreshStock, removedLines, dismissRemovedLines }}
+      value={{ items, itemCount, subtotal, isOpen, openCart, closeCart, addItem, updateQuantity, removeItem, clear, changeItems, checkStock, maxQty, setMaxQty, stock, refreshStock, removedLines, dismissRemovedLines }}
     >
       {children}
     </CartContext.Provider>
