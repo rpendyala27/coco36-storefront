@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type MutableRefObject } from 'react';
 import type { PaymentConfirmPhase } from '../lib/checkout';
 import {
-  afterSettled, isSettled, LAST_PAYMENT_CHECK_MS, pollCheckoutStatus, readCheckoutStatus, resumePlan,
+  ACCOUNT_CHANGED, afterSettled, isSettled, LAST_PAYMENT_CHECK_MS, pollCheckoutStatus, readCheckoutStatus, resumePlan,
   type CheckoutLine, type CheckoutOrder, type PendingCheckout, type SettledCheckout,
 } from '../lib/prepaidCheckout';
 import { browserStores, forgetPendingCheckout, readPendingCheckouts, savePendingCheckout } from '../lib/userStorage';
@@ -33,6 +33,14 @@ export function usePrepaidCheckout(args: {
   const latest = useRef(args);
   latest.current = args;
   const [result, setResult] = useState<PrepaidResult | null>(null);
+
+  /** This shopper on this page. Aborted on leaving it, or with ACCOUNT_CHANGED on sign-out or account change. */
+  const here = useRef(new AbortController());
+  useEffect(() => {
+    here.current.abort(ACCOUNT_CHANGED);
+    here.current = new AbortController();
+  }, [uid]);
+  useEffect(() => () => here.current.abort(), []);
 
   const load = () => readPendingCheckouts(browserStores().local, uid);
   const save = (p: PendingCheckout) => savePendingCheckout(browserStores().local, uid, p);
@@ -86,5 +94,5 @@ export function usePrepaidCheckout(args: {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- one poll per wait
   }, [waitingFor]);
 
-  return { result, load, save, forget, settle, confirming };
+  return { result, here, load, save, forget, settle, confirming };
 }

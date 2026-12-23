@@ -54,7 +54,8 @@ export interface RefusedLine { variantId: string; qty: number; why: 'stock' | 'l
 export type PayEvent =
   | { type: 'settled'; checkoutId: string; status: SettledCheckout }
   | { type: 'confirming'; checkoutId: string }
-  | { type: 'error'; message: string; retry?: 'Pay again' | 'Try again' }
+  /** windowOpen: Razorpay's window can still take a payment, so Pay stays locked. */
+  | { type: 'error'; message: string; retry?: 'Pay again' | 'Try again'; windowOpen?: boolean }
   | { type: 'shop_closed' }
   | { type: 'change_cart'; message: string; lines: RefusedLine[] }
   | { type: 'idle' };
@@ -78,6 +79,21 @@ export const PAID_WAIT_MS = 24 * 60 * 60_000;
 
 /** After a tab died with the window open: long enough for a webhook that is on its way. */
 export const LAST_PAYMENT_CHECK_MS = 15_000;
+
+/**
+ * While the Razorpay window is open, in case its callbacks never reach the
+ * page (a phone that switched to a UPI app). The status route has no rate
+ * limit of its own, but each read costs a sign-in check and up to three
+ * queries, and a window can stay open for 20 minutes or more.
+ */
+export const WINDOW_CHECK_MS = 5_000;
+/** Razorpay closes its own window at `timeout`; this long after that, we do. */
+export const WINDOW_GRACE_MS = 15_000;
+/** Then how long to keep asking when the status can't be read, as on a phone that woke up before its network. */
+export const LAST_READ_RETRY_MS = 30_000;
+
+/** Why `PayDeps.signal` aborted, when another shopper (or nobody) is signed in now. */
+export const ACCOUNT_CHANGED = 'account changed';
 
 export const isSettled = (s: CheckoutStatus): s is SettledCheckout => s.order !== null;
 const blocksPaying = (p: PendingCheckout, now: number) => p.paidAt !== undefined && now - p.paidAt < PAID_WAIT_MS;
@@ -154,6 +170,34 @@ export async function startCheckout(body: {
   }
 }
 
+/**
+ * Pauses between status reads that end early when the shopper comes back to
+ * the page: a phone can hold timers back while it shows the UPI app. A return
+ * during a read makes the next pause end at once. Nothing is left running
+ * once `stop` aborts.
+ */
+export function wakingSleep(stop: AbortSignal): (ms: number) => Promise<void> {
+  let returned = false;
+  let lastReturn = -Infinity;
+  let wake: (() => void) | null = null;
+  const onReturn = () => {
+    // One return fires several of these events.
+    if (document.visibilityState === 'hidden' || Math.abs(Date.now() - lastReturn) < 1_000) return;
+    lastReturn = Date.now();
+    if (wake) wake(); else returned = true;
+  };
+  document.addEventListener('visibilitychange', onReturn, { signal: stop });
+  window.addEventListener('pageshow', onReturn, { signal: stop });
+  window.addEventListener('focus', onReturn, { signal: stop });
+  stop.addEventListener('abort', () => wake?.(), { once: true });
+  return (ms) => new Promise((resolve) => {
+    if (returned || stop.aborted) { returned = false; resolve(); return; }
+    const done = () => { clearTimeout(timer); wake = null; resolve(); };
+    const timer = setTimeout(done, ms);
+    wake = done;
+  });
+}
+
 // ── What became of a checkout ───────────────────────────────────────────────
 /** Ask until it is settled. waiting, expired and replaced can all show for a few seconds after a payment. */
 export function pollCheckoutStatus(read: () => Promise<StatusRead>, options?: PollOptions): Promise<SettledCheckout | 'pending' | 'stopped'> {
@@ -196,10 +240,15 @@ export interface PayDeps {
   start(): Promise<StartResult>;
   /** Resolves true at once when the page already shows this total. */
   confirmTotal(amount: number): Promise<boolean>;
+  /** Returns how to close the window. */
   open(w: {
     checkoutId: string; razorpayOrderId: string; amount: number; timeout: number;
     onPaid(): void; onFailed(err: RazorpayFailure): void; onClosed(): void;
-  }): void;
+  }): () => void;
+  /** Aborted when the shopper leaves the page, or with ACCOUNT_CHANGED on sign-out or account change. */
+  signal: AbortSignal;
+  /** wakingSleep, except in tests. */
+  sleeper(stop: AbortSignal): (ms: number) => Promise<void>;
   emit(e: PayEvent): void;
   now(): number;
   /** Milliseconds to add to this device's clock to get the server's. */
@@ -251,12 +300,17 @@ export async function readClockOffset(): Promise<number> {
 }
 
 /** The shopper tapped Pay. */
-export async function payPrepaid(d: PayDeps): Promise<void> {
-  if (!(await lastCheckoutClear(d))) return;
+export async function payPrepaid(deps: PayDeps): Promise<void> {
+  const accountChanged = () => deps.signal.reason === ACCOUNT_CHANGED;
+  // The page belongs to someone else after an account change: show them nothing of this payment.
+  const d: PayDeps = { ...deps, emit: (e) => { if (!accountChanged()) deps.emit(e); } };
+  if (!(await lastCheckoutClear(d)) || d.signal.aborted) return;
   const before = d.load().map((p) => p.checkoutId);
   const [c, offset] = await Promise.all([d.start(), d.clockOffset()]);
+  // Before asking about the total: the question would replace the next shopper's own.
+  if (d.signal.aborted) return;
   if (c.ok === false) { d.emit(c.event); return; }
-  if (!(await d.confirmTotal(c.amount))) { d.emit({ type: 'idle' }); return; }
+  if (!(await d.confirmTotal(c.amount)) || d.signal.aborted) { d.emit({ type: 'idle' }); return; }
   if (waitingForPaid(d, before)) return;
 
   const openedAt = d.now();
@@ -266,30 +320,92 @@ export async function payPrepaid(d: PayDeps): Promise<void> {
   const pending: PendingCheckout = { checkoutId: c.checkoutId, lines: d.lines, stage: 'open', startedAt: openedAt };
   d.save(pending);
   let paid = false;
+  /** Settled by the status reads: anything Razorpay says after that is old news. */
+  let settled = false;
+  /** Closed, by the shopper, Razorpay or us. */
+  let windowOver = false;
+  const watch = new AbortController();
+  const stopWatch = () => watch.abort();
   // Gone when another tab already showed that order: bringing it back would empty the next cart too.
   const update = (p: PendingCheckout) => { if (d.load().some((x) => x.checkoutId === p.checkoutId)) d.save(p); };
   let failure: RazorpayFailure | null = null;
-  const notPaid = (outcome: ReturnType<typeof classifyPaymentFailure>) => d.emit({
+  const notPaid = (outcome: ReturnType<typeof classifyPaymentFailure>, windowOpen = false) => d.emit({
     type: 'error',
+    ...(windowOpen && { windowOpen }),
     message: paymentMessage(outcome, failure),
     retry: outcome === 'declined' || outcome === 'error' ? 'Try again' : 'Pay again',
   });
-  d.open({
+  const razorpay = {
     checkoutId: c.checkoutId,
     razorpayOrderId: c.razorpayOrderId,
     amount: c.amount,
     timeout,
+    // Also after our own time ran out: it is the best sign of a payment there is.
     onPaid: () => {
+      if (settled) return;
       paid = true;
+      stopWatch();
       update({ ...pending, stage: 'paid', paidAt: d.now() });
       d.emit({ type: 'confirming', checkoutId: c.checkoutId });
     },
     // Razorpay lets the shopper try again in the same window, so this is not the end of it.
-    onFailed: (err) => { failure = err; if (!paid) notPaid(classifyPaymentFailure(err)); },
+    onFailed: (err: RazorpayFailure) => {
+      if (paid || windowOver) return;
+      failure = err;
+      notPaid(classifyPaymentFailure(err), true);
+    },
     onClosed: () => {
-      if (paid) return;
+      if (paid || windowOver) return;
+      windowOver = true;
+      stopWatch();
       update({ ...pending, stage: 'closed' });
       notPaid(outcomeOnDismiss(failure, openedAt, timeout, d.now()));
     },
-  });
+  };
+  let close: () => void;
+  try {
+    close = d.open(razorpay);
+  } catch (e) {
+    // No window opened, so a reload must not go looking for a payment in it.
+    update({ ...pending, stage: 'closed' });
+    throw e;
+  }
+
+  const endWindow = () => {
+    stopWatch();
+    windowOver = true;
+    try { close(); } catch { /* the result matters more than the window */ }
+  };
+  // The fallback for callbacks that never come. Runs on after this returns.
+  const watchWindow = async () => {
+    d.signal.addEventListener('abort', () => {
+      stopWatch();
+      if (!accountChanged()) return;
+      // Nobody may pay this one while the next shopper pays theirs.
+      endWindow();
+      update({ ...pending, stage: 'closed' });
+    }, { signal: watch.signal });
+    const read = () => d.readStatus(c.checkoutId);
+    const options: PollOptions = { sleep: d.sleeper(watch.signal), now: d.now, shouldStop: () => watch.signal.aborted };
+    let found: SettledCheckout | 'unpaid' | 'pending' | 'stopped' = await pollCheckoutStatus(read, {
+      ...options, intervalMs: WINDOW_CHECK_MS, timeoutMs: timeout * 1000 + WINDOW_GRACE_MS,
+    });
+    // The read that ran into the end may be from before the phone slept, so
+    // ask again until there is an answer. An expired token that can't be
+    // renewed offline reads as signed out; a real sign-out aborts the wait.
+    if (found === 'pending') {
+      found = await pollUntil(async () => {
+        const r = await read();
+        if (r.kind === 'unavailable' || r.kind === 'signed_out') return null;
+        return r.kind === 'ok' && isSettled(r.status) ? r.status : 'unpaid' as const;
+      }, { ...options, timeoutMs: LAST_READ_RETRY_MS });
+    }
+    if (watch.signal.aborted || found === 'stopped') return;
+    settled = typeof found === 'object';
+    endWindow();
+    if (typeof found === 'object') { d.emit({ type: 'settled', checkoutId: c.checkoutId, status: found }); return; }
+    update({ ...pending, stage: 'closed' });
+    if (!waitingForPaid(d, [c.checkoutId])) notPaid('timed_out');
+  };
+  void watchWindow();
 }

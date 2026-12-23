@@ -59,7 +59,10 @@ function shop(over: Partial<PayDeps> = {}, ...earlier: PendingCheckout[]) {
     readStatus: s.readStatus,
     start: s.start,
     confirmTotal: async () => true,
-    open: (w) => { s.window = w; s.windows.push(w); },
+    open: (w) => { s.window = w; s.windows.push(w); return () => {}; },
+    signal: new AbortController().signal,
+    // The status reads while the window is open are tested in paymentFallback.test.ts.
+    sleeper: () => () => new Promise(() => {}),
     emit: (e) => { events.push(e); },
     now: () => s.now,
     clockOffset: async () => 0,
