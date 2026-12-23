@@ -259,6 +259,23 @@ describe('several checkouts can still be paid', () => {
     expect(s.all).toEqual([]);
   });
 
+  it('a success callback after another tab confirmed that order shows it, without bringing the checkout back', async () => {
+    const s = shop();
+    await payPrepaid(s.deps);
+    s.deps.forget('c2');
+    s.window!.onPaid();
+    expect(s.all).toEqual([]);
+    expect(s.events).toEqual([{ type: 'confirming', checkoutId: 'c2' }]);
+  });
+
+  it('paid and already confirmed in another tab while the new total was on screen: shows that order', async () => {
+    const s = shop({}, { checkoutId: 'c1', lines: LINES, stage: 'closed', startedAt: NOW });
+    s.deps.confirmTotal = async () => { s.deps.forget('c1'); return true; };
+    await payPrepaid(s.deps);
+    expect(s.window).toBeNull();
+    expect(s.events).toEqual([{ type: 'confirming', checkoutId: 'c1' }]);
+  });
+
   it('paid in another tab while the new total was on screen: opens nothing', async () => {
     const s = shop({}, { checkoutId: 'c1', lines: LINES, stage: 'open', startedAt: NOW });
     s.deps.confirmTotal = async () => { s.deps.save({ checkoutId: 'c1', lines: LINES, stage: 'paid', startedAt: NOW, paidAt: NOW }); return true; };

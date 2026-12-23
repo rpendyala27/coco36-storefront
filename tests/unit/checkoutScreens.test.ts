@@ -10,6 +10,7 @@ vi.mock('../../src/lib/supabase', () => ({ API_URL: '', RAZORPAY_KEY_ID: '', isS
 import { PaymentResult } from '../../src/components/PaymentResult';
 import { CartChangeDialog, TotalChangedDialog } from '../../src/components/ConfirmDialog';
 import { PriceChangeNotice } from '../../src/components/CartSummary';
+import { finishedOnReturn } from '../../src/pages/usePrepaidCheckout';
 import { MemoryRouter } from 'react-router-dom';
 
 /** What the shopper reads in the pop-ups and on the result screens. */
@@ -108,6 +109,18 @@ describe('checkout page wiring', () => {
     expect(src.match(/takePaid\(/g)).toHaveLength(1);
     expect(hook).toContain("if (state === 'confirmed') latest.current.onConfirmed(order, last.lines);");
     expect(hook.match(/onConfirmed\(/g)).toHaveLength(1);
+  });
+
+  it('the total to agree to is the one on screen at the tap, not one that arrived meanwhile', () => {
+    expect(src).toContain('const sameAsPage = total === summary.total &&');
+    expect(src).not.toContain('pageTotal');
+  });
+
+  it('a finished result makes way when the shopper goes to checkout again', () => {
+    expect(finishedOnReturn('confirmed')).toBe(true);
+    expect(finishedOnReturn('paid_cancelled')).toBe(true);
+    for (const p of ['confirming', 'checking', 'probing', 'paid_under_review'] as const) expect(finishedOnReturn(p)).toBe(false);
+    expect(src).toContain('visit: useLocation().key,');
   });
 
   it('a signed-out shopper is sent to sign in and back to checkout', () => {

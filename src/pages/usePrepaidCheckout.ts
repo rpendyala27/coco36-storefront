@@ -11,6 +11,9 @@ export interface PrepaidResult { checkoutId: string; phase: PaymentConfirmPhase;
 const screen = (checkoutId: string, phase: PaymentConfirmPhase, order?: CheckoutOrder): PrepaidResult =>
   ({ checkoutId, phase, orderNumber: order?.orderNumber ?? '', totalPaise: order?.totalPaise ?? 0 });
 
+/** Results with nothing left to wait for: they make way when the shopper goes to checkout again. */
+export const finishedOnReturn = (phase: PaymentConfirmPhase) => phase === 'confirmed' || phase === 'paid_cancelled';
+
 /**
  * What became of this shopper's online checkouts: waits for the
  * confirmation after a payment, and picks that up again after a reload or a
@@ -19,6 +22,8 @@ const screen = (checkoutId: string, phase: PaymentConfirmPhase, order?: Checkout
 export function usePrepaidCheckout(args: {
   uid: string | null;
   submitLock: MutableRefObject<boolean>;
+  /** Changes on every navigation, also from /checkout to /checkout (the cart drawer's button). */
+  visit: string;
   /** Called once per confirmed order, with what was paid for. */
   onConfirmed: (order: CheckoutOrder, paid: CheckoutLine[]) => void;
   /** The tab closed during a payment and no payment arrived. */
@@ -57,6 +62,8 @@ export function usePrepaidCheckout(args: {
     return () => { live = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per shopper
   }, [uid]);
+
+  useEffect(() => { setResult((r) => (r && finishedOnReturn(r.phase) ? null : r)); }, [args.visit]);
 
   const waitingFor = result?.phase === 'confirming' || result?.phase === 'probing' ? result : null;
   useEffect(() => {

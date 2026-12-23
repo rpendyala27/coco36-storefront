@@ -214,10 +214,14 @@ export async function lastCheckoutClear(d: Pick<PayDeps, 'load' | 'forget' | 're
   return !waitingForPaid(d);
 }
 
-/** Razorpay said success on one of them (in any tab) and the order isn't there yet: show that instead of paying. */
-function waitingForPaid(d: Pick<PayDeps, 'load' | 'emit' | 'now'>): boolean {
-  const paid = d.load().find((p) => blocksPaying(p, d.now()));
-  if (paid) d.emit({ type: 'confirming', checkoutId: paid.checkoutId });
+/**
+ * One of them was paid for (in any tab): show that instead of paying. Either
+ * Razorpay said so, or it was in `before` and another tab has settled it since.
+ */
+function waitingForPaid(d: Pick<PayDeps, 'load' | 'emit' | 'now'>, before: string[] = []): boolean {
+  const all = d.load();
+  const paid = all.find((p) => blocksPaying(p, d.now()))?.checkoutId ?? before.find((id) => !all.some((p) => p.checkoutId === id));
+  if (paid) d.emit({ type: 'confirming', checkoutId: paid });
   return paid !== undefined;
 }
 
@@ -239,10 +243,11 @@ export async function readClockOffset(): Promise<number> {
 /** The shopper tapped Pay. */
 export async function payPrepaid(d: PayDeps): Promise<void> {
   if (!(await lastCheckoutClear(d))) return;
+  const before = d.load().map((p) => p.checkoutId);
   const [c, offset] = await Promise.all([d.start(), d.clockOffset()]);
   if (c.ok === false) { d.emit(c.event); return; }
   if (!(await d.confirmTotal(c.amount))) { d.emit({ type: 'idle' }); return; }
-  if (waitingForPaid(d)) return;
+  if (waitingForPaid(d, before)) return;
 
   const openedAt = d.now();
   const timeout = checkoutWindowSeconds(c.holdExpiresAt, openedAt + offset);
@@ -251,6 +256,8 @@ export async function payPrepaid(d: PayDeps): Promise<void> {
   const pending: PendingCheckout = { checkoutId: c.checkoutId, lines: d.lines, stage: 'open', startedAt: openedAt };
   d.save(pending);
   let paid = false;
+  // Gone when another tab already showed that order: bringing it back would empty the next cart too.
+  const update = (p: PendingCheckout) => { if (d.load().some((x) => x.checkoutId === p.checkoutId)) d.save(p); };
   let failure: RazorpayFailure | null = null;
   const notPaid = (outcome: ReturnType<typeof classifyPaymentFailure>) => d.emit({
     type: 'error',
@@ -264,15 +271,14 @@ export async function payPrepaid(d: PayDeps): Promise<void> {
     timeout,
     onPaid: () => {
       paid = true;
-      d.save({ ...pending, stage: 'paid', paidAt: d.now() });
+      update({ ...pending, stage: 'paid', paidAt: d.now() });
       d.emit({ type: 'confirming', checkoutId: c.checkoutId });
     },
     // Razorpay lets the shopper try again in the same window, so this is not the end of it.
     onFailed: (err) => { failure = err; if (!paid) notPaid(classifyPaymentFailure(err)); },
     onClosed: () => {
       if (paid) return;
-      // Gone when another tab already showed that order: bringing it back would empty the next cart too.
-      if (d.load().some((p) => p.checkoutId === c.checkoutId)) d.save({ ...pending, stage: 'closed' });
+      update({ ...pending, stage: 'closed' });
       notPaid(outcomeOnDismiss(failure, openedAt, timeout, d.now()));
     },
   });

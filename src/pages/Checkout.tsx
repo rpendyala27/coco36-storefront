@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Lock, Truck, Check, ArrowLeft, IndianRupee, Wallet, RotateCcw, MapPin } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { AuthPending, useAuth } from '../context/AuthContext';
@@ -199,6 +199,7 @@ export const Checkout = () => {
   const prepaid = usePrepaidCheckout({
     uid,
     submitLock,
+    visit: useLocation().key,
     onConfirmed: (order, paid) => {
       const lines = paid.flatMap((p) => {
         const it = items.find((i) => i.sizeId === p.variantId);
@@ -321,8 +322,6 @@ export const Checkout = () => {
     () => summarizeCart(items, stock, cfg, { codFeePaise: paymentMethod === 'cod' ? cfg.codSurchargePaise : 0 }),
     [items, stock, paymentMethod, cfg],
   );
-  const pageTotal = useRef(0);
-  pageTotal.current = summary.total;
   const totals = {
     subtotal_paise: summary.subtotal,
     shipping_paise: summary.shipping,
@@ -388,10 +387,11 @@ export const Checkout = () => {
 
   const confirmTotal = (total: number): Promise<boolean> => {
     if (!onPage.current) return Promise.resolve(false);
-    const sameAsPage = total === pageTotal.current && !items.some((i) => i.priceWasInPaise !== undefined);
+    // `summary` is the page as it was at the tap: prices that arrived since are asked about too.
+    const sameAsPage = total === summary.total && !items.some((i) => i.priceWasInPaise !== undefined);
     if (sameAsPage || total === agreedTotal.current) return Promise.resolve(true);
     // The page is behind the server: bring its prices up to date too.
-    if (total !== pageTotal.current) refreshStock();
+    if (total !== summary.total) refreshStock();
     return new Promise((resolve) => {
       setTotalAsk({
         total,
