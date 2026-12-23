@@ -11,8 +11,11 @@ export const INDIAN_MOBILE_RE = /^[6-9]\d{9}$/;
 export const PHONE_REQUIRED_MESSAGE = 'Enter your phone number.';
 export const PHONE_INVALID_MESSAGE = 'Enter a 10-digit Indian mobile number starting with 6, 7, 8 or 9.';
 
-/** Digits only, with a complete +91 / 91 / 0 prefix taken off. */
-function nationalDigits(input: string): string {
+/**
+ * Digits only, with a complete +91 / 91 / 0 prefix taken off. What a
+ * ten-digit phone field shows for a number however it was typed or saved.
+ */
+export function mobileDigits(input: string): string {
   const d = (input ?? '').replace(/\D/g, '');
   if (d.length === 12 && d.startsWith('91')) return d.slice(2);
   if (d.length === 11 && d.startsWith('0')) return d.slice(1);
@@ -20,24 +23,26 @@ function nationalDigits(input: string): string {
 }
 
 export function normaliseIndianMobile(input: string): string | null {
-  const d = nationalDigits(input);
+  const d = mobileDigits(input);
   if (!INDIAN_MOBILE_RE.test(d)) return null;
   if (/^(\d)\1{9}$/.test(d)) return null;
   return d;
 }
 
 /**
- * What a ten-digit phone field holds for whatever was typed, pasted or
- * autofilled into it: digits only, prefix off, ten at most. It never changes
- * what `normaliseIndianMobile` makes of a number it accepts.
+ * A ten-digit phone field after an edit (typed, pasted or autofilled).
+ * An edit that would not fit is refused and the field keeps `current`, as
+ * `maxLength` does. It is never cut: a digit typed at the front of a full
+ * field would push the last one off and leave a different, valid-looking
+ * number. (`maxLength` itself is no use here: the browser cuts a pasted or
+ * autofilled "+91 98480 22338" before this runs.)
  *
- * A number being typed after "91" may reach eleven digits: the twelfth
- * completes it and the 91 comes off. Cutting at ten would silently keep
- * "9198480223" for someone typing 91 98480 22338.
+ * After "91" there is room for eleven: the twelfth digit completes the
+ * number and the 91 comes off.
  */
-export function mobileDigits(input: string): string {
-  const d = nationalDigits(input);
-  return d.slice(0, d.startsWith('91') ? 11 : 10);
+export function mobileFieldEdit(typed: string, current: string): string {
+  const d = mobileDigits(typed);
+  return d.length <= (d.startsWith('91') ? 11 : 10) ? d : current;
 }
 
 export function isIndianMobile(input: string): boolean {

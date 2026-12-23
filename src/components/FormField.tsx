@@ -1,9 +1,9 @@
 import { useId, type HTMLAttributes } from 'react';
 
 /**
- * One labelled text input, shared by the address form, checkout and the
- * enquiry forms. The label is a real `<label for>`, so a tap on it focuses
- * the input and a screen reader reads it out.
+ * One labelled text input, shared by the address form and checkout. The
+ * label is a real `<label for>`, so a tap on it focuses the input and a
+ * screen reader reads it out.
  *
  * `prefix` is fixed text shown before the input (the "+91" on a phone
  * number). It is not part of the value.

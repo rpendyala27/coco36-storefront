@@ -101,8 +101,13 @@ export function AddressForm({
         label="Pincode"
         name="pincode"
         value={f.pincode}
-        // Six digits only. Not maxLength: the browser cuts a pasted "560 001" to "560 00" before this runs.
-        onChange={(v) => { const pin = v.replace(/\D/g, '').slice(0, 6); set('pincode', pin); setFormError(null); lookupPincode(pin); }}
+        // Six digits only; a seventh is refused, as maxLength does. Not maxLength itself:
+        // the browser cuts a pasted "560 001" to "560 00" before this runs.
+        onChange={(v) => {
+          const pin = v.replace(/\D/g, '');
+          if (pin.length > 6) return;
+          set('pincode', pin); setFormError(null); lookupPincode(pin);
+        }}
         required
         autoComplete="postal-code"
         inputMode="numeric"
