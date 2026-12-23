@@ -278,13 +278,13 @@ export const Checkout = () => {
   }, [authLoading, user, navigate]);
 
   // ── Load the address book ─────────────────────────────────────────────────
-  // RLS returns only this customer's live rows. Preselect the default (or first)
+  // Only this customer's live rows (listAddresses filters by id). Preselect the default (or first)
   // for shipping; billing defaults to "same as shipping".
   useEffect(() => {
     if (!user) return;
     let active = true;
     (async () => {
-      const book = await listAddresses();
+      const book = await listAddresses(user.id);
       if (!active) return;
       setAddresses(book);
       const preferred = book.find((a) => a.is_default)?.id ?? book[0]?.id ?? null;
@@ -340,7 +340,7 @@ export const Checkout = () => {
         setAddressError(ADDRESS_SAVE_FAILED_MESSAGE);
         return null;
       }
-      setAddresses(await listAddresses());
+      setAddresses(await listAddresses(user.id));
       return created;
     } catch {
       setAddressError(ADDRESS_SAVE_FAILED_MESSAGE);
