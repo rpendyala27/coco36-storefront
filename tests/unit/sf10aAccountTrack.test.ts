@@ -248,7 +248,7 @@ describe('/account address book (A2)', () => {
     expect(book.removed).toEqual([]);
 
     await props(addressAction(tree, SHOP.line1, 'Delete')).onClick?.();
-    expect(book.removed).toEqual([[SHOP.id]]);
+    expect(book.removed).toEqual([['u1', SHOP.id]]);
     expect(asked).toEqual(['Remove this address from your book?', 'Remove this address from your book?']);
     expect(book.setDefault).toEqual([]);
   });

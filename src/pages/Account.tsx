@@ -98,9 +98,11 @@ export const Account = () => {
     setEditingProfile(false);
   };
 
+  const uid = user?.id;
   const refreshAddresses = useCallback(async () => {
-    setAddresses(await listAddresses());
-  }, []);
+    if (!uid) return;
+    setAddresses(await listAddresses(uid));
+  }, [uid]);
 
   useEffect(() => {
     if (authLoading) return;
@@ -145,7 +147,7 @@ export const Account = () => {
         }
       }
 
-      // Saved address book — RLS returns only this customer's live rows.
+      // Saved address book: only this customer's live rows.
       await refreshAddresses();
 
       setLoading(false);
@@ -199,8 +201,9 @@ export const Account = () => {
   };
 
   const handleDelete = async (a: BookAddress) => {
+    if (!user) return;
     if (!window.confirm('Remove this address from your book?')) return;
-    await softDeleteAddress(a.id);
+    await softDeleteAddress(user.id, a.id);
     await refreshAddresses();
   };
 
