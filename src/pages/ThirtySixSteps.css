@@ -1,0 +1,62 @@
+/* 36 Steps page. Motion here is either one-shot on load (the hero) or tied to
+   scroll position (the thread and the phase scenes); nothing loops. Without
+   scroll-driven animation support, or with reduced motion, everything is drawn
+   in its finished state. Transform, opacity and clip-path only. */
+
+/* Hero entrance: heading, then lede, then controls. Once per load. */
+@keyframes steps-rise {
+  from { opacity: 0; transform: translateY(12px); }
+}
+.steps-rise {
+  animation: steps-rise 500ms var(--ease-out-strong) var(--d, 0ms) backwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .steps-rise { animation: none; }
+}
+
+@keyframes steps-ink { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0); } }
+/* Outset by 4px so a stroke's round cap is never trimmed. */
+@keyframes sc-draw   { from { clip-path: inset(-4px 100% -4px -4px); } to { clip-path: inset(-4px); } }
+@keyframes sc-grow   { from { transform: scaleY(0.2); } }
+@keyframes sc-rise   { from { transform: translateY(14px); } }
+@keyframes sc-drop   { from { transform: translateY(-18px); } }
+@keyframes sc-slide  { from { transform: translateX(-28px); } }
+@keyframes sc-turn   { from { transform: rotate(-200deg); } }
+@keyframes sc-tilt   { from { transform: rotate(-18deg); } }
+@keyframes sc-pop    { from { transform: scale(0.5); } }
+
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    /* The thread inks in as it crosses a line 45% down the viewport
+       (READING_LINE in ThirtySixSteps.tsx): the insets shrink the timeline's
+       window to that line, so progress is how far the row has passed it. */
+    .steps-ink {
+      animation: steps-ink linear both;
+      animation-timeline: view(block 45% 55%);
+      /* Firefox needs a duration; a scroll timeline ignores its value. */
+      animation-duration: 1ms;
+    }
+
+    /* Each phase scene plays while its section scrolls into place, and is
+       finished by the time its heading reaches the sticky bar. */
+    .steps-phase { view-timeline: --steps-phase block; }
+    .sc {
+      animation-duration: 1ms;
+      animation-timing-function: linear;
+      animation-fill-mode: both;
+      animation-timeline: --steps-phase;
+      animation-range: entry 25% entry 65%;
+      transform-box: fill-box;
+      transform-origin: 50% 100%;
+    }
+    .sc-late  { animation-range: entry 40% entry 80%; }
+    .sc-draw  { animation-name: sc-draw; }
+    .sc-grow  { animation-name: sc-grow; }
+    .sc-rise  { animation-name: sc-rise; }
+    .sc-drop  { animation-name: sc-drop; }
+    .sc-slide { animation-name: sc-slide; }
+    .sc-tilt  { animation-name: sc-tilt; }
+    .sc-turn  { animation-name: sc-turn; transform-origin: 50% 50%; }
+    .sc-pop   { animation-name: sc-pop; transform-origin: 50% 50%; }
+  }
+}
