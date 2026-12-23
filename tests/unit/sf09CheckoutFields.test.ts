@@ -429,6 +429,18 @@ describe('mobileFieldEdit: an edit that would not fit is refused, never cut', ()
   ])('%j over %j gives %j', (typed, before, after) => {
     expect(mobileFieldEdit(typed, before)).toBe(after);
   });
+
+  // The field before SF-09 took any text, so a number saved by it (a draft in an open
+  // tab, an old profile row) can be longer than this field allows.
+  it.each([
+    ['44791112345', '447911123456', '44791112345'],          // Backspace at the end of twelve digits
+    ['47911123456', '447911123456', '47911123456'],          // Delete at the front
+    ['00919848022338', '009198480223389', '00919848022338'], // still too long, but shorter
+    ['4479111234567', '447911123456', '447911123456'],       // a digit more is still refused
+    ['557911123456', '447911123456', '447911123456'],        // as is a too-long number of the same length
+  ])('a number saved too long can be shortened: %j over %j gives %j', (typed, before, after) => {
+    expect(mobileFieldEdit(typed, before)).toBe(after);
+  });
 });
 
 describe('checkout contact fields', () => {
@@ -461,6 +473,16 @@ describe('checkout contact fields', () => {
   it('a number saved with +91 shows as its ten digits', async () => {
     account.profile = { id: 'u1', name: 'Asha Rao', phone: '+91 98480 22338', email: 'asha@example.test' };
     expect(field(await settle(), 'Phone').value).toBe('9848022338');
+  });
+
+  it('a number saved too long can be deleted one key at a time, down to nothing', async () => {
+    account.profile = { id: 'u1', name: 'Asha Rao', phone: '+44 7911 123456', email: 'asha@example.test' };
+    expect(field(await settle(), 'Phone').value).toBe('447911123456');
+    for (let left = 11; left >= 0; left--) {
+      const now = field(render(), 'Phone');
+      now.onChange(now.value.slice(0, -1));
+      expect(field(render(), 'Phone').value).toBe('447911123456'.slice(0, left));
+    }
   });
 
   it('name, email and phone each have a linked label and a name', async () => {
