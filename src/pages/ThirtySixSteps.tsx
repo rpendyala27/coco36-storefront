@@ -326,7 +326,7 @@ export const ThirtySixSteps = () => {
           {PHASES.map((phase, i) => {
             const firstLane = LANE[phase.steps[0].by[0]];
             return (
-              <section key={phase.id} id={phase.id} className={`steps-phase ${GRID} scroll-mt-22`}>
+              <section key={phase.id} id={phase.id} className={`steps-phase ${GRID} scroll-mt-36`}>
                 <header className="col-start-2 row-start-1 pb-6 pt-18 lg:col-start-1 lg:row-span-2">
                   <div className="lg:sticky lg:top-40">
                     <PhaseScene id={phase.id} className="mb-6 max-w-[17rem]" />
