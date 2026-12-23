@@ -9,7 +9,7 @@ import {
 import { INFO_PAGES, infoPage, policyFaqs } from '../content/infoPages.js';
 import { productPage } from '../content/productPages.js';
 import { richPlain } from '../content/richText.js';
-import { DEFAULT_OG_IMAGE, DEFAULT_POLICY, type StorePolicy, rupees } from './site.js';
+import { DEFAULT_OG_IMAGE, DEFAULT_POLICY, LEGAL_NAME, type StorePolicy, rupees } from './site.js';
 import { freeShippingOnLabel } from '../content/policyLabels.js';
 import { DESCRIPTION_MAX, TITLE_MAX, clip, composeProductDescription, firstThatFits, fitWithin, stripMarkdown } from './text.js';
 
@@ -82,7 +82,7 @@ const STATIC_PAGES: Record<string, StaticEntry> = {
   },
   '/privacy': {
     title: 'How COCO36 Foods Protects Your Personal Data | COCO36',
-    description: () => 'How COCO36 Foods Pvt Ltd collects, uses and protects your personal data when you shop with us, and the choices you have.',
+    description: () => `How ${LEGAL_NAME} collects, uses and protects your personal data when you shop with us, and the choices you have.`,
     crumb: 'Privacy',
   },
   '/terms': {

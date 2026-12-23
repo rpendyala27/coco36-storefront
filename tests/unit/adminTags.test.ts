@@ -21,6 +21,7 @@ import { readTagSlugs, shopTagPath } from '../../src/lib/shopTags';
 import type { Product, ProductTag } from '../../src/types';
 import { render, setTemplate } from '../../server/render';
 import { resetCatalogCache } from '../../server/catalog';
+import { ownContent } from './ownContent';
 
 const html = (node: ReturnType<typeof createElement>) =>
   renderToStaticMarkup(createElement(MemoryRouter, null, node));
@@ -361,7 +362,7 @@ describe('server snapshot', () => {
     expect(shop.body).toContain(COMING_SOON_NOTE);
     expect(shop.body).not.toContain('Japanese matcha');
     expect(shop.body).not.toContain('Whole vanilla beans');
-    for (const word of FORBIDDEN_MARKS) expect(shop.body, word).not.toContain(word);
+    for (const word of FORBIDDEN_MARKS) expect(ownContent(shop.body), word).not.toContain(word);
 
     const page = await render('/shop/tahitian-vanilla-beans', '', 'coco36.com');
     expect(page.body).toContain('data-designation-badges');

@@ -1,13 +1,16 @@
 import type React from 'react';
 import { CookieSettingsButton } from '../components/CookieBanner';
+import { RichText } from '../components/RichText';
 import { SupportContactLink } from '../components/SupportContact';
+import { GRIEVANCE_OFFICER_ID, grievanceOfficerLines } from '../content/statutory';
+import { LEGAL_NAME } from '../seo/site';
 
 /**
  * Soft-launch privacy notice. Plain-language summary written for India DPDP
  * Act compliance, replace with counsel-reviewed version before scaling.
  */
 export const Privacy = () => {
-  const lastUpdated = '15 June 2026';
+  const lastUpdated = '23 December 2026';
   return (
     <div className="pt-24 pb-20 px-6 md:px-12 lg:px-20 max-w-3xl mx-auto text-brand-ink">
       <h1 className="text-4xl font-bold mb-3">Privacy notice</h1>
@@ -15,7 +18,7 @@ export const Privacy = () => {
 
       <Section title="Who we are">
         <p>
-          COCO36 is operated by COCO36 Foods Pvt Ltd. We sell
+          COCO36 is operated by {LEGAL_NAME}. We sell
           ingredients direct to home kitchens and craft makers from{' '}
           <a href="https://coco36.com" className="text-brand-leaf hover:underline">coco36.com</a>.
         </p>
@@ -78,13 +81,12 @@ export const Privacy = () => {
         </p>
       </Section>
 
-      <Section title="Grievance officer (DPDP Act, 2023)">
+      <Section id={GRIEVANCE_OFFICER_ID} title="Grievance officer (DPDP Act, 2023)">
         <p>
           For any question, complaint, or request about your personal data,
-          contact our Grievance Officer at{' '}
-          <SupportContactLink className="text-brand-leaf hover:underline" />.
-          We acknowledge within 48 hours and aim to resolve within 30 days.
+          contact our Grievance Officer.
         </p>
+        {grievanceOfficerLines().map((line) => <p key={line}><RichText text={line} /></p>)}
       </Section>
 
       <Section title="Children">
@@ -102,8 +104,8 @@ export const Privacy = () => {
   );
 };
 
-const Section = ({ title, children }: { title: string; children: React.ReactNode }) => (
-  <section className="mb-8">
+const Section = ({ id, title, children }: { id?: string; title: string; children: React.ReactNode }) => (
+  <section id={id} className="mb-8 scroll-mt-28">
     <h2 className="text-xl font-bold mb-3">{title}</h2>
     <div className="text-sm leading-relaxed text-brand-ink/90 space-y-2">{children}</div>
   </section>

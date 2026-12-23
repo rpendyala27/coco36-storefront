@@ -4,12 +4,17 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { render, setTemplate } from '../../server/render';
 import { loadCatalog, resetCatalogCache } from '../../server/catalog';
 import { sitemapEntries } from '../../server/sitemap';
-import { REGISTERED_OFFICE_LINE } from '../../src/seo/site';
+import { ownContent } from './ownContent';
 
 /**
  * Every sitemap URL, plus /terms, rendered the way the server ships it.
- * Visakhapatnam / Vizag may appear once, on /terms, in the registered-office line.
+ * The city is named only in the registered-office line: once in the legal
+ * footer of every page, and once more in the page itself on /terms and
+ * /contact (SF-D5-LEGAL). "Vizag" is never used.
  */
+
+const OFFICE = 'Registered office: Flat 502, Vihar Apartment, Vedika Function Hall Road, Visakhapatnam, Andhra Pradesh 530045, India';
+const STATUTORY_PAGES = ['/contact', '/terms'];
 
 const PRODUCT_ID = '6f1b6c1e-0c55-4c7e-9a43-8f3f6f1c0a01';
 const CATEGORY_ID = '0b6a3c43-5c47-4b1e-9c38-2a7f2d1a9b01';
@@ -46,28 +51,33 @@ beforeEach(() => {
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); });
 
 describe('location mentions', () => {
-  it('crawls sitemap pages and /terms and keeps a single registered-office line', async () => {
+  it('crawls sitemap pages and /terms: the city is only in the registered-office line', async () => {
     const catalog = await loadCatalog();
     const paths = [...new Set([...sitemapEntries(catalog).map((e) => e.path), '/terms'])];
     expect(paths).toContain('/terms');
+    expect(paths).toContain('/contact');
     expect(paths).toContain('/shop');
     expect(paths).toContain('/');
     expect(paths.length).toBeGreaterThan(20);
 
-    const counts: { path: string; n: number }[] = [];
+    const named: string[] = [];
     for (const page of paths) {
       const r = await render(page, '', 'coco36.com');
       expect(r.status, page).toBe(200);
-      const n = r.body.match(MENTION)?.length ?? 0;
-      if (n) counts.push({ path: page, n });
-      if (page !== '/terms') expect(n, page).toBe(0);
-    }
+      expect(r.body, page).not.toMatch(/vizag/i);
 
-    expect(counts).toEqual([{ path: '/terms', n: 1 }]);
+      // The legal footer, and on the statutory pages the page itself, print the office once each.
+      const inPage = STATUTORY_PAGES.includes(page) ? 1 : 0;
+      const own = ownContent(r.body);
+      expect(own.match(MENTION)?.length ?? 0, page).toBe(inPage);
+      expect(own.split(OFFICE).length - 1, page).toBe(inPage);
+      expect(r.body.match(MENTION) ?? [], page).toEqual(Array(inPage + 1).fill('Visakhapatnam'));
+      expect(r.body.split(OFFICE).length - 1, page).toBe(inPage + 1);
+      if (inPage) named.push(page);
+    }
+    expect(named.sort()).toEqual(STATUTORY_PAGES);
+
     const terms = await render('/terms', '', 'coco36.com');
-    const hits = terms.body.match(MENTION) ?? [];
-    expect(hits).toEqual(['Visakhapatnam']);
-    expect(terms.body.split(REGISTERED_OFFICE_LINE).length - 1).toBe(1);
     expect(terms.body).not.toContain('courts at');
 
     const home = await render('/', '', 'coco36.com');
