@@ -1,9 +1,10 @@
 import React, { createContext, useContext, useEffect, useRef, useState, useCallback } from 'react';
 import { CartItem, Product, ProductSize } from '../types';
 import { trackAddToCart } from '../lib/analytics';
-import { availableFor, clampQty, lineCap, sellableSubtotal, stockIds, type Stock } from '../lib/stock';
+import { availableFor, currentMaxQty, lineCap, qtyAfterAdd, sellableSubtotal, stockIds, type Stock } from '../lib/stock';
 import { fetchOwnStock } from '../lib/liveStock';
 import { applyLivePrices } from '../lib/cartCheck';
+import { useStoreConfig } from '../lib/storeConfig';
 
 import { API_URL, isSupabaseConfigured, supabase } from '../lib/supabase';
 import { cartVariantIds, splitArchived, type LiveVariantReader } from '../lib/cartReconcile';
@@ -16,7 +17,8 @@ interface CartContextType {
   isOpen: boolean;
   openCart: () => void;
   closeCart: () => void;
-  addItem: (product: Product, size: ProductSize, quantity?: number) => void;
+  /** Returns how many were added: fewer than asked when stock or the per-item limit stops it. */
+  addItem: (product: Product, size: ProductSize, quantity?: number) => number;
   updateQuantity: (productId: string, sizeId: string, quantity: number) => void;
   removeItem: (productId: string, sizeId: string) => void;
   clear: () => void;
@@ -24,8 +26,9 @@ interface CartContextType {
   changeItems: (change: (items: CartItem[]) => CartItem[]) => void;
   /** Ask for stock now without changing the cart. Null when it can't be read (or takes too long). */
   checkStock: () => Promise<Stock | null>;
-  /** Most of one item per order, once the server has said so. The shop has no public read of this setting. */
+  /** Most of one item per order: the shop's setting, or what the server said at checkout. Undefined while unknown. */
   maxQty: number | undefined;
+  /** The limit the server gave when it refused a line. */
   setMaxQty: (n: number) => void;
   /** Latest stock for the cart's packs, or null while unknown (then nothing is capped). */
   stock: Stock | null;
@@ -86,7 +89,8 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return () => window.removeEventListener('storage', onStorage);
   }, []);
 
-  const [maxQty, setMaxQty] = useState<number>();
+  const [serverMaxQty, setMaxQty] = useState<number>();
+  const maxQty = currentMaxQty(serverMaxQty, useStoreConfig().maxQtyPerItem);
   const maxQtyRef = useRef(maxQty);
   maxQtyRef.current = maxQty;
 
@@ -148,25 +152,23 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const cap = lineCap(stockRef.current, size.id, maxQtyRef.current);
     const prev = itemsRef.current;
     const existing = prev.find((i) => i.productId === product.id && i.sizeId === size.id);
-    let addedQty = 0;
+    const inCart = existing?.quantity ?? 0;
+    const q = qtyAfterAdd(inCart, quantity, cap, maxQtyRef.current);
+    const addedQty = q - inCart;
     let next: CartItem[];
     if (existing) {
-      const q = Math.max(existing.quantity, clampQty(existing.quantity + quantity, cap));
-      addedQty = q - existing.quantity;
       next = prev.map((i) =>
         i.productId === product.id && i.sizeId === size.id
           ? { ...i, quantity: q, sku: i.sku ?? size.sku }
           : i,
       );
     } else {
-      addedQty = cap ? clampQty(quantity, cap) : quantity;
       next = [
         ...prev,
         {
           productId: product.id,
           sizeId: size.id,
-          // Unknown or sold-out stock: add as asked; the fetch that follows caps it or flags it.
-          quantity: addedQty,
+          quantity: q,
           name: product.name,
           sizeLabel: size.label,
           unitPriceInPaise: size.priceInPaise,
@@ -187,6 +189,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
       });
     }
     setIsOpen(true);
+    return addedQty;
   }, []);
 
   const updateQuantity = useCallback((productId: string, sizeId: string, quantity: number) => {

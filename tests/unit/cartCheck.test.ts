@@ -63,10 +63,10 @@ describe('the server refused lines when Pay was tapped', () => {
 });
 
 describe('the per-item limit', () => {
-  it('caps the + button once the server has said what it is, without a stock note', () => {
+  it('caps the + button once it is known, and says so instead of a stock note', () => {
     const items = [line(1, 12)];
     expect(summarizeCart(items, stock(20)).lines[0].cap).toBeUndefined();
-    expect(summarizeCart(items, stock(20), undefined, { maxQty: 12 }).lines[0]).toMatchObject({ cap: 12, note: null });
+    expect(summarizeCart(items, stock(20), undefined, { maxQty: 12 }).lines[0]).toMatchObject({ cap: 12, note: 'You can order at most 12' });
     expect(summarizeCart(items, stock(3), undefined, { maxQty: 12 }).lines[0].cap).toBe(3);
   });
 });

@@ -13,7 +13,7 @@ import { useProduct, useProducts } from '../hooks/useProducts';
 import { useCategories } from '../hooks/useCategories';
 import { useStoreConfig } from '../lib/storeConfig';
 import { allPacksOut, canBuy, isComingSoon, liveSizes, sizeAvailability } from '../lib/availability';
-import { lineCap, stepQuantity } from '../lib/stock';
+import { limitNote, lineCap, stepQuantity } from '../lib/stock';
 import { useLiveStock } from '../lib/liveStock';
 import { freeShippingOnLabel, reportIssuesLabel, shipsInLabel } from '../content/policyLabels';
 import { dispatchWindow } from '../seo/site';
@@ -155,6 +155,7 @@ export const ProductDetail = () => {
   const qtyCap = lineCap(liveStock, selectedSize?.id ?? '', maxQty);
   const shownQty = stepQuantity(quantity, 0, qtyCap);
   const atQtyCap = qtyCap !== undefined && qtyCap >= 1 && shownQty >= qtyCap;
+  const qtyNote = limitNote(liveStock, selectedSize?.id ?? '', shownQty, maxQty);
   const totalPricePaise = (selectedSize?.priceInPaise ?? 0) * shownQty;
   // Driven by tag.kind (like Shop/ProductCard) — no hardcoded slug sets.
   const certTags        = (product.tags ?? []).filter((t) => t.kind === 'certification' && !isFssaiClaim(t.slug, t.label));
@@ -291,6 +292,7 @@ export const ProductDetail = () => {
               </>
             )}
           </div>
+          {buyable && qtyNote && <p className="mt-2 text-xs font-bold text-amber-700">{qtyNote}</p>}
 
           <div className="mt-5">
             <CheckDelivery variantIds={selectedSize ? [selectedSize.id] : []} />
