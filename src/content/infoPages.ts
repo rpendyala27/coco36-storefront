@@ -1,5 +1,6 @@
 import { SUPPORT_EMAIL, SUPPORT_PHONE_DISPLAY } from '../lib/supportContact.js';
-import { businessDayPhrase, DEFAULT_POLICY, dispatchWindow, type StorePolicy } from '../seo/site.js';
+import { businessDayPhrase, DEFAULT_POLICY, dispatchWindow, LEGAL_NAME, type StorePolicy } from '../seo/site.js';
+import { GRIEVANCE_OFFICER_ID, grievanceOfficerLines, sellerDetailLines } from './statutory.js';
 import {
   businessDaysLine, cancellationLine, changeOfMindLine, contactLine, cutoffLine,
   deliveryEstimateLine, dispatchLine, emailReplyLine, refundLine, remedyLine,
@@ -13,6 +14,8 @@ import {
  */
 
 export interface InfoSection {
+  /** Anchor for a link to this section, e.g. /contact#grievance-officer. */
+  id?: string;
   heading?: string;
   paragraphs?: string[];
   bullets?: string[];
@@ -153,7 +156,7 @@ export const INFO_PAGES: InfoPage[] = [
       {
         heading: 'What COCO36 is',
         paragraphs: [
-          'COCO36 Foods Pvt Ltd sells specialty baking and pastry ingredients to bakers, pastry chefs and chocolatiers across India. The ingredients are sourced direct from origin, from named makers and estates, never through anonymous brokers. The line under the name is from crop to craft.',
+          `${LEGAL_NAME} sells specialty baking and pastry ingredients to bakers, pastry chefs and chocolatiers across India. The ingredients are sourced direct from origin, from named makers and estates, never through anonymous brokers. The line under the name is from crop to craft.`,
           'The shop brings together whole vanilla, unrefined cane sugars, speciality flours, finishing salt and kits. Where a product carries a certification, that mark is shown on the product, and the sourcing team sets it for that product. This page does not add a certification the product page does not already show.',
           'Ingredient guides sit next to the shop. They explain how vanilla, cocoa and chocolate, sugars, flours, and spices and salt are grown, made and stored. Those guides are general knowledge about the ingredients. The product page is where the facts of a specific item live. The homepage is the short introduction. The shop is the full catalogue.',
         ],
@@ -193,6 +196,8 @@ export const INFO_PAGES: InfoPage[] = [
           'If you are deciding what to buy, the shop lists every ingredient, and the ingredient guides explain vanilla, cocoa and chocolate, sugars, flours, and spices and salt. This page is how to reach a person. The FAQ, shipping page and returns page say the same things about orders.',
         ],
       },
+      { heading: 'Company details', bullets: sellerDetailLines() },
+      { id: GRIEVANCE_OFFICER_ID, heading: 'Grievance Officer', paragraphs: grievanceOfficerLines() },
     ],
     related: relatedExcept('/contact'),
   },

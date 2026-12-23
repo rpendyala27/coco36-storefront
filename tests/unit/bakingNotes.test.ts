@@ -14,6 +14,7 @@ import { resetCatalogCache } from '../../server/catalog';
 import { sitemapEntries } from '../../server/sitemap';
 import { buildTree } from '../../src/lib/categoryTree';
 import { DEFAULT_POLICY } from '../../src/seo/site';
+import { ownContent } from './ownContent';
 
 /**
  * Ingredient Notes (/guides). The family library at /ingredients is a
@@ -48,7 +49,7 @@ const decode = (s: string) => s
 const titleOf = (html: string) => decode((html.match(/<title>([^<]*)<\/title>/) || [])[1] ?? '');
 const canonicalOf = (html: string) => html.match(/<link rel="canonical" href="([^"]+)"/)?.[1] ?? null;
 const visible = (html: string) => decode(
-  html.replace(/<script[\s\S]*?<\/script>/g, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '),
+  ownContent(html).replace(/<script[\s\S]*?<\/script>/g, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '),
 );
 const jsonLd = (html: string) => [...html.matchAll(/<script type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g)]
   .map((m) => JSON.parse(m[1]) as { '@type'?: string });
@@ -188,7 +189,7 @@ describe('ingredient notes', () => {
       const r = await render(note.path, '', 'coco36.com');
       expect(r.body, note.path).not.toContain('[CONFIRM');
       expect(r.body, note.path).not.toMatch(/Shiprocket/i);
-      expect(r.body, note.path).not.toMatch(/Visakhapatnam/);
+      expect(ownContent(r.body), note.path).not.toMatch(/Visakhapatnam/);
       expect(r.body, note.path).not.toMatch(/Vizag/);
     }
   });

@@ -3,6 +3,7 @@ import path from 'node:path';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, setTemplate } from '../../server/render';
 import { resetCatalogCache } from '../../server/catalog';
+import { ownContent } from './ownContent';
 
 /**
  * Smoke test of the HTML router (api/render → server/render.ts) against a
@@ -238,7 +239,7 @@ describe('server-rendered pages', () => {
     expect(about.body).toContain('café and bakery owners');
     expect(about.body).toContain('href="https://www.instagram.com/coco36official/"');
     expect(about.body).toContain('href="https://www.linkedin.com/company/coco36-foods/"');
-    expect(about.body).not.toMatch(/Visakhapatnam|Vizag/i);
+    expect(ownContent(about.body)).not.toMatch(/Visakhapatnam|Vizag/i);
     expect(about.body).not.toContain('TODO for the owner');
     expect(about.body).not.toMatch(/Shiprocket/i);
     for (const p of ['/contact', '/shipping', '/returns', '/faq']) {
@@ -291,8 +292,11 @@ describe('server-rendered pages', () => {
     const terms = await render('/terms', '', 'coco36.com');
     expect(home.body).toContain('missing');
     expect(terms.body).toContain('missing');
-    // P38 (F24/F65): no cash-on-delivery promise in the policy copy.
-    expect(terms.body).not.toMatch(/cash.on.delivery|\bCOD\b/i);
+    // P38 (F24/F65): no cash-on-delivery promise in the policy copy. The one
+    // mention is the payment-modes line (SF-D5-LEGAL), which promises nothing.
+    const codLine = 'Cash on delivery is available only where checkout offers it.';
+    expect(terms.body.split(codLine).length - 1).toBe(1);
+    expect(terms.body.replace(codLine, '')).not.toMatch(/cash.on.delivery|\bCOD\b/i);
     expect(terms.body).toContain('tracking link once your order ships.');
     expect(home.body).toContain('our courier partners');
     expect(terms.body).toContain('our courier partners');

@@ -1,8 +1,8 @@
 import { Fragment } from 'react';
 import { Link } from 'react-router-dom';
 import { Breadcrumbs } from '../components/Breadcrumbs';
+import { RichText } from '../components/RichText';
 import { infoPage, type InfoSection } from '../content/infoPages';
-import { textRuns } from '../content/linkify';
 import { useStoreConfig } from '../lib/storeConfig';
 import { SUPPORT_EMAIL, SUPPORT_PHONE_DISPLAY, SUPPORT_PHONE_TEL } from '../lib/supportContact';
 import { staticPageCrumbs } from '../seo/meta';
@@ -86,7 +86,7 @@ function SectionBlock({ section }: { section: InfoSection }) {
     return <OwnerTodo>{section.todo}</OwnerTodo>;
   }
   return (
-    <section className="mt-10">
+    <section id={section.id} className="mt-10 scroll-mt-28">
       {section.heading && (
         <h2 className="font-display text-2xl md:text-3xl text-brand-forest mb-3">{section.heading}</h2>
       )}
@@ -123,22 +123,5 @@ function OwnerTodo({ children }: { children: string }) {
       <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-brand-gold-deep mb-1">TODO for the owner</p>
       <p className="text-sm leading-relaxed text-brand-ink/80">{children}</p>
     </aside>
-  );
-}
-
-function RichText({ text }: { text: string }) {
-  return (
-    <>
-      {textRuns(text).map((run, i) => run.href ? (
-        <a
-          key={i}
-          href={run.href}
-          className="text-brand-leaf hover:underline"
-          {...(/^https?:/i.test(run.href) ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
-        >{run.text}</a>
-      ) : (
-        <span key={i}>{run.text}</span>
-      ))}
-    </>
   );
 }

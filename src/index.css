@@ -200,6 +200,10 @@ select:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
   outline-offset: 2px;
   border-radius: 3px;
 }
+/* The leaf ring is about 2.3:1 on the forest footer. Lime is about 7.6:1. */
+#site-footer a:focus-visible, #site-footer button:focus-visible {
+  outline-color: var(--color-brand-lime);
+}
 
 /* The phone cookie bar is position:fixed. Reserve its measured height so it
    does not cover the bottom of the page at a narrow width. */
