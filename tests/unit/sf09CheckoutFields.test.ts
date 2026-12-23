@@ -1,6 +1,8 @@
 import { createElement, isValidElement, type ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
+import { readdirSync, readFileSync } from 'node:fs';
+import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
@@ -59,7 +61,7 @@ vi.mock('react-router-dom', async (original) => ({
 
 const VARIANT = '22222222-2222-4222-8222-222222222222';
 const HOME = { id: 'addr-1', label: 'Home', name: 'Asha Rao', line1: '1 Test Lane', line2: null, city: 'Test City', state: 'Test State', pincode: '500001', gstin: null, is_default: true, created_at: '2026-12-01T06:00:00Z' };
-const account = vi.hoisted(() => ({ profile: null as Record<string, unknown> | null }));
+const account = vi.hoisted(() => ({ profile: null as Record<string, unknown> | null, returnWindowDays: 7 }));
 
 vi.mock('../../src/context/CartContext', () => ({
   useCart: () => ({
@@ -79,7 +81,7 @@ vi.mock('../../src/lib/apiAuth', async (original) => ({
 }));
 vi.mock('../../src/lib/storeConfig', async (original) => {
   const real = await original<typeof import('../../src/lib/storeConfig')>();
-  return { ...real, useStoreConfig: () => ({ ...real.DEFAULT_CONFIG, codEnabled: true, orderingOpen: true }) };
+  return { ...real, useStoreConfig: () => ({ ...real.DEFAULT_CONFIG, codEnabled: true, orderingOpen: true, returnWindowDays: account.returnWindowDays }) };
 });
 vi.mock('../../src/lib/addresses', async (original) => ({
   ...(await original<typeof import('../../src/lib/addresses')>()),
@@ -203,6 +205,7 @@ beforeEach(() => {
   Object.assign(hooks, { on: false, at: 0, slots: [] });
   sent.requests = [];
   account.profile = null;
+  account.returnWindowDays = 7;
   vi.stubGlobal('window', { Razorpay: class {}, setTimeout, clearTimeout });
   vi.stubGlobal('fetch', async (input: unknown, init?: { method?: string; body?: string }) => {
     sent.requests.push({ url: String(input), method: init?.method, body: init?.body });
@@ -424,5 +427,32 @@ describe('checkout contact fields', () => {
     expect(inputFor(markup, 'Full Name')).toMatchObject({ name: 'name', autocomplete: 'name' });
     expect(inputFor(markup, 'Email')).toMatchObject({ name: 'email', type: 'email', readonly: '', value: 'asha@example.test' });
     expect(inputFor(markup, 'Phone')).toMatchObject({ name: 'phone', type: 'tel', autocomplete: 'tel' });
+  });
+});
+
+describe('checkout wording', () => {
+  const SECURITY_LINE = 'Payments are processed by Razorpay over an encrypted connection.';
+
+  it('says how payments are protected once, in plain words, with no TLS version', async () => {
+    const tree = await settle();
+    const markup = html(tree);
+    expect(markup.split(SECURITY_LINE)).toHaveLength(2);
+    expect(markup).not.toMatch(/TLS|256-bit/);
+    const online = elements(tree).find((e) => props(e).testId === 'payment-prepaid');
+    expect(props(online!).hint).toBe('Powered by Razorpay');
+  });
+
+  it.each([7, 14])('says "Report issues within %i days", from the store setting, not "-day returns"', async (days) => {
+    account.returnWindowDays = days;
+    const markup = html(await settle());
+    expect(markup).toContain(`Report issues within ${days} days`);
+    expect(markup).not.toMatch(/day returns/i);
+  });
+
+  it('no file in src/ says "-day returns"', () => {
+    const src = path.resolve(__dirname, '../../src');
+    const files = (readdirSync(src, { recursive: true }) as string[]).filter((f) => /\.(ts|tsx|css)$/.test(f));
+    expect(files.length).toBeGreaterThan(50);
+    expect(files.filter((f) => readFileSync(path.join(src, f), 'utf8').includes('-day returns'))).toEqual([]);
   });
 });
