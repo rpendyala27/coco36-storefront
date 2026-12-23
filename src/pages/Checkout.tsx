@@ -18,7 +18,7 @@ import { checkDelivery, pinProblem, rememberPincode, type DeliveryCheck } from '
 import { fetchCodEnabled, refuseCodOrder, showCodPayment } from '../lib/codGate';
 import { summarizeCart } from '../lib/cartSummary';
 import { agreePrices, applyChanges, refusedChanges, stockChanges, takePaid, type LineChange } from '../lib/cartCheck';
-import { lastCheckoutClear, payPrepaid, PAYMENT_START_FAILED_MESSAGE, readCheckoutStatus, readClockOffset, startCheckout, type PayDeps, type PayEvent } from '../lib/prepaidCheckout';
+import { lastCheckoutClear, payPrepaid, PAYMENT_START_FAILED_MESSAGE, readCheckoutStatus, readClockOffset, startCheckout, wakingSleep, type PayDeps, type PayEvent } from '../lib/prepaidCheckout';
 import {
   attemptForCart, attemptSignature, classifyPaymentFailure, confirmingTimeoutMs, isCheckoutExpired,
   lockHeldAfter, outcomeOnDismiss, PAYMENT_WINDOW_CLOSED_MESSAGE, CHECKOUT_EXPIRED_MESSAGE, ORDER_CHANGED_MESSAGE, PAYMENT_WINDOW_ENDED_MESSAGE, checkoutPaymentError,
@@ -366,8 +366,11 @@ export const Checkout = () => {
 
   // ── Online payment (no order until it succeeds) ─────────────────────────────
   const onPayEvent = (e: PayEvent) => {
-    submitLock.current = lockHeldAfter('error');
-    setSubmitting(false);
+    // A failed try leaves Razorpay's window open for another: Pay stays locked until that ends.
+    if (e.type !== 'error' || !e.windowOpen) {
+      submitLock.current = lockHeldAfter('error');
+      setSubmitting(false);
+    }
     switch (e.type) {
       case 'settled': prepaid.settle(e.checkoutId, e.status); break;
       case 'confirming': prepaid.confirming(e.checkoutId); break;
@@ -449,9 +452,9 @@ export const Checkout = () => {
         return;
       }
 
-      const last: Pick<PayDeps, 'load' | 'save' | 'forget' | 'readStatus' | 'emit' | 'now' | 'clockOffset'> = {
+      const last: Pick<PayDeps, 'load' | 'save' | 'forget' | 'readStatus' | 'emit' | 'now' | 'clockOffset' | 'signal' | 'sleeper'> = {
         load: prepaid.load, save: prepaid.save, forget: prepaid.forget, readStatus: readCheckoutStatus, emit: onPayEvent, now: Date.now,
-        clockOffset: readClockOffset,
+        clockOffset: readClockOffset, signal: prepaid.here.current.signal, sleeper: wakingSleep,
       };
       if (soldOut.length > 0) {
         // Sold out may be because they bought it: a payment that arrived late.
@@ -542,6 +545,7 @@ export const Checkout = () => {
             rzp.on('payment.failed', (resp: { error?: RazorpayFailure } | undefined) => w.onFailed(resp?.error ?? {}));
             rzp.open();
             razorpayOpen = true;
+            return () => rzp.close();
           },
         }).catch(() => onPayEvent({ type: 'error', message: PAYMENT_START_FAILED_MESSAGE, retry: 'Try again' }));
         return;

@@ -34,6 +34,14 @@ export function usePrepaidCheckout(args: {
   latest.current = args;
   const [result, setResult] = useState<PrepaidResult | null>(null);
 
+  /** Ends the wait on an open Razorpay window: aborted on leaving the page, sign-out or account change. */
+  const here = useRef(new AbortController());
+  useEffect(() => {
+    const visit = new AbortController();
+    here.current = visit;
+    return () => visit.abort();
+  }, [uid]);
+
   const load = () => readPendingCheckouts(browserStores().local, uid);
   const save = (p: PendingCheckout) => savePendingCheckout(browserStores().local, uid, p);
   const forget = (checkoutId: string) => forgetPendingCheckout(browserStores().local, uid, checkoutId);
@@ -86,5 +94,5 @@ export function usePrepaidCheckout(args: {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- one poll per wait
   }, [waitingFor]);
 
-  return { result, load, save, forget, settle, confirming };
+  return { result, here, load, save, forget, settle, confirming };
 }
