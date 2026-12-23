@@ -17,8 +17,9 @@ let token: string | null = 'tok';
 
 const {
   checkoutWindowSeconds, payPrepaid, pollCheckoutStatus, readCheckoutStatus, resumePlan, afterSettled, startCheckout,
-  lastCheckoutClear, LAST_PAYMENT_UNKNOWN_MESSAGE, PAY_TIME_OVER_MESSAGE, SIGN_IN_AGAIN_MESSAGE, PAID_WAIT_MS,
+  anyPaid, lastCheckoutClear, readClockOffset, LAST_PAYMENT_UNKNOWN_MESSAGE, PAY_TIME_OVER_MESSAGE, SIGN_IN_AGAIN_MESSAGE, PAID_WAIT_MS,
 } = await import('../../src/lib/prepaidCheckout');
+const { forgetPendingCheckout, readPendingCheckouts, savePendingCheckout } = await import('../../src/lib/userStorage');
 const { PAYMENT_WINDOW_CLOSED_MESSAGE } = await import('../../src/lib/checkout');
 
 const NOW = Date.parse('2026-12-24T10:00:00.000Z');
@@ -31,12 +32,19 @@ const started: StartResult = {
   ok: true, checkoutId: 'c2', razorpayOrderId: 'order_2', amount: 54900, holdExpiresAt: '2026-12-24T10:20:00.000Z',
 };
 
-/** A fake shop: what the shopper sees is `events`, what is on disk is `pending`. */
-function shop(over: Partial<PayDeps> = {}, pending: PendingCheckout | null = null) {
+/** A fake shop: what the shopper sees is `events`, what is on disk is `all` (`pending` is the newest). */
+function shop(over: Partial<PayDeps> = {}, ...earlier: PendingCheckout[]) {
   const events: PayEvent[] = [];
+  const store = new Map<string, string>();
+  const disk = {
+    get length() { return store.size; }, key: (i: number) => [...store.keys()][i] ?? null,
+    getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => { store.set(k, v); }, removeItem: (k: string) => { store.delete(k); },
+  };
   const s = {
-    pending,
+    get all() { return readPendingCheckouts(disk, 'u1'); },
+    get pending() { return this.all.at(-1) ?? null; },
     events,
+    windows: [] as Parameters<PayDeps['open']>[0][],
     window: null as Parameters<PayDeps['open']>[0] | null,
     start: vi.fn(async () => started),
     readStatus: vi.fn(async () => ok('waiting')),
@@ -45,16 +53,19 @@ function shop(over: Partial<PayDeps> = {}, pending: PendingCheckout | null = nul
   };
   s.deps = {
     lines: LINES,
-    load: () => s.pending,
-    save: (p) => { s.pending = p; },
+    load: () => s.all,
+    save: (p) => savePendingCheckout(disk, 'u1', p, s.now),
+    forget: (id) => forgetPendingCheckout(disk, 'u1', id),
     readStatus: s.readStatus,
     start: s.start,
     confirmTotal: async () => true,
-    open: (w) => { s.window = w; },
+    open: (w) => { s.window = w; s.windows.push(w); },
     emit: (e) => { events.push(e); },
     now: () => s.now,
+    clockOffset: async () => 0,
     ...over,
   };
+  earlier.forEach((p) => savePendingCheckout(disk, 'u1', p, NOW));
   return s;
 }
 
@@ -65,7 +76,7 @@ describe('tapping Pay', () => {
     const s = shop();
     await payPrepaid(s.deps);
     expect(s.window).toMatchObject({ amount: 54900, razorpayOrderId: 'order_2', checkoutId: 'c2', timeout: 600 });
-    expect(s.pending).toEqual({ checkoutId: 'c2', lines: LINES, stage: 'open' });
+    expect(s.pending).toEqual({ checkoutId: 'c2', lines: LINES, stage: 'open', startedAt: NOW });
     expect(s.events).toEqual([]);
   });
 
@@ -98,7 +109,7 @@ describe('tapping Pay', () => {
     s.window!.onClosed();
     expect(s.events.map((e) => e.type)).toEqual(['error', 'confirming']);
     expect(s.events[1]).toEqual({ type: 'confirming', checkoutId: 'c2' });
-    expect(s.pending).toEqual({ checkoutId: 'c2', lines: LINES, stage: 'paid', paidAt: NOW });
+    expect(s.pending).toEqual({ checkoutId: 'c2', lines: LINES, stage: 'paid', startedAt: NOW, paidAt: NOW });
   });
 
   it('a changed total is confirmed before Razorpay opens; declining opens nothing', async () => {
@@ -147,8 +158,8 @@ describe('the payment window follows holdExpiresAt', () => {
 });
 
 describe('before another payment, the last checkout is checked', () => {
-  const closed: PendingCheckout = { checkoutId: 'c1', lines: LINES, stage: 'closed' };
-  const paid: PendingCheckout = { checkoutId: 'c1', lines: LINES, stage: 'paid', paidAt: NOW - 5_000 };
+  const closed: PendingCheckout = { checkoutId: 'c1', lines: LINES, stage: 'closed', startedAt: NOW - 60_000 };
+  const paid: PendingCheckout = { checkoutId: 'c1', lines: LINES, stage: 'paid', startedAt: NOW - 60_000, paidAt: NOW - 5_000 };
 
   it.each(['confirmed', 'paid_cancelled', 'paid_under_review'])('already %s: shows that and starts nothing', async (state) => {
     const s = shop({ readStatus: async () => ok(state, order) }, closed);
@@ -199,14 +210,101 @@ describe('before another payment, the last checkout is checked', () => {
   });
 });
 
+describe('several checkouts can still be paid', () => {
+  /** Each Pay starts a new checkout, as after a changed cart. */
+  const changing = () => {
+    let n = 0;
+    const paidIds = new Set<string>();
+    const s = shop({
+      start: async () => { n += 1; return { ...started, checkoutId: `c${n}`, razorpayOrderId: `order_${n}` } as StartResult; },
+      readStatus: async (id) => (paidIds.has(id) ? ok('confirmed', order) : ok('replaced')),
+    });
+    return { s, paidIds };
+  };
+
+  it('the first is paid after the second was started: the third tap shows that order and starts nothing', async () => {
+    const { s, paidIds } = changing();
+    await payPrepaid(s.deps); s.windows[0].onClosed();
+    await payPrepaid(s.deps); s.windows[1].onClosed();
+    paidIds.add('c1');
+    await payPrepaid(s.deps);
+    expect(s.windows).toHaveLength(2);
+    expect(s.events.at(-1)).toMatchObject({ type: 'settled', checkoutId: 'c1' });
+  });
+
+  it('a payment in one tab still knows its own lines after another tab started a checkout', async () => {
+    const { s } = changing();
+    await payPrepaid(s.deps);
+    await payPrepaid({ ...s.deps, lines: [{ variantId: V1, qty: 9 }] });
+    s.windows[0].onPaid();
+    expect(s.all.find((p) => p.checkoutId === 'c1')).toMatchObject({ lines: LINES, stage: 'paid' });
+    await payPrepaid(s.deps);
+    expect(s.windows).toHaveLength(2);
+  });
+
+  it('closing the same checkout in another tab does not undo "paid"', async () => {
+    const s = shop();
+    await payPrepaid(s.deps);
+    await payPrepaid(s.deps);
+    s.windows[0].onPaid();
+    s.windows[1].onClosed();
+    expect(s.pending).toMatchObject({ stage: 'paid', paidAt: NOW });
+  });
+
+  it('closing the window after another tab confirmed that order does not bring it back', async () => {
+    const s = shop();
+    await payPrepaid(s.deps);
+    s.deps.forget('c2');
+    s.window!.onClosed();
+    expect(s.all).toEqual([]);
+  });
+
+  it('paid in another tab while the new total was on screen: opens nothing', async () => {
+    const s = shop({}, { checkoutId: 'c1', lines: LINES, stage: 'open', startedAt: NOW });
+    s.deps.confirmTotal = async () => { s.deps.save({ checkoutId: 'c1', lines: LINES, stage: 'paid', startedAt: NOW, paidAt: NOW }); return true; };
+    await payPrepaid(s.deps);
+    expect(s.window).toBeNull();
+    expect(s.events).toEqual([{ type: 'confirming', checkoutId: 'c1' }]);
+  });
+
+  it('knows when the cart still holds something already bought', async () => {
+    const p: PendingCheckout = { checkoutId: 'c1', lines: LINES, stage: 'closed', startedAt: NOW };
+    expect(await anyPaid([], NOW)).toBe(false);
+    expect(await anyPaid([p], NOW, async () => ok('expired'))).toBe(false);
+    expect(await anyPaid([p], NOW, async () => ok('confirmed', order))).toBe(true);
+    expect(await anyPaid([{ ...p, stage: 'paid', paidAt: NOW }], NOW, async () => ({ kind: 'unavailable' }))).toBe(true);
+  });
+});
+
+describe('a device clock that is wrong', () => {
+  it.each([-60, -15, 15, 60])('%i minutes out: the window still ends before the hold', async (min) => {
+    const s = shop({ clockOffset: async () => -min * 60_000 });
+    s.now = NOW + min * 60_000;
+    await payPrepaid(s.deps);
+    expect(s.window?.timeout).toBe(600);
+  });
+
+  it('reads the server time from our own site; 0 when it cannot', async () => {
+    vi.stubGlobal('fetch', async () => new Response(null, { headers: { date: new Date(Date.now() + 900_000).toUTCString() } }));
+    expect(Math.abs(await readClockOffset() - 900_000)).toBeLessThan(2_000);
+    vi.stubGlobal('fetch', async () => new Response(null));
+    expect(await readClockOffset()).toBe(0);
+    vi.stubGlobal('fetch', async () => { throw new Error('offline'); });
+    expect(await readClockOffset()).toBe(0);
+  });
+});
+
 describe('after a reload or a closed tab', () => {
-  const p = (over: Partial<PendingCheckout>): PendingCheckout => ({ checkoutId: 'c1', lines: LINES, stage: 'open', ...over });
+  const p = (over: Partial<PendingCheckout>): PendingCheckout => ({ checkoutId: 'c1', lines: LINES, stage: 'open', startedAt: NOW - 60_000, ...over });
   it('paid: keeps confirming; window was open: checks for a moment; closed: one quiet read', () => {
-    expect(resumePlan(null, NOW)).toBe('none');
-    expect(resumePlan(p({ stage: 'paid', paidAt: NOW - 1000 }), NOW)).toBe('confirming');
-    expect(resumePlan(p({ stage: 'open' }), NOW)).toBe('probe');
-    expect(resumePlan(p({ stage: 'closed' }), NOW)).toBe('read');
-    expect(resumePlan(p({ stage: 'paid', paidAt: NOW - PAID_WAIT_MS }), NOW)).toBe('read');
+    expect(resumePlan([], NOW)).toEqual({ plan: 'read', ids: [] });
+    const plan = (over: Partial<PendingCheckout>) => resumePlan([p(over)], NOW).plan;
+    expect(plan({ stage: 'paid', paidAt: NOW - 1000 })).toBe('confirming');
+    expect(plan({ stage: 'open' })).toBe('probe');
+    expect(plan({ stage: 'closed' })).toBe('read');
+    expect(plan({ stage: 'paid', paidAt: NOW - PAID_WAIT_MS })).toBe('read');
+    expect(resumePlan([p({ checkoutId: 'c0', stage: 'closed' }), p({ stage: 'paid', paidAt: NOW }), p({ checkoutId: 'c3' })], NOW)).toEqual({ plan: 'confirming', ids: ['c1'] });
+    expect(resumePlan([p({ checkoutId: 'c0', stage: 'closed' }), p({ stage: 'closed' })], NOW).ids).toEqual(['c0', 'c1']);
   });
   it('is forgotten once settled, except while COCO36 reviews the amount', () => {
     const c = p({ stage: 'closed' });

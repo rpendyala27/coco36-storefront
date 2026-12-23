@@ -93,7 +93,7 @@ describe('checkout page wiring', () => {
     expect(online).toBeGreaterThan(-1);
     expect(create).toBeGreaterThan(online);
     expect(submit.slice(online, create)).toContain('payPrepaid({');
-    expect(submit.slice(online, create)).toMatch(/payPrepaid\([\s\S]*?\n {8}return;\n/);
+    expect(submit.slice(online, create)).toMatch(/payPrepaid\([\s\S]*?\n {8}return;\r?\n/);
     expect(submit.match(/\/api\/orders\/create/g)).toHaveLength(1);
   });
 

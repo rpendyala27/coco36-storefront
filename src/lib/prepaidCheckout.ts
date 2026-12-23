@@ -19,8 +19,10 @@ import {
 export interface CheckoutLine { variantId: string; qty: number }
 
 /**
- * The shopper's last checkout, kept in localStorage so a second payment never
- * starts before we know what became of the first. Ids and quantities only.
+ * A checkout this shopper started, kept in localStorage until it is settled,
+ * so a second payment never starts before we know what became of the first.
+ * Several can be waiting: a changed cart starts a new one, and the one before
+ * it can still be paid. Ids and quantities only.
  */
 export interface PendingCheckout {
   checkoutId: string;
@@ -28,6 +30,7 @@ export interface PendingCheckout {
   lines: CheckoutLine[];
   /** open: the Razorpay window is up, or the tab died with it up. closed: the shopper came back from it. paid: Razorpay said success. */
   stage: 'open' | 'closed' | 'paid';
+  startedAt: number;
   paidAt?: number;
 }
 
@@ -150,11 +153,20 @@ export function pollCheckoutStatus(read: () => Promise<StatusRead>, options?: Po
   }, options);
 }
 
-/** What to do with the last checkout when the shopper comes back to the page. */
-export function resumePlan(last: PendingCheckout | null, now: number): 'none' | 'confirming' | 'probe' | 'read' {
-  if (!last) return 'none';
-  if (blocksPaying(last, now)) return 'confirming';
-  return last.stage === 'open' ? 'probe' : 'read';
+/** What to do about earlier checkouts when the shopper comes back to the page, and which ones. */
+export function resumePlan(all: readonly PendingCheckout[], now: number): { plan: 'confirming' | 'probe' | 'read'; ids: string[] } {
+  const paid = all.find((p) => blocksPaying(p, now));
+  if (paid) return { plan: 'confirming', ids: [paid.checkoutId] };
+  const open = all.filter((p) => p.stage === 'open').pop();
+  if (open) return { plan: 'probe', ids: [open.checkoutId] };
+  return { plan: 'read', ids: all.map((p) => p.checkoutId) };
+}
+
+/** True when one of these was paid for, so the cart still holds things already bought. */
+export async function anyPaid(all: readonly PendingCheckout[], now: number, read = readCheckoutStatus): Promise<boolean> {
+  if (all.some((p) => blocksPaying(p, now))) return true;
+  const reads = await Promise.all(all.map((p) => read(p.checkoutId)));
+  return reads.some((r) => r.kind === 'ok' && isSettled(r.status));
 }
 
 /** What to remember once it is settled. An amount under review keeps blocking a second payment for a day. */
@@ -165,8 +177,11 @@ export function afterSettled(last: PendingCheckout, state: SettledState, now: nu
 
 export interface PayDeps {
   lines: CheckoutLine[];
-  load(): PendingCheckout | null;
-  save(p: PendingCheckout | null): void;
+  /** Every checkout not settled yet, oldest first. */
+  load(): PendingCheckout[];
+  /** Add or update one. Never undoes "paid": another tab may have said so. */
+  save(p: PendingCheckout): void;
+  forget(checkoutId: string): void;
   readStatus(checkoutId: string): Promise<StatusRead>;
   start(): Promise<StartResult>;
   /** Resolves true at once when the page already shows this total. */
@@ -177,42 +192,63 @@ export interface PayDeps {
   }): void;
   emit(e: PayEvent): void;
   now(): number;
+  /** Milliseconds to add to this device's clock to get the server's. */
+  clockOffset(): Promise<number>;
 }
 
 /** True when nothing is known to be paid, so a new payment (or a COD order) may start. Otherwise says why not. */
-export async function lastCheckoutClear(d: Pick<PayDeps, 'load' | 'save' | 'readStatus' | 'emit' | 'now'>): Promise<boolean> {
-  const last = d.load();
-  if (!last) return true;
-  const read = await d.readStatus(last.checkoutId);
-  if (read.kind === 'signed_out' || read.kind === 'unavailable') {
-    d.emit({ type: 'error', message: read.kind === 'signed_out' ? SIGN_IN_AGAIN_MESSAGE : LAST_PAYMENT_UNKNOWN_MESSAGE });
+export async function lastCheckoutClear(d: Pick<PayDeps, 'load' | 'forget' | 'readStatus' | 'emit' | 'now'>): Promise<boolean> {
+  const all = await Promise.all(d.load().map(async (p) => ({ p, read: await d.readStatus(p.checkoutId) })));
+  for (const { p, read } of all) {
+    if (read.kind === 'ok' && isSettled(read.status)) {
+      d.emit({ type: 'settled', checkoutId: p.checkoutId, status: read.status });
+      return false;
+    }
+  }
+  const unknown = all.find(({ read }) => read.kind === 'signed_out' || read.kind === 'unavailable');
+  if (unknown) {
+    d.emit({ type: 'error', message: unknown.read.kind === 'signed_out' ? SIGN_IN_AGAIN_MESSAGE : LAST_PAYMENT_UNKNOWN_MESSAGE });
     return false;
   }
-  if (read.kind === 'ok' && isSettled(read.status)) {
-    d.emit({ type: 'settled', checkoutId: last.checkoutId, status: read.status });
-    return false;
+  for (const { p, read } of all) if (read.kind === 'gone') d.forget(p.checkoutId);
+  return !waitingForPaid(d);
+}
+
+/** Razorpay said success on one of them (in any tab) and the order isn't there yet: show that instead of paying. */
+function waitingForPaid(d: Pick<PayDeps, 'load' | 'emit' | 'now'>): boolean {
+  const paid = d.load().find((p) => blocksPaying(p, d.now()));
+  if (paid) d.emit({ type: 'confirming', checkoutId: paid.checkoutId });
+  return paid !== undefined;
+}
+
+/**
+ * How far this device's clock is from the server's, from the Date header of
+ * our own site. The hold ends by the server's clock, and phones can be
+ * minutes out. 0 when it can't be read.
+ */
+export async function readClockOffset(): Promise<number> {
+  try {
+    const res = await fetch('/robots.txt', { method: 'HEAD', cache: 'no-store', signal: AbortSignal.timeout(3_000) });
+    const server = Date.parse(res.headers.get('date') ?? '');
+    return Number.isFinite(server) ? server - Date.now() : 0;
+  } catch {
+    return 0;
   }
-  if (read.kind === 'gone') {
-    d.save(null);
-  } else if (blocksPaying(last, d.now())) {
-    d.emit({ type: 'confirming', checkoutId: last.checkoutId });
-    return false;
-  }
-  return true;
 }
 
 /** The shopper tapped Pay. */
 export async function payPrepaid(d: PayDeps): Promise<void> {
   if (!(await lastCheckoutClear(d))) return;
-  const c = await d.start();
+  const [c, offset] = await Promise.all([d.start(), d.clockOffset()]);
   if (c.ok === false) { d.emit(c.event); return; }
   if (!(await d.confirmTotal(c.amount))) { d.emit({ type: 'idle' }); return; }
+  if (waitingForPaid(d)) return;
 
   const openedAt = d.now();
-  const timeout = checkoutWindowSeconds(c.holdExpiresAt, openedAt);
+  const timeout = checkoutWindowSeconds(c.holdExpiresAt, openedAt + offset);
   if (timeout === null) { d.emit({ type: 'error', message: PAY_TIME_OVER_MESSAGE, retry: 'Pay again' }); return; }
 
-  const pending: PendingCheckout = { checkoutId: c.checkoutId, lines: d.lines, stage: 'open' };
+  const pending: PendingCheckout = { checkoutId: c.checkoutId, lines: d.lines, stage: 'open', startedAt: openedAt };
   d.save(pending);
   let paid = false;
   let failure: RazorpayFailure | null = null;
@@ -235,7 +271,8 @@ export async function payPrepaid(d: PayDeps): Promise<void> {
     onFailed: (err) => { failure = err; if (!paid) notPaid(classifyPaymentFailure(err)); },
     onClosed: () => {
       if (paid) return;
-      d.save({ ...pending, stage: 'closed' });
+      // Gone when another tab already showed that order: bringing it back would empty the next cart too.
+      if (d.load().some((p) => p.checkoutId === c.checkoutId)) d.save({ ...pending, stage: 'closed' });
       notPaid(outcomeOnDismiss(failure, openedAt, timeout, d.now()));
     },
   });

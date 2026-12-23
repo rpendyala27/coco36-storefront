@@ -4,7 +4,7 @@ import {
   afterSettled, isSettled, LAST_PAYMENT_CHECK_MS, pollCheckoutStatus, readCheckoutStatus, resumePlan,
   type CheckoutLine, type CheckoutOrder, type PendingCheckout, type SettledCheckout,
 } from '../lib/prepaidCheckout';
-import { browserStores, readPendingCheckout, writePendingCheckout } from '../lib/userStorage';
+import { browserStores, forgetPendingCheckout, readPendingCheckouts, savePendingCheckout } from '../lib/userStorage';
 
 export interface PrepaidResult { checkoutId: string; phase: PaymentConfirmPhase; orderNumber: string; totalPaise: number }
 
@@ -12,7 +12,7 @@ const screen = (checkoutId: string, phase: PaymentConfirmPhase, order?: Checkout
   ({ checkoutId, phase, orderNumber: order?.orderNumber ?? '', totalPaise: order?.totalPaise ?? 0 });
 
 /**
- * What became of this shopper's last online checkout: waits for the
+ * What became of this shopper's online checkouts: waits for the
  * confirmation after a payment, and picks that up again after a reload or a
  * closed tab. `result` is the screen to show instead of the form.
  */
@@ -29,13 +29,16 @@ export function usePrepaidCheckout(args: {
   latest.current = args;
   const [result, setResult] = useState<PrepaidResult | null>(null);
 
-  const load = () => readPendingCheckout(browserStores().local, uid);
-  const save = (p: PendingCheckout | null) => writePendingCheckout(browserStores().local, uid, p);
+  const load = () => readPendingCheckouts(browserStores().local, uid);
+  const save = (p: PendingCheckout) => savePendingCheckout(browserStores().local, uid, p);
+  const forget = (checkoutId: string) => forgetPendingCheckout(browserStores().local, uid, checkoutId);
+  const find = (checkoutId: string) => load().find((p) => p.checkoutId === checkoutId);
 
   const settle = (checkoutId: string, { state, order }: SettledCheckout) => {
-    const last = load();
-    if (last?.checkoutId === checkoutId) {
-      save(afterSettled(last, state, Date.now()));
+    const last = find(checkoutId);
+    if (last) {
+      const keep = afterSettled(last, state, Date.now());
+      if (keep) save(keep); else forget(checkoutId);
       if (state === 'confirmed') latest.current.onConfirmed(order, last.lines);
     }
     setResult(screen(checkoutId, state, order));
@@ -44,15 +47,13 @@ export function usePrepaidCheckout(args: {
 
   useEffect(() => {
     setResult(null);
-    const last = load();
-    const plan = resumePlan(last, Date.now());
-    if (!last || plan === 'none') return undefined;
-    if (plan === 'confirming') { confirming(last.checkoutId); return undefined; }
-    if (plan === 'probe') { setResult(screen(last.checkoutId, 'probing')); return undefined; }
+    const { plan, ids } = resumePlan(load(), Date.now());
+    if (plan === 'confirming') { confirming(ids[0]); return undefined; }
+    if (plan === 'probe') { setResult(screen(ids[0], 'probing')); return undefined; }
     let live = true;
-    void readCheckoutStatus(last.checkoutId).then((r) => {
-      if (live && !submitLock.current && r.kind === 'ok' && isSettled(r.status)) settle(last.checkoutId, r.status);
-    });
+    ids.forEach((id) => void readCheckoutStatus(id).then((r) => {
+      if (live && !submitLock.current && r.kind === 'ok' && isSettled(r.status)) settle(id, r.status);
+    }));
     return () => { live = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per shopper
   }, [uid]);
@@ -69,8 +70,8 @@ export function usePrepaidCheckout(args: {
       if (!live || r === 'stopped') return;
       if (r !== 'pending') { settle(checkoutId, r); return; }
       if (phase === 'confirming') { setResult(screen(checkoutId, 'checking')); return; }
-      const last = load();
-      if (last?.checkoutId === checkoutId) save({ ...last, stage: 'closed' });
+      const last = find(checkoutId);
+      if (last) save({ ...last, stage: 'closed' });
       setResult(null);
       latest.current.onUnpaid();
     });
@@ -78,5 +79,5 @@ export function usePrepaidCheckout(args: {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- one poll per wait
   }, [waitingFor]);
 
-  return { result, load, save, settle, confirming };
+  return { result, load, save, forget, settle, confirming };
 }

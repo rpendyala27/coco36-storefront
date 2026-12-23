@@ -18,7 +18,7 @@ import { checkDelivery, pinProblem, rememberPincode, type DeliveryCheck } from '
 import { fetchCodEnabled, refuseCodOrder, showCodPayment } from '../lib/codGate';
 import { summarizeCart } from '../lib/cartSummary';
 import { agreePrices, applyChanges, refusedChanges, stockChanges, takePaid, type LineChange } from '../lib/cartCheck';
-import { lastCheckoutClear, payPrepaid, PAYMENT_START_FAILED_MESSAGE, readCheckoutStatus, startCheckout, type PayDeps, type PayEvent } from '../lib/prepaidCheckout';
+import { lastCheckoutClear, payPrepaid, PAYMENT_START_FAILED_MESSAGE, readCheckoutStatus, readClockOffset, startCheckout, type PayDeps, type PayEvent } from '../lib/prepaidCheckout';
 import {
   attemptForCart, attemptSignature, classifyPaymentFailure, confirmingTimeoutMs, isCheckoutExpired,
   lockHeldAfter, outcomeOnDismiss, PAYMENT_WINDOW_CLOSED_MESSAGE, CHECKOUT_EXPIRED_MESSAGE, ORDER_CHANGED_MESSAGE, PAYMENT_WINDOW_ENDED_MESSAGE, checkoutPaymentError,
@@ -449,7 +449,13 @@ export const Checkout = () => {
         return;
       }
 
+      const last: Pick<PayDeps, 'load' | 'save' | 'forget' | 'readStatus' | 'emit' | 'now' | 'clockOffset'> = {
+        load: prepaid.load, save: prepaid.save, forget: prepaid.forget, readStatus: readCheckoutStatus, emit: onPayEvent, now: Date.now,
+        clockOffset: readClockOffset,
+      };
       if (soldOut.length > 0) {
+        // Sold out may be because they bought it: a payment that arrived late.
+        if (!(await lastCheckoutClear(last))) return;
         setCartChanges(stockChanges(items, stock));
         return;
       }
@@ -506,9 +512,6 @@ export const Checkout = () => {
         name: form.name.trim(),
         phone: customerPhone,
       });
-      const last: Pick<PayDeps, 'load' | 'save' | 'readStatus' | 'emit' | 'now'> = {
-        load: prepaid.load, save: prepaid.save, readStatus: readCheckoutStatus, emit: onPayEvent, now: Date.now,
-      };
       // An order placed before checkout-before-payment, still unpaid, is paid
       // as that order. Any other online payment makes no order until it succeeds.
       const unpaidOrder = Boolean(attempt.current.orderId) && attempt.current.signature === sig;
@@ -1048,8 +1051,10 @@ export const Checkout = () => {
               <button
                 type="button"
                 onClick={() => handleSubmit()}
-                disabled={submitting || Boolean(deliveryBlock)}
-                className="btn-primary w-full !py-5 disabled:opacity-50"
+                // aria-disabled while submitting: a disabled button loses the focus the pop-up gives back. submitLock stops a second tap.
+                aria-disabled={submitting}
+                disabled={Boolean(deliveryBlock)}
+                className="btn-primary w-full !py-5 disabled:opacity-50 aria-disabled:opacity-50"
               >
                 <Lock size={14} /> {submitting ? 'Processing…' : `${paymentMethod === 'cod' ? 'Place order' : retryLabel ?? 'Pay'} — ${formatMoney(totals.total_paise)}`}
               </button>
