@@ -47,7 +47,7 @@ describe('SF-11b claims copy', () => {
   it('kept lines are untouched: direct from origin, Razorpay, Dutch-process cocoa', () => {
     expect(src('content/shopIntro.ts')).toContain('Sourced direct from origin');
     expect(src('components/ValueProps.tsx')).toContain('Sourced from named makers and estates, never through anonymous brokers.');
-    expect(step(2).description).toBe('We source from named estates, farms and collectives, never anonymous brokers.');
+    expect(step(2).description).toBe('We buy from named growers, estates and makers—never anonymous brokers.');
     expect(trustLines()).toEqual(['Secure checkout with Razorpay']);
     const cocoa = 'COCO36 will stock Dutch-process cocoa only, not natural (non-alkalised) cocoa.';
     expect(src('content/bakingNotes.ts')).toContain(cocoa);
@@ -60,22 +60,24 @@ describe('SF-11b claims copy', () => {
 
   it('the 36 steps carry the approved text and still count 36', () => {
     expect(steps.map((s) => s.number)).toEqual(Array.from({ length: 36 }, (_, i) => i + 1));
-    expect(step(4).description).toBe('We prefer growers who look after their soil.');
-    expect(step(15)).toMatchObject({ title: 'Supplier papers', description: "We check the supplier's papers for the lot." });
-    expect(step(16)).toMatchObject({ title: 'Physical check', description: 'We check each lot for damage, moisture and foreign matter.' });
-    expect(step(17)).toMatchObject({ title: 'Order check', description: 'The lot is checked against the purchase order: product, pack and quantity.' });
-    expect(step(24)).toMatchObject({ title: 'Finished form', description: '' });
-    expect(step(25).description).toBe("The lot's supplier, receipt and checks are kept in one record.");
-    expect(step(26).description).toBe("The supplier's papers are kept with the lot.");
-    expect(step(32).description).toBe('We record the lot for every order.');
-    expect(step(36).description).toBe('What we learn shapes which growers and makers we buy from next.');
-    expect(PHASES.find((p) => p.id === 'quality')!.description)
-      .toBe('No lot moves forward on trust alone. Each is checked against our standard before it is sold.');
+    // SF-36STEPS (Rohan, 23 Dec 2026): the approved copy replaced the SF-11b wording.
+    // Rohan, 23 Dec 2026: steps 3 and 4 swapped places. The sentence is the same; it is step 3 now.
+    expect(step(3)).toMatchObject({ title: 'Land & ethical standards', description: 'We partner with growers committed to healthy soil, deforestation-free land and zero child labour.' });
+    expect(step(15)).toMatchObject({ title: "Maker's lot number", description: 'The maker prints its batch/lot number on every pack.' });
+    expect(step(16)).toMatchObject({ title: 'Origin record', description: 'The maker logs production date, origin and facility against that lot number.' });
+    expect(step(17)).toMatchObject({ title: 'Lot documentation', description: 'The maker issues lot documents: invoice, packing list, TDS and COA where applicable.' });
+    expect(step(24)).toMatchObject({ title: 'Lot approval', description: 'Approved lots enter stock; anything else stays in quarantine or is returned.' });
+    expect(step(25).description).toBe("We assign a COCO36 lot code linked to the maker's lot number, checks and documents.");
+    expect(step(26).description).toBe('We store stock in dry or cool conditions suited to each ingredient.');
+    expect(step(32).description).toBe('Tell us within the reporting window if anything arrives damaged, wrong, missing or expired.');
+    expect(step(36).description).toBe('We share what we learn with our growers and makers to improve the next harvest.');
+    // The old phase descriptions were not approved: a phase has none now.
+    for (const phase of PHASES) expect(phase, phase.id).not.toHaveProperty('description');
   });
 
-  it('/36-steps renders a step with no description without an empty paragraph', () => {
+  it('/36-steps renders every step without an empty paragraph', () => {
     const page = html(createElement(ThirtySixSteps));
-    expect(page).toContain('Finished form');
+    expect(page).toContain('Lot approval');
     expect(page).not.toMatch(/<p[^>]*><\/p>/);
   });
 
@@ -109,8 +111,8 @@ describe('SF-11b claims copy', () => {
       expect(text, name).not.toMatch(/full documentation|spec sheet|\bCoA\b/i);
     }
 
-    expect(PHASES.find((p) => p.id === 'craft')!.description)
-      .toBe('The ingredient is brought to its finished form, with consistency checked before it is packed.');
+    // SF-36STEPS: phase IV keeps its id (deep links) under its approved title.
+    expect(PHASES.find((p) => p.id === 'craft')!.title).toBe('Import & Receiving');
     expect(src('data/thirtySixSteps.ts')).not.toContain('published specification');
 
     const impact = html(createElement(Impact));

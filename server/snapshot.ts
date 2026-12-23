@@ -330,7 +330,7 @@ export function bakingNoteSnapshot(_ctx: SnapshotCtx, note: BakingNote): string 
 
 /** H1 + lede for static routes — mirrors each page's hero copy. */
 const STATIC_COPY: Record<string, { h1: string; lede: string }> = {
-  '/36-steps':     { h1: 'The 36-step journey from crop to craft', lede: 'Six phases, thirty-six checkpoints. The same framework protects every ingredient we ship, from named origin to your kitchen.' },
+  '/36-steps':     { h1: 'The 36-step journey from crop to craft', lede: 'Six phases, thirty-six steps. Follow a lot from the grower to your kitchen and see who does each one.' },
   '/partnerships': { h1: 'Innovations for food makers', lede: 'From concept to production, we partner with brands to co-create scalable ingredient solutions, from custom cocoa blends to ready-to-use mixes.' },
   '/trade':        { h1: 'Buy at volume, direct from origin', lede: 'Bulk pricing, supplier papers and consistent lots for kitchens, cafés, bakeries and brands. One account, transparent terms.' },
   '/impact':       { h1: 'Impact from the ground up', lede: 'We’re building COCO36 to measure success in soil health and fair farmer income. Not just kilos shipped.' },
@@ -389,7 +389,8 @@ export function staticSnapshot(ctx: SnapshotCtx, pathname: string, crumbs: Crumb
       : pathname.startsWith('/account/') ? { h1: 'Your order', lede: 'Order details and invoice.' }
       : { h1: 'COCO36', lede: '' });
   const extra = pathname === '/36-steps'
-    ? PHASES.map((ph) => `<h2>Phase ${esc(ph.number)}: ${esc(ph.title)}</h2><p>${esc(ph.description)}</p><ol>${ph.steps.map((s) => `<li>${esc(s.title)}${s.description ? `: ${esc(s.description)}` : ''}</li>`).join('')}</ol>`).join('\n')
+    // The ids are the page's deep links (/36-steps#quality); value keeps the numbering 1–36 across the six lists.
+    ? PHASES.map((ph) => `<h2 id="${esc(ph.id)}">Phase ${esc(ph.number)}: ${esc(ph.title)}</h2><p>${esc(ph.subtitle)}</p><ol style="list-style-type:decimal-leading-zero">${ph.steps.map((s) => `<li value="${s.number}">${esc(s.title)}: ${esc(s.description)}</li>`).join('')}</ol>`).join('\n')
     : pathname === '/terms' ? [
       `<h2>The seller</h2><ul>${sellerDetailLines().map((line) => `<li>${esc(line)}</li>`).join('')}</ul>`,
       `<h2>Orders and payment</h2><p>${esc(paymentModesLine())}</p>`,
