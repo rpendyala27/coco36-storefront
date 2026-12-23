@@ -1,17 +1,22 @@
-import { isValidElement, type ReactElement } from 'react';
+import { createElement, isValidElement, type ReactElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
- * SF-09 · what checkout posts is the same before and after the field changes.
+ * SF-09 · checkout, address and sign-in fields: real labels, the right
+ * keyboards, and nothing different in what is sent.
  *
- * The shopper types a name and a phone number on the real Checkout page and
- * presses the button; the test reads the request body, as text, at both
- * endpoints: POST /api/checkout/start (online) and POST /api/orders/create
- * (cash on delivery). The expected bodies are literals, and this file passes
- * unchanged on the commit before SF-09 (c1b8ea2).
+ * "What checkout posts": the shopper types a name and a phone number on the
+ * real Checkout page and presses the button; the test reads the request body,
+ * as text, at both endpoints: POST /api/checkout/start (online) and POST
+ * /api/orders/create (cash on delivery). The expected bodies are literals, and
+ * those tests passed unchanged on the commit before SF-09 (c1b8ea2, see
+ * 09f5c61).
  *
- * The suite has no DOM (see sf10aAccountTrack.test.ts): the page's own hooks
- * are run by hand and the fields are found by their label in the element tree.
+ * The suite has no DOM (see sf10aAccountTrack.test.ts): a page's own hooks
+ * are run by hand and its fields are found by their label in the element tree.
+ * Pixel sizes and contrast are measured in a browser and written in the PR.
  */
 
 type Effect = { fn: () => unknown; deps?: unknown[]; ran?: unknown[]; pending: boolean };
@@ -108,6 +113,8 @@ vi.mock('../../src/pages/usePrepaidCheckout', () => {
 });
 
 const { Checkout } = await import('../../src/pages/Checkout');
+const { AddressForm } = await import('../../src/components/AddressForm');
+const { FormField } = await import('../../src/components/FormField');
 const { PHONE_INVALID_MESSAGE, PHONE_REQUIRED_MESSAGE } = await import('../../src/lib/phone');
 
 type Props = Record<string, unknown> & { children?: unknown };
@@ -125,11 +132,14 @@ function text(node: unknown): string {
   return typeof node === 'string' || typeof node === 'number' ? String(node) : '';
 }
 
-function render(): ReactElement | null {
+type Component<P> = (props: P) => ReactElement | null;
+/** One render of a component with its hooks run by hand. Call again to see the next state. */
+function run<P>(component: Component<P>, p: P): ReactElement | null {
   hooks.on = true;
   hooks.at = 0;
-  try { return (Checkout as () => ReactElement | null)(); } finally { hooks.on = false; }
+  try { return component(p); } finally { hooks.on = false; }
 }
+const render = () => run(Checkout as Component<object>, {});
 /** Render, then run the effects whose inputs changed, until the page settles. */
 async function settle(): Promise<ReactElement | null> {
   for (let pass = 0; pass < 6; pass++) {
@@ -144,9 +154,29 @@ async function settle(): Promise<ReactElement | null> {
 
 const field = (tree: ReactElement | null, label: string) => {
   const el = elements(tree).find((e) => props(e).label === label);
-  if (!el) throw new Error(`no "${label}" field on the checkout page`);
-  return props(el) as { value: string; onChange: (v: string) => void };
+  if (!el) throw new Error(`no "${label}" field on the page`);
+  return props(el) as Record<string, unknown> & { value: string; onChange: (v: string) => void };
 };
+const html = (tree: ReactElement | null) => renderToStaticMarkup(createElement(MemoryRouter, null, tree)).replace(/&amp;/g, '&');
+
+/** Every opening tag of this name in the HTML, as attribute maps. */
+function tags(markup: string, name: string): Record<string, string>[] {
+  return [...markup.matchAll(new RegExp(`<${name}\\b([^>]*)>`, 'g'))].map((m) =>
+    Object.fromEntries([...m[1].matchAll(/([\w-]+)(?:="([^"]*)")?/g)].map((a) => [a[1], a[2] ?? ''])));
+}
+/** The text inputs a screen reader would announce with no name: no `<label for>` points at them. */
+function unlabelled(markup: string): Record<string, string>[] {
+  const named = new Set(tags(markup, 'label').map((l) => l.for).filter(Boolean));
+  return tags(markup, 'input').filter((i) => i.type !== 'checkbox' && !(i.id && named.has(i.id)));
+}
+/** The input the label with this exact text points at. */
+function inputFor(markup: string, label: string): Record<string, string> {
+  const m = [...markup.matchAll(/<label\b([^>]*)>([^<]*)<\/label>/g)].find((l) => l[2] === label);
+  const id = m?.[1].match(/for="([^"]*)"/)?.[1];
+  const input = tags(markup, 'input').find((i) => id && i.id === id);
+  if (!input) throw new Error(`no input is labelled "${label}"`);
+  return input;
+}
 const alertText = (tree: ReactElement | null) => text(elements(tree).find((e) => props(e).role === 'alert'));
 
 /** Type the contact details, choose how to pay, press the button. Returns the page afterwards. */
@@ -173,7 +203,7 @@ beforeEach(() => {
   Object.assign(hooks, { on: false, at: 0, slots: [] });
   sent.requests = [];
   account.profile = null;
-  vi.stubGlobal('window', { Razorpay: class {} });
+  vi.stubGlobal('window', { Razorpay: class {}, setTimeout, clearTimeout });
   vi.stubGlobal('fetch', async (input: unknown, init?: { method?: string; body?: string }) => {
     sent.requests.push({ url: String(input), method: init?.method, body: init?.body });
     // The server refuses: the test only reads what was sent.
@@ -234,5 +264,98 @@ describe('the phone saved on the account', () => {
     expect(posted('/api/checkout/start').map((r) => r.body)).toEqual([
       `{"items":[{"variantId":"${VARIANT}","qty":2}],"shipAddressId":"addr-1","billAddressId":"addr-1","customerName":"Asha Rao","customerPhone":"9848022338"}`,
     ]);
+  });
+});
+
+describe('the shared form field', () => {
+  const one = (extra: Record<string, unknown> = {}) =>
+    renderToStaticMarkup(createElement(FormField, { label: 'City', value: 'Pune', onChange: () => {}, ...extra }));
+
+  it('links its label to its input, and two fields never share an id', () => {
+    const markup = renderToStaticMarkup(createElement('div', null,
+      createElement(FormField, { label: 'City', value: '', onChange: () => {} }),
+      createElement(FormField, { label: 'State', value: '', onChange: () => {} })));
+    expect(unlabelled(markup)).toEqual([]);
+    const ids = tags(markup, 'input').map((i) => i.id);
+    expect(new Set(ids).size).toBe(2);
+    expect(tags(markup, 'label').map((l) => l.for)).toEqual(ids);
+  });
+
+  it('shows the label at 12px or more, at full strength', () => {
+    const cls = (tags(one(), 'label')[0].class ?? '').split(/\s+/);
+    expect(cls.some((c) => ['text-xs', 'text-[13px]', 'text-sm'].includes(c))).toBe(true);
+    expect(cls.some((c) => /^opacity-|^text-\[(9|10|11)px\]$/.test(c))).toBe(false);
+  });
+
+  it('passes the name, the autofill hint, the keyboard and the rest to the input', () => {
+    const input = tags(one({ name: 'pincode', autoComplete: 'postal-code', inputMode: 'numeric', required: true, placeholder: '6-digit PIN' }), 'input')[0];
+    expect(input).toMatchObject({ name: 'pincode', autocomplete: 'postal-code', inputmode: 'numeric', placeholder: '6-digit PIN', type: 'text', value: 'Pune' });
+    expect(input).toHaveProperty('required');
+    expect(tags(one({ readOnly: true, type: 'email' }), 'input')[0]).toMatchObject({ type: 'email', readonly: '' });
+  });
+
+  it('shows a fixed prefix beside the input and reads it out with the field', () => {
+    const markup = one({ prefix: '+91' });
+    const input = tags(markup, 'input')[0];
+    expect(markup).toContain(`<span id="${input['aria-describedby']}"`);
+    expect(markup).toMatch(new RegExp(`<span id="${input['aria-describedby']}"[^>]*>\\+91</span>`));
+    expect(tags(one(), 'input')[0]).not.toHaveProperty('aria-describedby');
+  });
+});
+
+describe('the address form (account and checkout)', () => {
+  const saved: unknown[] = [];
+  const form = () => run(AddressForm as Component<Record<string, unknown>>, { onSubmit: (v: unknown) => { saved.push(v); } });
+  beforeEach(() => { saved.length = 0; });
+
+  it('every field has a linked label, a name, and the browser autofill hint', () => {
+    const markup = renderToStaticMarkup(createElement(AddressForm, { onSubmit: () => {} }));
+    expect(unlabelled(markup)).toEqual([]);
+    expect(inputFor(markup, 'Full Name')).toMatchObject({ name: 'name', autocomplete: 'name' });
+    expect(inputFor(markup, 'Pincode')).toMatchObject({ name: 'pincode', autocomplete: 'postal-code', inputmode: 'numeric' });
+    expect(inputFor(markup, 'Address Line 1')).toMatchObject({ name: 'line1', autocomplete: 'address-line1' });
+    expect(inputFor(markup, 'Address Line 2 (optional)')).toMatchObject({ name: 'line2', autocomplete: 'address-line2' });
+    expect(inputFor(markup, 'City')).toMatchObject({ name: 'city', autocomplete: 'address-level2' });
+    expect(inputFor(markup, 'State')).toMatchObject({ name: 'state', autocomplete: 'address-level1' });
+    expect(inputFor(markup, 'GSTIN (optional — for a GST invoice)')).toMatchObject({ name: 'gstin' });
+    expect(new Set(tags(markup, 'input').map((i) => i.name)).size).toBe(tags(markup, 'input').length);
+  });
+
+  it.each([
+    ['560001', '560001'],
+    ['560 001', '560001'],
+    ['5600019', '560001'],
+    ['PIN 56', '56'],
+  ])('the PIN field takes six digits only: %j shows %j', (typed, shown) => {
+    field(form(), 'Pincode').onChange(typed);
+    expect(field(form(), 'Pincode').value).toBe(shown);
+  });
+
+  it('looks up the city and state with the cleaned PIN', () => {
+    field(form(), 'Pincode').onChange('560 001');
+    expect(sent.requests.map((r) => r.url)).toEqual(['https://api.postalpincode.in/pincode/560001']);
+  });
+
+  it('saves the same address values as before', () => {
+    const type = (label: string, v: string) => field(form(), label).onChange(v);
+    type('Full Name', ' Asha Rao ');
+    type('Pincode', '411001');
+    type('Address Line 1', '1 Test Lane');
+    type('City', 'Pune');
+    type('State', 'Maharashtra');
+    type('GSTIN (optional — for a GST invoice)', '27aaaaa0000a1z5');
+    const el = form()!;
+    (props(el).onSubmit as (e: { preventDefault: () => void }) => void)({ preventDefault: () => {} });
+    expect(saved).toEqual([{ label: null, name: 'Asha Rao', line1: '1 Test Lane', line2: null, city: 'Pune', state: 'Maharashtra', pincode: '411001', gstin: '27AAAAA0000A1Z5', is_default: false }]);
+  });
+});
+
+describe('checkout contact fields', () => {
+  it('name, email and phone each have a linked label and a name', async () => {
+    const markup = html(await settle());
+    expect(unlabelled(markup)).toEqual([]);
+    expect(inputFor(markup, 'Full Name')).toMatchObject({ name: 'name', autocomplete: 'name' });
+    expect(inputFor(markup, 'Email')).toMatchObject({ name: 'email', type: 'email', readonly: '', value: 'asha@example.test' });
+    expect(inputFor(markup, 'Phone')).toMatchObject({ name: 'phone', type: 'tel', autocomplete: 'tel' });
   });
 });
