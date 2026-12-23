@@ -103,6 +103,11 @@ describe('/terms', () => {
     expect(html).not.toContain('Pvt Ltd');
   });
 
+  it('client: the certifications paragraph keeps the space before the legal name', () => {
+    const html = client(createElement(Terms), '/terms');
+    expect(html).toContain(`whose products we sell, not by ${LEGAL_NAME}. Each product page`);
+  });
+
   it('server: the same seller details, payment modes and Grievance Officer', async () => {
     const main = mainOf(await server('/terms'));
     for (const line of SELLER_DETAILS) expect(main).toContain(line);
@@ -159,6 +164,19 @@ describe('across the site', () => {
   it('the shortened legal name is gone from every rendered page', async () => {
     for (const page of ['/', '/shop', '/about', '/contact', '/faq', '/shipping', '/returns', '/terms', '/privacy', '/guides']) {
       expect(await server(page), page).not.toContain('Pvt Ltd');
+    }
+  });
+
+  it('the legal name is never joined to the word before or after it', async () => {
+    // JSX drops the line break between text and an {expression}; a name that starts a line needs {' '}.
+    const pages = [
+      client(createElement(LegalFooter)), client(createElement(Terms), '/terms'), client(createElement(Privacy), '/privacy'),
+      client(createElement(InfoPage, { path: '/contact' }), '/contact'), client(createElement(InfoPage, { path: '/about' }), '/about'),
+      await server('/'), await server('/terms'), await server('/privacy'), await server('/contact'), await server('/about'),
+    ];
+    for (const html of pages) {
+      expect(html).toContain(LEGAL_NAME);
+      expect(html).not.toMatch(/[A-Za-z0-9,.;:]COCO36 Foods Private Limited|COCO36 Foods Private Limited[A-Za-z0-9]/);
     }
   });
 
