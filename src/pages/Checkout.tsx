@@ -8,6 +8,7 @@ import { API_URL, RAZORPAY_KEY_ID, supabase } from '../lib/supabase';
 import { authHeader } from '../lib/apiAuth';
 import { newIdempotencyKey } from '../lib/checkout';
 import { useStoreConfig, ORDERING_CLOSED_MESSAGE } from '../lib/storeConfig';
+import { reportIssuesLabel } from '../content/policyLabels';
 import { availableFor, sellableQty, soldOutItems, stockNote } from '../lib/stock';
 import { trackBeginCheckout, trackPurchase } from '../lib/analytics';
 import { listAddresses, addAddress, ADDRESS_SAVE_FAILED_MESSAGE, type BookAddress, type AddressInput } from '../lib/addresses';
@@ -965,7 +966,7 @@ export const Checkout = () => {
                   selected={paymentMethod === 'prepaid'}
                   onSelect={() => setForm({ ...form, paymentMethod: 'prepaid' })}
                   title="Online — UPI, Cards, Netbanking, Wallets"
-                  hint="Powered by Razorpay · 256-bit TLS"
+                  hint="Powered by Razorpay"
                   icon={<IndianRupee size={18} />}
                   testId="payment-prepaid"
                 />
@@ -979,9 +980,9 @@ export const Checkout = () => {
                     testId="payment-cod"
                   />
                 )}
-                <div className="flex items-center gap-2 text-[10px] uppercase tracking-widest text-brand-muted font-bold pt-2">
-                  <Lock size={11} /> All payments encrypted via TLS 1.3
-                </div>
+                <p className="flex items-center gap-2 text-xs text-brand-muted pt-2">
+                  <Lock size={12} className="shrink-0" /> Payments are processed by Razorpay over an encrypted connection.
+                </p>
               </div>
             </section>
           </div>
@@ -1080,7 +1081,7 @@ export const Checkout = () => {
               {/* Trust cluster — reduces amygdala-driven suspicion at the decision point */}
               <div className="flex items-center justify-center gap-4 text-[10px] uppercase tracking-wide text-brand-muted font-medium">
                 <span className="inline-flex items-center gap-1"><Lock size={11} /> Secure</span>
-                <span className="inline-flex items-center gap-1"><RotateCcw size={11} /> {cfg.returnWindowDays}-day returns</span>
+                <span className="inline-flex items-center gap-1"><RotateCcw size={11} /> {reportIssuesLabel(cfg)}</span>
               </div>
 
               <p className="text-[11px] text-brand-muted text-center opacity-70">
