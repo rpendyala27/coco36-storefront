@@ -14,6 +14,8 @@ import { ownContent } from './ownContent';
  */
 
 const OFFICE = 'Registered office: Flat 502, Vihar Apartment, Vedika Function Hall Road, Visakhapatnam, Andhra Pradesh 530045, India';
+const FSSAI = 'FSSAI Lic. No. 10126999000679';
+const FSSAI_STANDARD_CITED = ['/guides/best-couverture-chocolate-india'];
 const STATUTORY_PAGES = ['/contact', '/terms'];
 
 const PRODUCT_ID = '6f1b6c1e-0c55-4c7e-9a43-8f3f6f1c0a01';
@@ -73,6 +75,12 @@ describe('location mentions', () => {
       expect(own.split(OFFICE).length - 1, page).toBe(inPage);
       expect(r.body.match(MENTION) ?? [], page).toEqual(Array(inPage + 1).fill('Visakhapatnam'));
       expect(r.body.split(OFFICE).length - 1, page).toBe(inPage + 1);
+      // The FSSAI licence number is printed in the same places as the office, and nowhere else.
+      expect(own.split(FSSAI).length - 1, page).toBe(inPage);
+      expect(r.body.split(FSSAI).length - 1, page).toBe(inPage + 1);
+      expect(r.body.split('10126999000679').length - 1, page).toBe(inPage + 1);
+      // Any other FSSAI mention is the regulator's standard, cited in an ingredient note.
+      if (!FSSAI_STANDARD_CITED.includes(page)) expect(own.split(FSSAI).join(''), page).not.toMatch(/fssai/i);
       if (inPage) named.push(page);
     }
     expect(named.sort()).toEqual(STATUTORY_PAGES);
