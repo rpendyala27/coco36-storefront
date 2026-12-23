@@ -1,7 +1,7 @@
 import type { CartItem } from '../types';
 import { freeShippingProgress, freeShippingRemaining, shippingFor } from './shipping';
 import { DEFAULT_CONFIG, type StoreConfig } from './storeConfig';
-import { availableFor, lineCap, sellableQty, sellableSubtotal, stockNote, type Stock } from './stock';
+import { availableFor, limitNote, lineCap, sellableQty, sellableSubtotal, stockNote, type Stock } from './stock';
 
 /**
  * The one cart total (F17). The drawer, /cart and checkout all render this,
@@ -14,7 +14,7 @@ import { availableFor, lineCap, sellableQty, sellableSubtotal, stockNote, type S
  */
 export interface CartLineView {
   item: CartItem;
-  /** "Sold out", "Only N left", or null. */
+  /** "Sold out", "Only N left", "You can order at most N", or null. */
   note: string | null;
   soldOut: boolean;
   /** Units that can be bought (sold-out lines: 0). */
@@ -48,7 +48,7 @@ export function summarizeCart(
   const lines: CartLineView[] = items.map((item) => {
     return {
       item,
-      note: stockNote(stock, item.sizeId, item.quantity),
+      note: limitNote(stock, item.sizeId, item.quantity, opts.maxQty) ?? stockNote(stock, item.sizeId, item.quantity),
       soldOut: availableFor(stock, item.sizeId) === 0,
       sellable: sellableQty(item, stock),
       lineTotal: item.unitPriceInPaise * item.quantity,

@@ -16,6 +16,11 @@ export type StoreConfig = StorePolicy & {
    * answers with ordering_closed if it is shut. Display only; the server decides.
    */
   orderingOpen?: boolean;
+  /**
+   * settings orders.max_qty_per_item: the most of one item a web order may hold.
+   * Undefined = not known or no limit: nothing is capped here and the server decides.
+   */
+  maxQtyPerItem?: number;
 };
 
 /** Shown when ordering.enabled is off. Same sentence the admin API returns with code ordering_closed. */
@@ -49,6 +54,11 @@ function asConfig(value: unknown): Partial<StoreConfig> | null {
   return value as Partial<StoreConfig>;
 }
 
+/** A whole number of 1 or more, else undefined. Null must not get through: as a cap it would count as 0. */
+function validMaxQty(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 1 ? value : undefined;
+}
+
 /**
  * Admin public config (shipping, returns, ordering) plus handlingDays and
  * the COD gate from this app's /api/public/config. handlingDays comes from
@@ -77,6 +87,8 @@ export function loadStoreConfig(): Promise<StoreConfig> {
       sourced.handlingDays = true;
     }
     next.sourced = sourced;
+    // After the admin assign, which copies the raw value.
+    next.maxQtyPerItem = validMaxQty(admin?.maxQtyPerItem);
     // After the admin assign, so a missing or failed same-origin read stays off
     // even if some other payload mentions the flag.
     next.codEnabled = codEnabledFromConfig(zone);

@@ -31,7 +31,7 @@ export function availableFor(stock: Stock | null, sizeId: string): number | unde
   return n >= stock!.maxShown ? undefined : n;
 }
 
-/** The highest quantity the + button may reach: stock, or the most of one item per order if the server has said it. */
+/** The highest quantity the + button may reach: stock, or the most of one item per order if that is known. */
 export function lineCap(stock: Stock | null, sizeId: string, maxQty?: number): number | undefined {
   const n = availableFor(stock, sizeId);
   return maxQty === undefined ? n : Math.min(n ?? maxQty, maxQty);
@@ -40,6 +40,21 @@ export function lineCap(stock: Stock | null, sizeId: string, maxQty?: number): n
 /** Quantity the cart may hold. Unknown stock leaves it alone. */
 export function clampQty(qty: number, available: number | undefined): number {
   return available === undefined ? qty : Math.min(qty, available);
+}
+
+/** The per-item limit in force: what the server said at checkout is newer than the config, whenever that loads. */
+export function currentMaxQty(fromServer: number | undefined, fromConfig: number | undefined): number | undefined {
+  return fromServer ?? fromConfig;
+}
+
+/**
+ * What a line holds after adding `qty` to the `inCart` already there. Never
+ * cuts what is there. A new line of a sold-out pack goes in as asked, within
+ * the per-item limit; the stock read that follows flags it.
+ */
+export function qtyAfterAdd(inCart: number, qty: number, cap: number | undefined, maxQty: number | undefined): number {
+  if (inCart > 0) return Math.max(inCart, clampQty(inCart + qty, cap));
+  return clampQty(qty, cap || maxQty);
 }
 
 /**
@@ -81,6 +96,13 @@ export function stockNote(stock: Stock | null, sizeId: string, qty: number): str
   if (n === 0) return 'Sold out';
   if (n < stock.maxShown && (n <= LOW_STOCK || qty >= n)) return `Only ${n} left`;
   return null;
+}
+
+/** "You can order at most N" when the per-item limit, not stock, is what stops the + button. Else null. */
+export function limitNote(stock: Stock | null, sizeId: string, qty: number, maxQty: number | undefined): string | null {
+  if (maxQty === undefined || qty < maxQty) return null;
+  const n = availableFor(stock, sizeId);
+  return n === undefined || n > maxQty ? `You can order at most ${maxQty}` : null;
 }
 
 /** Ids worth asking about: real variant UUIDs only, de-duplicated, sorted (stable cache key). */

@@ -8,7 +8,8 @@ import { findPackBySku } from '../lib/findPack';
 import { canBuy, isComingSoon } from '../lib/availability';
 
 type Row = { sku: string; qty: number };
-type Result = { sku: string; qty: number; status: 'added' | 'notfound' | 'oos' | 'soon'; name?: string };
+/** `added` is fewer than `qty` at the per-item limit, or at the stock count when the cart already knows it. */
+type Result = { sku: string; qty: number; added?: number; status: 'added' | 'notfound' | 'oos' | 'soon'; name?: string };
 
 export const QuickOrder = () => {
   const { products } = useProducts();
@@ -28,8 +29,9 @@ export const QuickOrder = () => {
       if (!hit) { res.push({ sku: r.sku, qty: r.qty, status: 'notfound' }); return; }
       const { product: p, size } = hit;
       if (!canBuy(p, size, stock)) { res.push({ sku: r.sku, qty: r.qty, status: isComingSoon(p) ? 'soon' : 'oos', name: `${p.name} · ${size.label}` }); return; }
-      addItem(p, size, Math.max(1, r.qty || 1));
-      res.push({ sku: r.sku, qty: r.qty, status: 'added', name: `${p.name} · ${size.label}` });
+      const qty = Math.max(1, r.qty || 1);
+      const added = addItem(p, size, qty);
+      res.push({ sku: r.sku, qty, added, status: 'added', name: `${p.name} · ${size.label}` });
     });
     setResults(res);
     if (res.some((r) => r.status === 'added')) openCart();
@@ -94,13 +96,13 @@ export const QuickOrder = () => {
               <h3 className="font-display text-lg text-brand-forest mb-1">Result</h3>
               {results.map((r, i) => (
                 <div key={i} className="flex items-start gap-2 text-sm">
-                  {r.status === 'added'
+                  {r.status === 'added' && r.added === r.qty
                     ? <Check size={15} className="text-brand-leaf mt-0.5 shrink-0" strokeWidth={2.5} />
                     : <AlertTriangle size={15} className="text-brand-gold mt-0.5 shrink-0" />}
                   <div className="min-w-0">
                     <span className="font-mono text-xs text-brand-muted">{r.sku}</span>
                     <p className="text-brand-forest">
-                      {r.status === 'added' ? `Added ${r.qty}× ${r.name}` : r.status === 'oos' ? `${r.name}, out of stock` : r.status === 'soon' ? `${r.name}, coming soon` : 'SKU not found'}
+                      {r.status === 'added' ? `Added ${r.added}× ${r.name}${r.added === r.qty ? '' : ` (you asked for ${r.qty})`}` : r.status === 'oos' ? `${r.name}, out of stock` : r.status === 'soon' ? `${r.name}, coming soon` : 'SKU not found'}
                     </p>
                   </div>
                 </div>
