@@ -377,6 +377,20 @@ describe('GET /api/checkout/status', () => {
     vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('offline'); }));
     expect(await readCheckoutStatus('c1')).toEqual({ kind: 'unavailable' });
   });
+  it('gives up on a request that never answers, so the wait still ends', async () => {
+    vi.useFakeTimers();
+    try {
+      vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})));
+      const seen = vi.fn();
+      void readCheckoutStatus('c1').then(seen);
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(seen).toHaveBeenCalledWith({ kind: 'unavailable' });
+      const waited = vi.fn();
+      void pollCheckoutStatus(() => readCheckoutStatus('c1')).then(waited);
+      await vi.advanceTimersByTimeAsync(75_000);
+      expect(waited).toHaveBeenCalledWith('pending');
+    } finally { vi.useRealTimers(); }
+  });
   it('signed out: asks nobody', async () => {
     token = null; answer(200, {});
     expect(await readCheckoutStatus('c1')).toEqual({ kind: 'signed_out' });

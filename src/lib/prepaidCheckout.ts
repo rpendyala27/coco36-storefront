@@ -95,7 +95,17 @@ export function checkoutWindowSeconds(holdExpiresAt: string, now: number): numbe
 }
 
 // ── The two API calls ───────────────────────────────────────────────────────
-export async function readCheckoutStatus(checkoutId: string): Promise<StatusRead> {
+/** A phone that changed network can leave a request, or the token refresh before it, hanging for minutes. */
+const STATUS_READ_MS = 10_000;
+
+export function readCheckoutStatus(checkoutId: string): Promise<StatusRead> {
+  return Promise.race([
+    askCheckoutStatus(checkoutId),
+    new Promise<StatusRead>((resolve) => { setTimeout(() => resolve({ kind: 'unavailable' }), STATUS_READ_MS); }),
+  ]);
+}
+
+async function askCheckoutStatus(checkoutId: string): Promise<StatusRead> {
   try {
     const auth = await authHeader();
     if (!auth) return { kind: 'signed_out' };
