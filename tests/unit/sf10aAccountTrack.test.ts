@@ -217,7 +217,7 @@ describe('/account address book (A2)', () => {
   it('Delete sits apart from Edit, also when the row wraps on a narrow phone', async () => {
     const tree = await mount(Account);
     const card = elements(tree).find((el) => el.type === 'li' && text(el).includes(SHOP.line1));
-    const row = elements(card).find((el) => el.type === 'div' && (props(el).className ?? '').split(/\s+/).includes('flex-wrap'));
+    const row = elements(card).find((el) => el.type === 'div' && (props(el).className ?? '').split(/\s+/).includes('border-t'));
     expect(props(addressAction(tree, SHOP.line1, 'Delete')).className?.split(/\s+/)).toContain('ml-auto');
     expect(row && props(row).className?.split(/\s+/)).toContain('gap-y-2');
   });

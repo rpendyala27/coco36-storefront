@@ -411,7 +411,7 @@ export const Account = () => {
                           {a.gstin && <p className="text-[11px] text-brand-muted mt-1 font-mono">GSTIN: {a.gstin}</p>}
                         </div>
                         {/* 44px tall each. Delete sits at the far end, away from Edit. */}
-                        <div className="flex flex-wrap items-center gap-x-3 text-sm mt-auto pt-1 -mb-2 border-t border-brand-line/60">
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm mt-auto pt-1 -mb-2 border-t border-brand-line/60">
                           {!a.is_default && (
                             <button onClick={() => handleSetDefault(a)} className="inline-flex min-h-11 items-center gap-1.5 text-brand-muted hover:text-brand-leaf transition-colors">
                               <Star size={14} /> Set default
