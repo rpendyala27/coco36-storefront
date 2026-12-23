@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import type { User } from '@supabase/supabase-js';
 import { afterPasswordRecoverySignal } from '../lib/authLink';
-import { initialAuthLink, supabase } from '../lib/supabase';
+import { AUTH_STORAGE_KEY, initialAuthLink, supabase } from '../lib/supabase';
 import { createAuthCustomerSync } from '../lib/customerSync';
 import { browserStores, clearPerUserStorage } from '../lib/userStorage';
 
@@ -210,6 +210,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       await supabase.auth.signOut();
       const { data: { session } } = await supabase.auth.getSession();
       if (session) await supabase.auth.signOut();
+      // Auth answered 429 or 5xx, or could not be reached: supabase-js kept the
+      // session, and a reload would sign the shopper back in. Take it out of
+      // storage ourselves ('local' alone keeps it after a refused refresh), then
+      // let 'local' clear the code verifier and send SIGNED_OUT to every tab.
+      browserStores().local?.removeItem(AUTH_STORAGE_KEY);
+      await supabase.auth.signOut({ scope: 'local' });
     } finally {
       setUser(null);
       setProfile(null);
