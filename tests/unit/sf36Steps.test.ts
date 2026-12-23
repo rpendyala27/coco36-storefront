@@ -209,6 +209,30 @@ describe('SF-36STEPS: page structure', () => {
     }
   });
 
+  // Rohan, 23 Dec 2026: "Phases are kind of blended into the steps add a
+  // differenciation especially in mobile view". A phase opens with a band of
+  // its own, on the dark ground; its steps follow on the page's white.
+  it('sets each phase apart from its steps: a dark header band of its own, then the list', () => {
+    const sections = [...page.matchAll(/<section([^>]*)>([\s\S]*?)<\/section>/g)].filter((m) => /\sid="/.test(m[1]));
+    expect(sections).toHaveLength(6);
+    for (const [i, p] of APPROVED.entries()) {
+      const body = sections[i][2];
+      const head = body.match(/^<header([^>]*)>([\s\S]*?)<\/header>/);
+      expect(head, `${p.id} opens with a header`).not.toBeNull();
+      const [whole, attrs, inside] = head!;
+      expect(attrs, p.id).toContain('bg-brand-forest');
+      expect(inside, p.id).toContain('<h2');
+      expect(plain(withoutHidden(inside)), p.id).toContain(`Phase ${p.numeral}: ${p.title}`);
+      expect(inside, p.id).toContain(`Steps ${p.range}`);
+      expect(inside, `${p.id} scene`).toContain('viewBox="0 0 240 150"');
+      expect(inside, `${p.id}: no step in the header`).not.toMatch(/<li|<h3/);
+      // The steps come after it, and none of them sits on the header's ground.
+      const rest = body.slice(whole.length);
+      expect(rest.match(/<li[^>]*data-step=/g), p.id).toHaveLength(6);
+      expect(rest, p.id).not.toContain('bg-brand-forest');
+    }
+  });
+
   it('opens each phase with its scene, drawn and kept from assistive tech', () => {
     // A phase id with no scene would leave an empty card: the six ids and the scenes must stay in step.
     const scenes = [...page.matchAll(/<div[^>]*aria-hidden="true"[^>]*><svg viewBox="0 0 240 150"[^>]*>([\s\S]*?)<\/svg>/g)].map((m) => m[1]);
