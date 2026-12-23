@@ -57,11 +57,12 @@ vi.mock('react-router-dom', async (original) => ({
   ...(await original<typeof import('react-router-dom')>()),
   useNavigate: () => () => {},
   useLocation: () => ({ key: 'visit-1' }),
+  useSearchParams: () => [new URLSearchParams(), () => {}],
 }));
 
 const VARIANT = '22222222-2222-4222-8222-222222222222';
 const HOME = { id: 'addr-1', label: 'Home', name: 'Asha Rao', line1: '1 Test Lane', line2: null, city: 'Test City', state: 'Test State', pincode: '500001', gstin: null, is_default: true, created_at: '2026-12-01T06:00:00Z' };
-const account = vi.hoisted(() => ({ profile: null as Record<string, unknown> | null, returnWindowDays: 7 }));
+const account = vi.hoisted(() => ({ signedIn: true, profile: null as Record<string, unknown> | null, returnWindowDays: 7 }));
 
 vi.mock('../../src/context/CartContext', () => ({
   useCart: () => ({
@@ -72,7 +73,10 @@ vi.mock('../../src/context/CartContext', () => ({
 }));
 vi.mock('../../src/context/AuthContext', () => ({
   AuthPending: () => null,
-  useAuth: () => ({ user: { id: 'u1', email: 'asha@example.test' }, profile: account.profile, loading: false }),
+  useAuth: () => ({
+    user: account.signedIn ? { id: 'u1', email: 'asha@example.test' } : null, profile: account.profile, loading: false,
+    passwordRecovery: false, authLinkError: null, clearAuthLinkError: () => {},
+  }),
 }));
 vi.mock('../../src/lib/supabase', () => ({ API_URL: 'https://admin.example.test', RAZORPAY_KEY_ID: 'rzp_test_x', isSupabaseConfigured: true, supabase: {} }));
 vi.mock('../../src/lib/apiAuth', async (original) => ({
@@ -116,6 +120,7 @@ vi.mock('../../src/pages/usePrepaidCheckout', () => {
 
 const { Checkout } = await import('../../src/pages/Checkout');
 const { AddressForm } = await import('../../src/components/AddressForm');
+const { AuthPage } = await import('../../src/pages/Auth');
 const { FormField } = await import('../../src/components/FormField');
 const { PHONE_INVALID_MESSAGE, PHONE_REQUIRED_MESSAGE, mobileDigits, normaliseIndianMobile } = await import('../../src/lib/phone');
 
@@ -204,6 +209,7 @@ const posted = (path: string) => sent.requests.filter((r) => r.url === `https://
 beforeEach(() => {
   Object.assign(hooks, { on: false, at: 0, slots: [] });
   sent.requests = [];
+  account.signedIn = true;
   account.profile = null;
   account.returnWindowDays = 7;
   vi.stubGlobal('window', { Razorpay: class {}, setTimeout, clearTimeout });
@@ -454,5 +460,30 @@ describe('checkout wording', () => {
     const files = (readdirSync(src, { recursive: true }) as string[]).filter((f) => /\.(ts|tsx|css)$/.test(f));
     expect(files.length).toBeGreaterThan(50);
     expect(files.filter((f) => readFileSync(path.join(src, f), 'utf8').includes('-day returns'))).toEqual([]);
+  });
+});
+
+describe('sign-in and sign-up fields', () => {
+  const page = () => run(AuthPage as Component<object>, {});
+  // No `window`: the page's animation wrapper renders as it does on the server.
+  beforeEach(() => { account.signedIn = false; vi.unstubAllGlobals(); });
+
+  it('sign in: email and password each have a linked label', () => {
+    const markup = html(page());
+    expect(unlabelled(markup)).toEqual([]);
+    expect(inputFor(markup, 'Email address')).toMatchObject({ type: 'email', autocomplete: 'email' });
+    expect(inputFor(markup, 'Password')).toMatchObject({ type: 'password', autocomplete: 'current-password' });
+  });
+
+  it('sign up: name, phone, email and password each have a linked label', () => {
+    const toggle = elements(page()).find((e) => e.type === 'button' && text(e).includes('Sign up'));
+    (props(toggle!).onClick as () => void)();
+    const markup = html(page());
+    expect(unlabelled(markup)).toEqual([]);
+    expect(tags(markup, 'input')).toHaveLength(4);
+    expect(inputFor(markup, 'Name')).toMatchObject({ type: 'text', autocomplete: 'name' });
+    expect(inputFor(markup, 'Phone (optional)')).toMatchObject({ type: 'tel', autocomplete: 'tel' });
+    expect(inputFor(markup, 'Email address')).toMatchObject({ type: 'email', autocomplete: 'email' });
+    expect(inputFor(markup, 'Password')).toMatchObject({ type: 'password', autocomplete: 'new-password' });
   });
 });
