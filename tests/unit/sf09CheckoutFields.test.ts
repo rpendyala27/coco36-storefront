@@ -63,7 +63,7 @@ const account = vi.hoisted(() => ({ profile: null as Record<string, unknown> | n
 
 vi.mock('../../src/context/CartContext', () => ({
   useCart: () => ({
-    items: [{ productId: 'p1', sizeId: '22222222-2222-4222-8222-222222222222', quantity: 2, name: 'Vanilla Beans', sizeLabel: '5 beans', unitPriceInPaise: 89_900, image: '', sku: 'VAN-5' }],
+    items: [{ productId: 'p1', sizeId: '22222222-2222-4222-8222-222222222222', quantity: 2, name: 'Vanilla Beans', sizeLabel: '5 beans', unitPriceInPaise: 89_900, image: 'https://img.example.test/vanilla.jpg', sku: 'VAN-5' }],
     clear: () => {}, changeItems: () => {}, subtotal: 179_800, stock: null, setMaxQty: () => {}, refreshStock: () => {},
     removedLines: [], dismissRemovedLines: () => {},
   }),
@@ -159,10 +159,10 @@ const field = (tree: ReactElement | null, label: string) => {
 };
 const html = (tree: ReactElement | null) => renderToStaticMarkup(createElement(MemoryRouter, null, tree)).replace(/&amp;/g, '&');
 
-/** Every opening tag of this name in the HTML, as attribute maps. */
+/** Every opening tag of this name in the HTML, as attribute maps with lower-case names (React writes `autoComplete`). */
 function tags(markup: string, name: string): Record<string, string>[] {
   return [...markup.matchAll(new RegExp(`<${name}\\b([^>]*)>`, 'g'))].map((m) =>
-    Object.fromEntries([...m[1].matchAll(/([\w-]+)(?:="([^"]*)")?/g)].map((a) => [a[1], a[2] ?? ''])));
+    Object.fromEntries([...m[1].matchAll(/([\w-]+)(?:="([^"]*)")?/g)].map((a) => [a[1].toLowerCase(), a[2] ?? ''])));
 }
 /** The text inputs a screen reader would announce with no name: no `<label for>` points at them. */
 function unlabelled(markup: string): Record<string, string>[] {
@@ -305,7 +305,7 @@ describe('the shared form field', () => {
 
 describe('the address form (account and checkout)', () => {
   const saved: unknown[] = [];
-  const form = () => run(AddressForm as Component<Record<string, unknown>>, { onSubmit: (v: unknown) => { saved.push(v); } });
+  const form = () => run(AddressForm as Component<{ onSubmit: (v: unknown) => void }>, { onSubmit: (v) => { saved.push(v); } });
   beforeEach(() => { saved.length = 0; });
 
   it('every field has a linked label, a name, and the browser autofill hint', () => {

@@ -12,6 +12,7 @@ import { availableFor, sellableQty, soldOutItems, stockNote } from '../lib/stock
 import { trackBeginCheckout, trackPurchase } from '../lib/analytics';
 import { listAddresses, addAddress, ADDRESS_SAVE_FAILED_MESSAGE, type BookAddress, type AddressInput } from '../lib/addresses';
 import { AddressForm } from '../components/AddressForm';
+import { FormField } from '../components/FormField';
 import { AddressSaveAlert } from '../components/AddressSaveAlert';
 import { DeliveryAnswer } from '../components/CheckDelivery';
 import { checkDelivery, pinProblem, rememberPincode, type DeliveryCheck } from '../lib/delivery';
@@ -35,7 +36,7 @@ import {
 } from '../lib/userStorage';
 import { useCheckoutResume } from './useCheckoutResume';
 import { usePrepaidCheckout } from './usePrepaidCheckout';
-import { AddNewCard, AddressPickCard, Field, PaymentOption } from './checkoutFields';
+import { AddNewCard, AddressPickCard, PaymentOption } from './checkoutFields';
 
 
 declare global {
@@ -852,9 +853,9 @@ export const Checkout = () => {
                 Signed in as <span className="font-medium text-brand-forest">{accountEmail}</span>.
               </p>
               <div className="grid grid-cols-1 gap-5 mt-4">
-                <Field label="Full Name" value={form.name} onChange={(v) => setForm({ ...form, name: v })} required autoComplete="name" />
-                <Field label="Email" type="email" value={accountEmail} onChange={() => {}} required readOnly autoComplete="email" />
-                <Field label="Phone" type="tel" value={form.phone} onChange={(v) => setForm({ ...form, phone: v })} required placeholder="+91 …" autoComplete="tel" />
+                <FormField label="Full Name" name="name" value={form.name} onChange={(v) => setForm({ ...form, name: v })} required autoComplete="name" />
+                <FormField label="Email" name="email" type="email" value={accountEmail} onChange={() => {}} required readOnly autoComplete="email" />
+                <FormField label="Phone" name="phone" type="tel" value={form.phone} onChange={(v) => setForm({ ...form, phone: v })} required placeholder="+91 …" autoComplete="tel" />
               </div>
             </section>
 
