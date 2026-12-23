@@ -17,6 +17,11 @@ import './ThirtySixSteps.css';
  * Every step is in the markup and visible without hover, tap or script. The
  * section ids (#origin … #kitchen) are deep-link targets from the homepage
  * hero tiles: do not rename them.
+ *
+ * Spacing is one scale, in px: 4, 8, 12 inside a step or a control; 24 above
+ * and below each step (so 48 from one step to the next); 32 between the hero's
+ * blocks and inside its band on a phone, 64 from md; 96 from the last step of a
+ * phase to the next phase's scene (24 + 72); 64 or 96 around page sections.
  */
 
 const STEPS = PHASES.flatMap((p) => p.steps);
@@ -25,10 +30,11 @@ const pad = (n: number) => String(n).padStart(2, '0');
 
 // The rail is five lanes wide. --pitch is the lane width; everything in a rail
 // is placed by lane, so the thread lines up from row to row at every width.
-const RAIL = 'relative w-[calc(var(--pitch)*5)] [--pitch:12px] md:[--pitch:30px] lg:[--pitch:44px]';
+const RAIL = 'relative w-[calc(var(--pitch)*5)] [--pitch:12px] md:[--pitch:32px] lg:[--pitch:40px]';
 const laneX = (lane: number) => ({ left: `calc(${lane + 0.5} * var(--pitch))` });
-// Node centre, measured from the top of a step's row.
-const NODE_Y = 'top-[22px]';
+// Node centre, measured from the top of a step's row: the row's 24px padding
+// plus half of the title's first line, so each node sits beside its title.
+const NODE_Y = 'top-9';
 const NODE = 'size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 md:size-3.5';
 const GRID = 'grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 md:gap-x-8 lg:grid-cols-[17rem_auto_minmax(0,1fr)]';
 const PAGE_X = 'px-5 md:px-12 lg:px-20';
@@ -172,7 +178,7 @@ function PhaseNav() {
               <a
                 href={`#${p.id}`}
                 aria-current={here ? 'location' : undefined}
-                className={`flex min-h-12 flex-col justify-center gap-1.5 py-2 pr-2 transition-colors duration-150 ${here ? 'text-brand-leaf' : 'text-brand-forest'}`}
+                className={`flex h-full min-h-12 flex-col justify-between gap-2 py-2 pr-2 transition-colors duration-150 ${here ? 'text-brand-leaf' : 'text-brand-forest'}`}
               >
                 <span className="leading-tight">
                   <span className="font-display text-sm font-extrabold">
@@ -181,7 +187,7 @@ function PhaseNav() {
                   <span className="sr-only">:</span>
                   <span className="sr-only text-xs font-semibold lg:not-sr-only"> {p.title}</span>
                 </span>
-                <span className="flex gap-[3px]" aria-hidden="true">
+                <span className="flex gap-0.5" aria-hidden="true">
                   {p.steps.map((s) => (
                     <span
                       key={s.number}
@@ -205,9 +211,9 @@ function RowThread({ step, next, tone }: { step: Step; next: Step | undefined; t
   const nextX = next ? LANE[next.by[0]] + 0.5 : 0.5;
   return (
     <>
-      {step.number > 1 ? <span style={laneX(lanes[0])} className={`absolute top-0 h-[22px] w-0.5 -translate-x-1/2 ${tone.line}`} /> : null}
+      {step.number > 1 ? <span style={laneX(lanes[0])} className={`absolute top-0 h-9 w-0.5 -translate-x-1/2 ${tone.line}`} /> : null}
       {/* Stretched to the row: the thread leaves this step's lane and arrives in the next step's. */}
-      <svg viewBox="0 0 5 100" preserveAspectRatio="none" className={`absolute inset-x-0 top-[22px] h-[calc(100%-22px)] w-full overflow-visible fill-none stroke-2 ${tone.stroke}`}>
+      <svg viewBox="0 0 5 100" preserveAspectRatio="none" className={`absolute inset-x-0 top-9 h-[calc(100%-2.25rem)] w-full overflow-visible fill-none stroke-2 ${tone.stroke}`}>
         {next
           ? <path d={`M ${x} 0 C ${x} 55, ${nextX} 45, ${nextX} 100`} vectorEffect="non-scaling-stroke" />
           // After step 36 the thread turns back toward the grower: the next harvest.
@@ -244,15 +250,15 @@ const StepRow: React.FC<StepRowProps> = ({ step, next, follow }: StepRowProps) =
           <RowThread step={step} next={next} tone={TONE.ink} />
         </div>
       </div>
-      <div className="pb-8 pt-2.5 md:pb-10">
+      <div className="py-6">
         <div className="flex flex-wrap items-baseline gap-x-3">
           <span className={`font-mono text-sm font-medium tabular-nums transition-colors duration-150 ${lit ? 'text-brand-forest' : 'text-brand-leaf'}`}>{pad(step.number)}</span>
-          <h3 className="text-lg leading-snug md:text-xl">{step.title}</h3>
+          <h3 className="text-lg leading-snug md:text-xl md:leading-tight">{step.title}</h3>
         </div>
-        <p className="mt-1.5 max-w-[60ch] text-base leading-relaxed text-brand-ink/80">{step.description}</p>
-        <p className="mt-2.5">
+        <p className="mt-2 max-w-[60ch] text-base leading-relaxed text-brand-ink/80">{step.description}</p>
+        <p className="mt-3">
           {/* The pill's box is always there, so picking an actor never moves the text. */}
-          <span className={`eyebrow -ml-2 inline-flex flex-wrap items-center gap-x-1.5 rounded-sm px-2 py-0.5 transition-colors duration-150 ${lit ? 'bg-brand-forest text-white' : 'text-brand-forest'}`}>
+          <span className={`eyebrow -ml-2 inline-flex flex-wrap items-center gap-x-2 rounded-sm px-2 py-0.5 transition-colors duration-150 ${lit ? 'bg-brand-forest text-white' : 'text-brand-forest'}`}>
             <span className="sr-only">Done by </span>
             {actors.map((a, i) => (
               <React.Fragment key={a.id}>
@@ -274,15 +280,15 @@ export const ThirtySixSteps = () => {
 
   return (
     <div className="bg-brand-paper">
-      <section className={`bg-brand-band pb-10 pt-28 md:pb-14 md:pt-36 ${PAGE_X}`}>
+      <section className={`bg-brand-band pb-8 pt-28 md:pb-16 md:pt-36 ${PAGE_X}`}>
         <div className="mx-auto max-w-6xl">
           <h1 className="steps-rise max-w-4xl text-[clamp(2.25rem,7vw,5rem)] leading-[1.02] text-brand-forest-deep">
             The <span className="text-brand-gold-deep">36</span>-step journey from crop to craft.
           </h1>
-          <p className="steps-rise mt-5 max-w-2xl text-lg leading-relaxed text-brand-forest md:text-xl" style={{ '--d': '80ms' } as React.CSSProperties}>
+          <p className="steps-rise mt-6 max-w-2xl text-lg leading-relaxed text-brand-forest md:text-xl" style={{ '--d': '80ms' } as React.CSSProperties}>
             Six phases, thirty-six steps. Follow a lot from the grower to your kitchen and see who does each one.
           </p>
-          <div className="mt-10 md:mt-14">
+          <div className="mt-12 md:mt-16">
             <ThreadChart follow={follow} />
           </div>
           <div className="steps-rise" style={{ '--d': '160ms' } as React.CSSProperties}>
@@ -320,8 +326,8 @@ export const ThirtySixSteps = () => {
           {PHASES.map((phase, i) => {
             const firstLane = LANE[phase.steps[0].by[0]];
             return (
-              <section key={phase.id} id={phase.id} className={`steps-phase ${GRID} scroll-mt-36`}>
-                <header className="col-start-2 row-start-1 pb-4 pt-10 lg:col-start-1 lg:row-span-2 lg:pt-14">
+              <section key={phase.id} id={phase.id} className={`steps-phase ${GRID} scroll-mt-22`}>
+                <header className="col-start-2 row-start-1 pb-6 pt-18 lg:col-start-1 lg:row-span-2">
                   <div className="lg:sticky lg:top-40">
                     <PhaseScene id={phase.id} className="mb-6 max-w-[17rem]" />
                     <h2 className="text-3xl leading-[1.1] md:text-4xl">
@@ -336,7 +342,7 @@ export const ThirtySixSteps = () => {
                   </div>
                 </header>
                 {/* Carries the thread past the phase heading, in the lane of the phase's first step. */}
-                <div className={`${RAIL} col-start-1 row-start-1 lg:col-start-2 lg:h-14`} aria-hidden="true">
+                <div className={`${RAIL} col-start-1 row-start-1 lg:col-start-2 lg:h-18`} aria-hidden="true">
                   <LaneGuides follow={follow} />
                   {i > 0 ? (
                     <>
@@ -349,7 +355,7 @@ export const ThirtySixSteps = () => {
                     <span
                       key={a.id}
                       style={laneX(lane)}
-                      className={`absolute top-3 hidden size-6 -translate-x-1/2 items-center justify-center rounded-full transition-colors duration-150 md:flex ${follow === a.id ? 'bg-brand-forest text-white' : 'bg-white text-brand-forest'}`}
+                      className={`absolute top-6 hidden size-6 -translate-x-1/2 items-center justify-center rounded-full transition-colors duration-150 md:flex ${follow === a.id ? 'bg-brand-forest text-white' : 'bg-white text-brand-forest'}`}
                     >
                       <ActorIcon id={a.id} size={14} />
                     </span>
@@ -366,14 +372,15 @@ export const ThirtySixSteps = () => {
 
           <div className={`${GRID} pb-16 md:pb-24`}>
             <div className={`${RAIL} lg:col-start-2`} aria-hidden="true">
-              <span style={laneX(0)} className={`absolute top-0 h-[22px] -translate-x-1/2 border-l-2 border-dashed ${TONE.track.dash}`} />
+              <span style={laneX(0)} className={`absolute top-0 h-9 -translate-x-1/2 border-l-2 border-dashed ${TONE.track.dash}`} />
               <span style={laneX(0)} className={`absolute ${NODE_Y} ${NODE} ${TONE.track.node2}`} />
               <div className="steps-ink absolute inset-0">
-                <span style={laneX(0)} className={`absolute top-0 h-[22px] -translate-x-1/2 border-l-2 border-dashed ${TONE.ink.dash}`} />
+                <span style={laneX(0)} className={`absolute top-0 h-9 -translate-x-1/2 border-l-2 border-dashed ${TONE.ink.dash}`} />
                 <span style={laneX(0)} className={`absolute ${NODE_Y} ${NODE} ${TONE.ink.node2}`} />
               </div>
             </div>
-            <p>
+            {/* 14px: the node's 36px less half of the 44px link, so the link sits beside the node. */}
+            <p className="pt-3.5">
               <a href="#origin" className="inline-flex min-h-11 items-center gap-2 font-display font-bold text-brand-leaf underline underline-offset-4">
                 Back to step 01 <ArrowUp size={16} aria-hidden="true" />
               </a>
@@ -382,13 +389,13 @@ export const ThirtySixSteps = () => {
         </div>
       </div>
 
-      <section className={`border-t border-brand-ink/10 bg-brand-surface py-20 md:py-24 ${PAGE_X}`}>
+      <section className={`border-t border-brand-ink/10 bg-brand-surface py-16 md:py-24 ${PAGE_X}`}>
         <div className="mx-auto max-w-4xl text-center">
           <div className="mb-8 flex justify-center text-brand-forest">
             <Coco36Seal size={104} />
           </div>
           <h2 className="mb-6 text-4xl md:text-5xl">One standard, every lot.</h2>
-          <p className="mx-auto mb-10 max-w-2xl text-lg leading-relaxed text-brand-ink/75">
+          <p className="mx-auto mb-8 max-w-2xl text-lg leading-relaxed text-brand-ink/75">
             From the grower who raised it to the kitchen where you finish it, this is the framework every COCO36 ingredient is held to, whichever category it belongs to.
           </p>
           <div className="flex flex-col justify-center gap-4 sm:flex-row">
