@@ -344,7 +344,7 @@ export const Account = () => {
                         aria-label={`View invoice for order ${o.order_number}`}
                         title="View invoice"
                       >
-                        <FileText size={16} aria-hidden="true" />
+                        <FileText size={16} />
                       </Link>
                     ) : null}
                   </li>
