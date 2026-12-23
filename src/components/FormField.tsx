@@ -40,7 +40,7 @@ export function FormField({ label, value, onChange, name, type = 'text', require
           inputMode={inputMode}
           readOnly={readOnly}
           aria-describedby={prefix ? prefixId : undefined}
-          className={`w-full min-w-0 bg-transparent py-3 text-base focus:outline-none placeholder:text-brand-muted/50 placeholder:not-italic ${readOnly ? 'opacity-60 cursor-not-allowed' : ''}`}
+          className={`w-full min-w-0 bg-transparent py-3 text-base focus:outline-none placeholder:text-brand-muted placeholder:not-italic ${readOnly ? 'opacity-60 cursor-not-allowed' : ''}`}
         />
       </div>
     </div>

@@ -311,6 +311,12 @@ describe('the shared form field', () => {
     expect(cls.some((c) => /^opacity-|^text-\[(9|10|11)px\]$/.test(c))).toBe(false);
   });
 
+  it('shows placeholder text at full strength too (it was 2:1 on white at half strength)', () => {
+    const cls = (tags(one({ placeholder: '6-digit PIN' }), 'input')[0].class ?? '').split(/\s+/);
+    expect(cls).toContain('placeholder:text-brand-muted');
+    expect(cls.some((c) => /^placeholder:text-brand-muted\//.test(c))).toBe(false);
+  });
+
   it('passes the name, the autofill hint, the keyboard and the rest to the input', () => {
     const input = tags(one({ name: 'pincode', autoComplete: 'postal-code', inputMode: 'numeric', required: true, placeholder: '6-digit PIN' }), 'input')[0];
     expect(input).toMatchObject({ name: 'pincode', autocomplete: 'postal-code', inputmode: 'numeric', placeholder: '6-digit PIN', type: 'text', value: 'Pune' });
