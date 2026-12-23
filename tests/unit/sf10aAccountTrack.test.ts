@@ -195,8 +195,8 @@ describe('/account order list (A1)', () => {
 
   it('keeps the order number on one line', async () => {
     const page = await open(Account);
-    const number = tags(page, 'p').find((_, i) => [...page.matchAll(/<p\b[^>]*>([^<]*)/g)][i]?.[1] === ORDER_NUMBER);
-    expect(classes(number)).toContain('whitespace-nowrap');
+    const number = new RegExp(`<p class="([^"]*)">${ORDER_NUMBER}</p>`).exec(page);
+    expect(number?.[1].split(/\s+/)).toContain('whitespace-nowrap');
   });
 
   it('gives the invoice link a 44px target and a name that says which order', async () => {
