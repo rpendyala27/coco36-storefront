@@ -15,7 +15,15 @@ import { ownContent } from './ownContent';
 
 const OFFICE = 'Registered office: Flat 502, Vihar Apartment, Vedika Function Hall Road, Visakhapatnam, Andhra Pradesh 530045, India';
 const FSSAI = 'FSSAI Lic. No. 10126999000679';
-const FSSAI_STANDARD_CITED = ['/guides/best-couverture-chocolate-india'];
+/** The regulator's couverture standard, cited in one ingredient note. These strings and no others. */
+const FSSAI_STANDARD_CITED: Record<string, string[]> = {
+  '/guides/best-couverture-chocolate-india': [
+    'https://www.fssai.gov.in/upload/uploadfiles/files/Gazette_Notification_Chocolate_Standards_01_06_2017.pdf',
+    'https://www.fssai.gov.in/upload/uploadfiles/files/Clarification_Chocolate_19_02_2020.pdf',
+    'FSSAI clarification, 19 February 2020',
+    'the FSSAI couverture standard',
+  ],
+};
 const STATUTORY_PAGES = ['/contact', '/terms'];
 
 const PRODUCT_ID = '6f1b6c1e-0c55-4c7e-9a43-8f3f6f1c0a01';
@@ -79,8 +87,9 @@ describe('location mentions', () => {
       expect(own.split(FSSAI).length - 1, page).toBe(inPage);
       expect(r.body.split(FSSAI).length - 1, page).toBe(inPage + 1);
       expect(r.body.split('10126999000679').length - 1, page).toBe(inPage + 1);
-      // Any other FSSAI mention is the regulator's standard, cited in an ingredient note.
-      if (!FSSAI_STANDARD_CITED.includes(page)) expect(own.split(FSSAI).join(''), page).not.toMatch(/fssai/i);
+      // Nothing else names FSSAI, apart from the listed citations of the regulator's standard.
+      const rest = [FSSAI, ...(FSSAI_STANDARD_CITED[page] ?? [])].reduce((html, known) => html.split(known).join(''), own);
+      expect(rest, page).not.toMatch(/fssai/i);
       if (inPage) named.push(page);
     }
     expect(named.sort()).toEqual(STATUTORY_PAGES);
