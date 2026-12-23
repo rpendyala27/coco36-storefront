@@ -39,10 +39,16 @@ export function normaliseIndianMobile(input: string): string | null {
  *
  * After "91" there is room for eleven: the twelfth digit completes the
  * number and the 91 comes off.
+ *
+ * `current` can itself be too long: the field before this one took any
+ * text, and a draft or profile row may still hold it. An edit that leaves
+ * fewer digits than `current` is always taken, so such a number can be
+ * deleted key by key.
  */
 export function mobileFieldEdit(typed: string, current: string): string {
   const d = mobileDigits(typed);
-  return d.length <= (d.startsWith('91') ? 11 : 10) ? d : current;
+  if (d.length <= (d.startsWith('91') ? 11 : 10)) return d;
+  return d.length < current.replace(/\D/g, '').length ? d : current;
 }
 
 export function isIndianMobile(input: string): boolean {
