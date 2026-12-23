@@ -66,8 +66,10 @@ const APPROVED: Approved[] = [
   ] },
 ];
 
-// Who each approved sentence names as doing the step (its grammatical
-// subject). The first name is the lane the thread runs through.
+// Who does each step, read from its approved sentence: usually its subject
+// ("We…", "The maker…", "You…"). Three are inferences: 20 (the lot "ships
+// direct from the maker; we import"), 24 (we approve the lot) and 32 ("Tell
+// us…" is addressed to you). The page shows the names in ACTORS order.
 const DONE_BY: Record<number, string[]> = {
   1: ['coco36'], 2: ['coco36'], 3: ['coco36'], 4: ['grower'], 5: ['grower'], 6: ['grower'],
   7: ['maker'], 8: ['maker'], 9: ['maker', 'grower'], 10: ['maker'], 11: ['maker'], 12: ['maker'],
@@ -107,7 +109,12 @@ function withoutHidden(html: string): string {
   return out + html.slice(last);
 }
 
+// React reports a broken render (a list item with no key, a bad attribute) through console.error.
+const reactErrors: string[] = [];
+const consoleError = console.error;
+console.error = (...args: unknown[]) => { reactErrors.push(args.map(String).join(' ')); };
 const page = renderToStaticMarkup(createElement(MemoryRouter, null, createElement(ThirtySixSteps)));
+console.error = consoleError;
 let snapshot = '';
 
 beforeAll(async () => {
@@ -195,6 +202,11 @@ describe('SF-36STEPS: page structure', () => {
   it('shows every step, always: a section per phase, nothing folded away or hidden', () => {
     expect(page).not.toMatch(/opacity-0|opacity:\s*0|\shidden=""|display:\s*none/);
     expect(page).not.toMatch(/<details|<summary/);
+    // No class hides a step either, at any breakpoint. The one sr-only on the page is the ": " inside a phase heading.
+    const hiding = (html: string) => [...html.matchAll(/class="([^"]*)"/g)].flatMap((m) => m[1].split(/\s+/))
+      .filter((token) => /^(?:[a-z0-9-]+:)*(?:hidden|invisible|collapse|sr-only|opacity-0)$/.test(token));
+    expect(hiding(page)).toEqual(['sr-only', 'sr-only', 'sr-only', 'sr-only', 'sr-only', 'sr-only']);
+    for (const m of page.matchAll(/<li[^>]*data-step="(\d+)"[^>]*>[\s\S]*?<\/li>/g)) expect(hiding(m[0]), `step ${m[1]}`).toEqual([]);
     const sections = [...page.matchAll(/<section([^>]*)>([\s\S]*?)<\/section>/g)].filter((m) => /\sid="/.test(m[1]));
     expect(sections).toHaveLength(6);
     for (const [i, p] of APPROVED.entries()) {
@@ -245,14 +257,36 @@ describe('SF-36STEPS: page structure', () => {
   it('every step has its own picture beside its words, with the lot in it', () => {
     const rows = [...page.matchAll(/<li[^>]*data-step="(\d+)"[^>]*>([\s\S]*?)<\/li>/g)];
     expect(rows).toHaveLength(36);
-    const pictures = rows.map((m) => m[2].match(/<div[^>]*data-scene="done"[^>]*aria-hidden="true"[^>]*><svg viewBox="0 0 120 100"[^>]*>([\s\S]*?)<\/svg>/)?.[1] ?? '');
+    const pictures = rows.map((m) => m[2].match(/<div[^>]*aria-hidden="true"[^>]*><svg viewBox="0 0 120 100"[^>]*>([\s\S]*?)<\/svg>/)?.[1] ?? '');
     for (const [i, picture] of pictures.entries()) {
       expect(picture, `step ${i + 1} is drawn`).toMatch(/<(path|circle|rect)\b/);
       // The leaf-green dot is the lot, on the line that runs under every picture.
       expect(picture, `step ${i + 1} shows the lot`).toContain('data-lot');
     }
     expect(new Set(pictures).size).toBe(36);
+    // A step's picture is still: it carries none of the scenes' moving parts.
+    for (const [i, picture] of pictures.entries()) expect(picture, `step ${i + 1} is still`).not.toMatch(/class="sc |--d:/);
+    expect(page).not.toContain('data-scene="done"');
     expect(withoutHidden(page), 'the pictures are decorative: the words beside them say the step').not.toContain('<svg viewBox="0 0 120 100"');
+  });
+
+  // Found by raising the browser's text size to 150% and 200% on a 320px
+  // screen: the picture grew with the text and pushed the step titles off the side.
+  it("a step's picture keeps its size when the reader's text is larger, and a long word breaks instead of widening the page", () => {
+    const rows = [...page.matchAll(/<li[^>]*data-step="(\d+)"[^>]*>[\s\S]*?<\/li>/g)];
+    expect(rows).toHaveLength(36);
+    for (const [row, n] of rows) {
+      const li = row.slice(0, row.indexOf('>'));
+      // The picture's column is in px (it does not scale with the text); the words take the rest and may shrink.
+      expect(li.match(/(?:[a-z0-9]+:)?grid-cols-\[[^\]]*\]/g), `step ${n}`).toEqual(['grid-cols-[88px_minmax(0,1fr)]', 'md:grid-cols-[128px_minmax(0,1fr)]']);
+      expect(row, `step ${n}`).toMatch(/<div class="[^"]*\bbreak-words\b[^"]*"><div/);
+      expect(row, `step ${n}`).toMatch(/<h3 class="[^"]*\bmin-w-0\b[^"]*"/);
+      expect(row, `step ${n}`).not.toContain('whitespace-nowrap');
+    }
+  });
+
+  it('renders without a React error or warning', () => {
+    expect(reactErrors).toEqual([]);
   });
 
   it('has no player: nothing plays the steps, and there is nothing to pause or drag', () => {
@@ -272,10 +306,16 @@ describe('SF-36STEPS: page structure', () => {
     const css = readFileSync(path.resolve(__dirname, '../../src/pages/ThirtySixSteps.css'), 'utf8');
     expect(css).not.toContain('animation-timeline');
     expect(css).not.toContain('view-timeline');
-    // Every move runs once.
+    // Every move runs once: no looping in the stylesheet, and no looping utility class on the page.
     expect(css).not.toContain('infinite');
+    expect(page).not.toMatch(/animate-(spin|ping|pulse|bounce)|infinite/);
     expect(css).toMatch(/\[data-scene=(["']?)wait\1\] \.sc\s*\{\s*animation-play-state:\s*paused/);
-    expect(css).toMatch(/\[data-scene=(["']?)done\1\] \.sc\s*\{\s*animation:\s*none/);
+    // Motion is for screens only, so a printed page or a PDF shows every drawing finished, not held at its first frame.
+    const media = css.match(/@media[^{]*\{/g) ?? [];
+    expect(media).toHaveLength(1);
+    expect(media[0]).toMatch(/@media screen and \(prefers-reduced-motion:\s*no-preference\)/);
+    const outside = css.slice(0, css.indexOf(media[0])).replace(/@keyframes[^{]*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g, '');
+    expect(outside, 'no animation outside that block').not.toMatch(/animation/);
     expect(page).not.toContain('backdrop-blur');
   });
 
@@ -288,6 +328,11 @@ describe('SF-36STEPS: page structure', () => {
       const label = [...DONE_BY[n]].sort((a, b) => order.indexOf(a) - order.indexOf(b)).map((a) => names[a]).join(' / ');
       expect(rows[n], `step ${n}`).toContain(`>${reactText(description)}</p>`);
       expect(plain(rows[n]), `step ${n}`).toContain(`Done by ${label}`);
+      // One piece per name: its icon, and the slash before a second name, wrap with it, never alone.
+      const groups = rows[n].match(/<span[^>]*data-by="[a-z0-9]+"[^>]*>/g) ?? [];
+      expect(groups, `step ${n}`).toHaveLength(DONE_BY[n].length);
+      for (const group of groups) expect(group, `step ${n}`).toMatch(/class="[^"]*inline-flex[^"]*"/);
+      if (DONE_BY[n].length > 1) expect(rows[n], `step ${n}`).toMatch(/<span[^>]*data-by="[a-z0-9]+"[^>]*> \/ <(svg|img)/);
     }
   });
 

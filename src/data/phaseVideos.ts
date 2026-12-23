@@ -1,6 +1,6 @@
 /**
  * Ambient journey clips — one short vertical video per 36-steps phase, used by
- * the homepage hero reel and the 36-steps page. INTERIM stock footage (Pexels
+ * the homepage hero reel. INTERIM stock footage (Pexels
  * free license, small 360-wide SD renditions ~0.5–1.5 MB each — half the
  * bytes of the old 540-wide files, ample for tiles that render ≤200 px wide;
  * swap for real COCO36 footage when shot. Keyed by phase id.

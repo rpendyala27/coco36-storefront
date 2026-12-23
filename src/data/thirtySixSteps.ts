@@ -1,6 +1,6 @@
 ﻿/**
- * Who does a step. The order is the journey: the lanes on /36-steps run
- * grower → maker → COCO36 → courier → you.
+ * Who does a step. The order is the journey (grower → maker → COCO36 →
+ * courier → you), and it is the order /36-steps shows two names in.
  */
 export const ACTORS = [
   { id: 'grower',  label: 'Grower' },
@@ -16,7 +16,7 @@ export interface Step {
   number: number;            // 1–36; shown zero-padded
   title: string;
   description: string;
-  /** Who the approved sentence names as doing the step. The first is the lane the thread runs through. */
+  /** Who does the step, read from its approved sentence. The page shows them in ACTORS order, whatever the order here. */
   by: StepActor[];
 }
 

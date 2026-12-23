@@ -17,8 +17,8 @@ import './ThirtySixSteps.css';
  *
  * Spacing is one scale, in px: 4, 8, 12 inside a step; 16 or 24 between a
  * step's picture and its words and between a phase's header and its steps;
- * 24 or 32 inside a phase's header; 48 or 64 between phases; 64 or 96 around
- * page sections.
+ * 20 or 40 between a phase header's words and its scene; 24 or 32 round a
+ * phase's header; 48 or 64 between phases; 64 or 96 around page sections.
  */
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -41,11 +41,12 @@ function DoneBy({ step }: { step: Step }) {
     <span className="eyebrow inline-flex flex-wrap items-center gap-x-2 text-brand-forest">
       <span className="font-semibold">Done by </span>
       {ACTORS.filter((a) => step.by.includes(a.id)).map((a, i) => (
-        <React.Fragment key={a.id}>
+        // One piece per name: its icon, and the slash before a second name, wrap with it, never alone.
+        <span key={a.id} data-by={a.id} className="inline-flex flex-wrap items-center gap-x-2">
           {i > 0 ? ' / ' : null}
           <ActorIcon id={a.id} size={14} />
           {a.label}
-        </React.Fragment>
+        </span>
       ))}
     </span>
   );
@@ -55,15 +56,16 @@ const delay = (ms: number) => ({ '--d': `${ms}ms` }) as React.CSSProperties;
 
 // React.FC, as elsewhere in src/: the repo has no React types, so only an FC takes `key`.
 const StepRow: React.FC<{ step: Step }> = ({ step }: { step: Step }) => (
-  <li data-step={step.number} className="grid grid-cols-[5.5rem_minmax(0,1fr)] items-start gap-x-4 py-4 md:grid-cols-[8rem_minmax(0,1fr)] md:gap-x-6">
-    {/* The step's picture. Decoration: the words beside it say the step. */}
-    <div data-scene="done" aria-hidden="true" className="overflow-hidden rounded-xl bg-brand-band">
+  <li data-step={step.number} className="grid grid-cols-[88px_minmax(0,1fr)] items-start gap-x-4 py-4 md:grid-cols-[128px_minmax(0,1fr)] md:gap-x-6">
+    {/* The step's picture. Decoration: the words beside it say the step. Its column is in px, so a
+        reader's larger text goes to the words, not the picture; a word too long for them breaks. */}
+    <div aria-hidden="true" className="overflow-hidden rounded-xl bg-brand-band">
       <StepScene n={step.number} />
     </div>
-    <div>
+    <div className="break-words">
       <div className="flex flex-wrap items-baseline gap-x-3">
         <span className="font-mono text-sm font-medium tabular-nums text-brand-leaf">{pad(step.number)}</span>
-        <h3 className="text-lg leading-snug">{step.title}</h3>
+        <h3 className="min-w-0 text-lg leading-snug">{step.title}</h3>
       </div>
       <p className="mt-1 max-w-[60ch] text-base leading-relaxed text-brand-ink/80">{step.description}</p>
       <p className="mt-2"><DoneBy step={step} /></p>

@@ -1,8 +1,8 @@
 /* 36 Steps page. Motion here is small and runs once: the heading rises in on
    load, and each phase's scene draws itself when it comes into view. Nothing
-   loops and nothing follows the scroll; with reduced motion nothing moves and
-   every drawing is simply shown finished. Transform, opacity and clip-path
-   only. */
+   loops and nothing follows the scroll. With reduced motion, and on paper or
+   in a PDF, nothing moves and every drawing is simply shown finished.
+   Transform, opacity and clip-path only. */
 
 /* Hero entrance: heading, then lede. Once per load. */
 @keyframes steps-rise {
@@ -19,7 +19,7 @@
 @keyframes sc-tilt   { from { transform: rotate(-18deg); } }
 @keyframes sc-pop    { from { opacity: 0; transform: scale(0.5); } }
 
-@media (prefers-reduced-motion: no-preference) {
+@media screen and (prefers-reduced-motion: no-preference) {
   .steps-rise {
     animation: steps-rise 500ms var(--ease-out-strong) var(--d, 0ms) backwards;
   }
@@ -41,8 +41,6 @@
   .sc-tilt  { animation-name: sc-tilt; }
   .sc-turn  { animation-name: sc-turn; animation-duration: 900ms; transform-origin: 50% 50%; }
   .sc-pop   { animation-name: sc-pop; animation-duration: 400ms; transform-origin: 50% 50%; }
-  /* A drawing is held at its first frame until it is played, and one marked
-     done is simply shown finished. */
+  /* A scene is held at its first frame until it comes into view. */
   [data-scene="wait"] .sc { animation-play-state: paused; }
-  [data-scene="done"] .sc { animation: none; }
 }

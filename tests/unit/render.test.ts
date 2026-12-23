@@ -382,7 +382,7 @@ describe('SF-11b: server snapshots match the approved claims copy', () => {
     // SF-36STEPS (Rohan, 23 Dec 2026): every step has a description now.
     expect(r.body).toContain('<li value="15">Maker&#39;s lot number: The maker prints its batch/lot number on every pack.</li>');
     expect(r.body).toContain('<li value="24">Lot approval: Approved lots enter stock; anything else stays in quarantine or is returned.</li>');
-    expect(r.body).not.toContain('<li>Finished form</li>');
+    expect(r.body).not.toContain('Finished form');
     expect(r.body).not.toMatch(/:\s*<\/li>/);
   });
 

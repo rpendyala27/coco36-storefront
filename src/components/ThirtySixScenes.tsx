@@ -11,8 +11,9 @@ import React, { useLayoutEffect, useRef, useState } from 'react';
  * is not ours. Decorative: the words beside each drawing say what it shows.
  * COCO36's mark is the file from /public, placed as an image: never redrawn.
  *
- * Motion is the `sc …` classes from pages/ThirtySixSteps.css: each piece moves
- * once, when its drawing is played. `d` is its delay in ms.
+ * Motion is the `sc …` classes from pages/ThirtySixSteps.css, and only the
+ * phase scenes have it: each piece moves once, when its scene comes into view.
+ * `d` is its delay in ms. A step's picture is still.
  */
 
 const W = 'fill-white';
@@ -271,8 +272,8 @@ const whiskShort = (
 
 /**
  * One picture per step, in a 120 by 100 box. Things stand on the ground line
- * at y 78; the thread and the lot run under it (StepScene adds them). Each
- * picture has one move that says what the step does.
+ * at y 78; the lot's line and the lot run under it (StepScene adds them).
+ * Nothing in a step's picture moves.
  */
 const STEP_SCENES: Record<number, React.ReactNode> = {
   // 01 Origin selection: a region is chosen.
@@ -282,7 +283,7 @@ const STEP_SCENES: Record<number, React.ReactNode> = {
       <At x={96} y={20} s={0.55}>{sun}</At>
       <At x={24} y={62} s={0.9}>{sprout}</At>
       <At x={92} y={61} s={0.9}>{sprout}</At>
-      <Move k="drop" d={250}><At x={58} y={56} s={1.5}>{pin}</At></Move>
+      <At x={58} y={56} s={1.5}>{pin}</At>
     </>
   ),
   // 02 Named source: the grower's name goes up.
@@ -290,11 +291,9 @@ const STEP_SCENES: Record<number, React.ReactNode> = {
     <>
       <At x={22} y={78} s={0.5}>{plant}</At>
       <At x={42} y={78} s={0.9}>{sprout}</At>
-      <Move k="rise" d={200}>
-        <path d="M62 78 V30" />
-        <rect x="56" y="22" width="50" height="26" rx="4" className={W} />
-      </Move>
-      <Move k="draw" d={550}><path d="M64 31 H98 M64 39 H86" /></Move>
+      <path d="M62 78 V30" />
+      <rect x="56" y="22" width="50" height="26" rx="4" className={W} />
+      <path d="M64 31 H98 M64 39 H86" />
     </>
   ),
   // 03 Land & ethical standards: trees standing, soil kept.
@@ -302,8 +301,8 @@ const STEP_SCENES: Record<number, React.ReactNode> = {
     <>
       {hill}
       <path d="M30 72 h8 M56 68 h8 M82 72 h8" className="stroke-brand-forest-deep/40" />
-      <Move k="grow" d={150}><At x={42} y={57} s={0.9}>{tree}</At></Move>
-      <Move k="grow" d={350}><At x={86} y={61} s={0.6}>{tree}</At></Move>
+      <At x={42} y={57} s={0.9}>{tree}</At>
+      <At x={86} y={61} s={0.6}>{tree}</At>
       <At x={66} y={56} s={0.8}>{sprout}</At>
     </>
   ),
@@ -312,25 +311,23 @@ const STEP_SCENES: Record<number, React.ReactNode> = {
     <>
       <At x={24} y={62} s={1.1}>{sprout}</At>
       <At x={24} y={78}>{pot}</At>
-      <Move k="grow" d={150}><At x={60} y={62} s={0.5}>{plant}</At></Move>
+      <At x={60} y={62} s={0.5}>{plant}</At>
       <At x={60} y={78}>{pot}</At>
       <At x={96} y={62} s={0.8}>{sprout}</At>
       <At x={96} y={78}>{pot}</At>
-      <Move k="pop" d={550}><At x={82} y={26} s={0.6}>{stamp}</At></Move>
+      <At x={82} y={26} s={0.6}>{stamp}</At>
     </>
   ),
   // 05 Harvest timing: ripe, and the clock comes round.
   5: (
     <>
       <At x={36} y={78} s={0.72}>{plant}</At>
-      <Move k="pop" d={450}>
-        <circle cx="50" cy="40" r="4.5" className={G} />
-        <circle cx="24" cy="52" r="4.5" className={G} />
-      </Move>
+      <circle cx="50" cy="40" r="4.5" className={G} />
+      <circle cx="24" cy="52" r="4.5" className={G} />
       <circle cx="88" cy="38" r="18" className={W} />
       <path d="M88 23 v3 M88 50 v3 M73 38 h3 M100 38 h3 M88 38 H96" />
       {/* The unseen point keeps the hand turning about the clock's centre. */}
-      <Move k="turn" d={100}><path d="M88 38 V26" /><path d="M88 50 h0.01" className="stroke-none" /></Move>
+      <path d="M88 38 V26" /><path d="M88 50 h0.01" className="stroke-none" />
       <circle cx="88" cy="38" r="2" className={D} />
     </>
   ),
@@ -338,11 +335,9 @@ const STEP_SCENES: Record<number, React.ReactNode> = {
   6: (
     <>
       <At x={102} y={78} s={0.3}>{factory}</At>
-      <Move k="slide" d={200}>
-        <path d="M2 48 h10 M0 58 h8" />
-        <At x={42} y={78}>{cart}</At>
-        <At x={42} y={64} s={0.8}>{basket}</At>
-      </Move>
+      <path d="M2 48 h10 M0 58 h8" />
+      <At x={42} y={78}>{cart}</At>
+      <At x={42} y={64} s={0.8}>{basket}</At>
     </>
   ),
   // 07 Cleaning & sorting: debris out.
@@ -352,12 +347,10 @@ const STEP_SCENES: Record<number, React.ReactNode> = {
       <path d="M14 46 H74 V54 H14Z" className={W} />
       {[26, 44, 62].map((x) => <circle key={x} cx={x} cy="39" r="6.5" className={G} />)}
       <path d="M84 56 H110 L106 78 H88Z" className={W} />
-      <Move k="drop" d={250}>
-        <circle cx="92" cy="42" r="2.4" className={D} />
-        <circle cx="100" cy="32" r="2.4" className={D} />
-        <circle cx="103" cy="47" r="2.4" className={D} />
-        <path d="M93 24 l4 4" />
-      </Move>
+      <circle cx="92" cy="42" r="2.4" className={D} />
+      <circle cx="100" cy="32" r="2.4" className={D} />
+      <circle cx="103" cy="47" r="2.4" className={D} />
+      <path d="M93 24 l4 4" />
     </>
   ),
   // 08 Primary processing: the press comes down.
@@ -367,21 +360,19 @@ const STEP_SCENES: Record<number, React.ReactNode> = {
       <rect x="28" y="10" width="64" height="8" rx="2" className={W} />
       {[48, 60, 72].map((x) => <circle key={x} cx={x} cy="56" r="5" className={G} />)}
       <path d="M38 60 H82 V78 H38Z" className={W} />
-      <Move k="drop" d={250}>
-        <path d="M60 18 V40" />
-        <rect x="40" y="40" width="40" height="7" rx="2" className={G} />
-      </Move>
-      <Move k="pop" d={800}><path d="M100 58 C105 64 105 71 100 71 C95 71 95 64 100 58Z" className={G} /></Move>
+      <path d="M60 18 V40" />
+      <rect x="40" y="40" width="40" height="7" rx="2" className={G} />
+      <path d="M100 58 C105 64 105 71 100 71 C95 71 95 64 100 58Z" className={G} />
     </>
   ),
   // 09 Drying & curing: sun out, moisture off.
   9: (
     <>
-      <Move k="rise" d={100}><At x={94} y={22} s={0.6}>{sun}</At></Move>
+      <At x={94} y={22} s={0.6}>{sun}</At>
       <path d="M24 62 V78 M76 62 V78" />
       <path d="M14 56 H86 V62 H14Z" className={W} />
       {[26, 42, 58, 74].map((x) => <circle key={x} cx={x} cy="50" r="6" className={G} />)}
-      <Move k="rise" d={500}><At x={36} y={38}>{steam}</At><At x={62} y={38}>{steam}</At></Move>
+      <At x={36} y={38}>{steam}</At><At x={62} y={38}>{steam}</At>
     </>
   ),
   // 10 Making: the drum turns over the flame.
@@ -390,9 +381,9 @@ const STEP_SCENES: Record<number, React.ReactNode> = {
       <path d="M46 58 L38 78 M74 58 L82 78" />
       <path d="M48 6 H72 L66 18 H54Z" className={G} />
       <circle cx="60" cy="42" r="24" className={W} />
-      <Move k="turn"><path d="M60 22 V62 M40 42 H80 M46 28 L74 56 M74 28 L46 56" /></Move>
+      <path d="M60 22 V62 M40 42 H80 M46 28 L74 56 M74 28 L46 56" />
       <circle cx="60" cy="42" r="4.5" className={D} />
-      <Move k="pop" d={500}><At x={60} y={78} s={0.6}>{flame}</At></Move>
+      <At x={60} y={78} s={0.6}>{flame}</At>
     </>
   ),
   // 11 Standardising: through the sieve.
@@ -403,9 +394,7 @@ const STEP_SCENES: Record<number, React.ReactNode> = {
       <path d="M36 40 H84" strokeDasharray="2 3.5" />
       <path d="M94 31 H110" className="stroke-[3] md:stroke-[4]" />
       {[44, 60, 76].map((x) => <circle key={x} cx={x} cy="24" r="4" className={G} />)}
-      <Move k="drop" d={250}>
-        {[[46, 50], [60, 55], [74, 50], [53, 61], [67, 62]].map(([x, y]) => <circle key={`${x}-${y}`} cx={x} cy={y} r="1.6" className={D} />)}
-      </Move>
+      {[[46, 50], [60, 55], [74, 50], [53, 61], [67, 62]].map(([x, y]) => <circle key={`${x}-${y}`} cx={x} cy={y} r="1.6" className={D} />)}
       <path d="M40 78 Q60 64 80 78Z" className={G} />
     </>
   ),
@@ -413,30 +402,28 @@ const STEP_SCENES: Record<number, React.ReactNode> = {
   12: (
     <>
       {[26, 60, 94].map((x) => <path key={x} d={`M${x - 14} 66 H${x + 14} L${x + 11} 78 H${x - 11}Z`} className={W} />)}
-      <Move k="pop" d={150}>{[19, 26, 33].map((x) => <circle key={x} cx={x} cy="62.8" r="3.2" className={G} />)}</Move>
-      <Move k="pop" d={350}><circle cx="54.4" cy="60.8" r="5.2" className={G} /><circle cx="65.6" cy="60.8" r="5.2" className={G} /></Move>
-      <Move k="pop" d={550}><circle cx="94" cy="58" r="8" className={G} /></Move>
+      {[19, 26, 33].map((x) => <circle key={x} cx={x} cy="62.8" r="3.2" className={G} />)}
+      <circle cx="54.4" cy="60.8" r="5.2" className={G} /><circle cx="65.6" cy="60.8" r="5.2" className={G} />
+      <circle cx="94" cy="58" r="8" className={G} />
     </>
   ),
   // 13 Maker's QC: the sample against the spec.
   13: (
     <>
       <At x={36} y={78} s={0.78}>{doc}</At>
-      <Move k="draw" d={550} className={LEAF}><At x={36} y={78} s={0.78}>{sheetChecks}</At></Move>
+      <g className={LEAF}><At x={36} y={78} s={0.78}>{sheetChecks}</At></g>
       <rect x="70" y="68" width="36" height="10" rx="2" className={W} />
       <circle cx="88" cy="61" r="6" className={G} />
-      <Move k="rise" d={150}><At x={88} y={56} s={0.72}>{magnifier}</At></Move>
+      <At x={88} y={56} s={0.72}>{magnifier}</At>
     </>
   ),
   // 14 Maker's packing: sealed.
   14: (
     <>
       <At x={60} y={78} s={0.7}>{makerPack}</At>
-      <Move k="drop" d={250}>
-        <path d="M60 12 V4" />
-        <rect x="32" y="12" width="56" height="8" rx="2" className={D} />
-      </Move>
-      <Move k="pop" d={750} className={LEAF}><path d="M26 26 l-7 -4 M94 26 l7 -4 M24 36 h-8 M96 36 h8" /></Move>
+      <path d="M60 12 V4" />
+      <rect x="32" y="12" width="56" height="8" rx="2" className={D} />
+      <g className={LEAF}><path d="M26 26 l-7 -4 M94 26 l7 -4 M24 36 h-8 M96 36 h8" /></g>
     </>
   ),
   // 15 Maker's lot number: on every pack.
@@ -444,10 +431,10 @@ const STEP_SCENES: Record<number, React.ReactNode> = {
     <>
       <rect x="12" y="10" width="96" height="9" rx="2" className={W} />
       <path d="M28 19 v5 M60 19 v5 M92 19 v5" />
-      {[28, 60, 92].map((x, i) => (
+      {[28, 60, 92].map((x) => (
         <React.Fragment key={x}>
           <At x={x} y={78} s={0.52}>{makerPack}</At>
-          <Move k="pop" d={200 + i * 180}><Lot cx={x} cy={55} r={3.6} /></Move>
+          <Lot cx={x} cy={55} r={3.6} />
         </React.Fragment>
       ))}
     </>
@@ -458,29 +445,27 @@ const STEP_SCENES: Record<number, React.ReactNode> = {
       <path d="M20 28 H58 V74 H20Z" className={W} />
       <path d="M62 28 H100 V74 H62Z" className={W} />
       <path d="M60 24 V78" />
-      <Move k="pop" d={150}><Lot cx={70} cy={38} r={3.6} /></Move>
-      <Move k="draw" d={300}><path d="M27 38 H51 M27 48 H51 M27 58 H44 M78 38 H93 M69 48 H93 M69 58 H93 M69 66 H84" /></Move>
-      <Move k="tilt" d={300}>
-        <path d="M106 8 L93 32" className="stroke-[3] md:stroke-[4]" />
-        <path d="M93 32 l-2 7 l6 -4" />
-      </Move>
+      <Lot cx={70} cy={38} r={3.6} />
+      <path d="M27 38 H51 M27 48 H51 M27 58 H44 M78 38 H93 M69 48 H93 M69 58 H93 M69 66 H84" />
+      <path d="M106 8 L93 32" className="stroke-[3] md:stroke-[4]" />
+      <path d="M93 32 l-2 7 l6 -4" />
     </>
   ),
   // 17 Lot documentation: the papers for the lot.
   17: (
     <>
-      <Move k="rise" d={100}><At x={40} y={76} s={0.6} r={-14}>{doc}</At></Move>
-      <Move k="rise" d={260}><At x={80} y={76} s={0.6} r={14}>{doc}</At></Move>
-      <Move k="rise" d={420}><At x={60} y={78} s={0.66}>{doc}</At></Move>
-      <Move k="pop" d={750}><Lot cx={51} cy={39.7} r={3.4} /></Move>
+      <At x={40} y={76} s={0.6} r={-14}>{doc}</At>
+      <At x={80} y={76} s={0.6} r={14}>{doc}</At>
+      <At x={60} y={78} s={0.66}>{doc}</At>
+      <Lot cx={51} cy={39.7} r={3.4} />
     </>
   ),
   // 18 QA release: cleared to ship.
   18: (
     <>
       <At x={44} y={78} s={0.9}>{cartonBody}{cartonLabel}</At>
-      <Move k="pop" d={300}><At x={72} y={30} s={0.85}>{stamp}</At></Move>
-      <Move k="draw" d={650} className={LEAF}><path d="M84 62 H110 M102 55 L110 62 L102 69" /></Move>
+      <At x={72} y={30} s={0.85}>{stamp}</At>
+      <g className={LEAF}><path d="M84 62 H110 M102 55 L110 62 L102 69" /></g>
     </>
   ),
   // 19 Purchase order: written, and sent to the maker.
@@ -488,17 +473,17 @@ const STEP_SCENES: Record<number, React.ReactNode> = {
     <>
       <rect x="18" y="24" width="40" height="54" rx="4" className={W} />
       <path d="M30 24 V18 H46 V24" className={G} />
-      <Move k="draw" d={200}><path d="M26 36 H50 M26 46 H50 M26 56 H50 M26 66 H42" /></Move>
-      <Move k="draw" d={650} className={LEAF}><path d="M66 54 H82 M76 48 L82 54 L76 60" /></Move>
+      <path d="M26 36 H50 M26 46 H50 M26 56 H50 M26 66 H42" />
+      <g className={LEAF}><path d="M66 54 H82 M76 48 L82 54 L76 60" /></g>
       <At x={102} y={78} s={0.26}>{factory}</At>
     </>
   ),
   // 20 Freight & import: the lot crosses.
   20: (
     <>
-      <Move k="slide" d={150}><At x={56} y={72}>{ship}</At></Move>
+      <At x={56} y={72}>{ship}</At>
       <path d="M0 73 q7.5 -5 15 0 t15 0 t15 0 t15 0 t15 0 t15 0 t15 0 t15 0" />
-      <Move k="pop" d={750}><At x={106} y={40} s={0.8}>{pin}</At></Move>
+      <At x={106} y={40} s={0.8}>{pin}</At>
     </>
   ),
   // 21 Order check: the delivery against our order.
@@ -509,7 +494,7 @@ const STEP_SCENES: Record<number, React.ReactNode> = {
       <At x={55} y={72} s={0.55}>{cartonBody}</At>
       <At x={42} y={44.5} s={0.55}>{cartonBody}{cartonLabel}</At>
       <At x={98} y={78} s={0.8}>{clipboard}</At>
-      <Move k="draw" d={350} className={LEAF}><At x={98} y={78} s={0.8}>{clipboardChecks}</At></Move>
+      <g className={LEAF}><At x={98} y={78} s={0.8}>{clipboardChecks}</At></g>
     </>
   ),
   // 22 Incoming inspection: held apart, and looked at.
@@ -517,8 +502,8 @@ const STEP_SCENES: Record<number, React.ReactNode> = {
     <>
       <path d="M10 78 V24 a6 6 0 0 1 6 -6 H82 a6 6 0 0 1 6 6 V78" strokeDasharray="4 5" className="stroke-brand-forest-deep/50" />
       <At x={49} y={78} s={0.9}>{cartonBody}{cartonLabel}</At>
-      <Move k="rise" d={250}><At x={38} y={59} s={0.65}>{magnifier}</At></Move>
-      <Move k="draw" d={700} className={LEAF}><path d="M96 44 l5 6 l10 -13" /></Move>
+      <At x={38} y={59} s={0.65}>{magnifier}</At>
+      <g className={LEAF}><path d="M96 44 l5 6 l10 -13" /></g>
     </>
   ),
   // 23 Document match: the number on the pack is the number on the papers.
@@ -528,30 +513,28 @@ const STEP_SCENES: Record<number, React.ReactNode> = {
       <Lot cx={26} cy={54} r={4} />
       <At x={94} y={78} s={0.66}>{doc}</At>
       <Lot cx={85} cy={39.7} r={3.6} />
-      <Move k="draw" d={300} className={LEAF}><path d="M31 51 C46 32 66 28 81 37" /></Move>
+      <g className={LEAF}><path d="M31 51 C46 32 66 28 81 37" /></g>
     </>
   ),
   // 24 Lot approval: approved, and into stock.
   24: (
     <>
-      <Move k="pop" d={150}><At x={20} y={36} s={0.7}>{stamp}</At></Move>
+      <At x={20} y={36} s={0.7}>{stamp}</At>
       <At x={74} y={78} s={0.64}>{shelf}</At>
       <At x={60} y={44.7} s={0.8}>{miniPack}</At>
       <At x={78} y={44.7} s={0.8}>{miniPack}</At>
-      <Move k="slide" d={450}><At x={74} y={78} s={0.52}>{cartonBody}{cartonLabel}</At></Move>
+      <At x={74} y={78} s={0.52}>{cartonBody}{cartonLabel}</At>
     </>
   ),
   // 25 COCO36 lot code & record: our code, tied to the maker's number.
   25: (
     <>
       <At x={14} y={78} s={0.3}>{makerPack}</At>
-      <Move k="pop" d={150}>
-        <rect x="30" y="20" width="64" height="46" rx="5" className={W} />
-        <image href="/coco36-floral-48.png" x="38" y="27" width="18" height="18" />
-        <Lot cx={76} cy={36} r={5.5} />
-      </Move>
-      <Move k="draw" d={450}><path d="M38 52 H86 M38 59 H70" /></Move>
-      <Move k="draw" d={750} className={LEAF}><path d="M15 50 Q17 40 29 38" strokeDasharray="2 4" /></Move>
+      <rect x="30" y="20" width="64" height="46" rx="5" className={W} />
+      <image href="/coco36-floral-48.png" x="38" y="27" width="18" height="18" />
+      <Lot cx={76} cy={36} r={5.5} />
+      <path d="M38 52 H86 M38 59 H70" />
+      <g className={LEAF}><path d="M15 50 Q17 40 29 38" strokeDasharray="2 4" /></g>
     </>
   ),
   // 26 Correct storage: kept dry or cool.
@@ -561,7 +544,7 @@ const STEP_SCENES: Record<number, React.ReactNode> = {
       {[[28, 45.8], [44, 45.8], [60, 45.8], [28, 78], [44, 78]].map(([x, y]) => <At key={`${x}-${y}`} x={x} y={y} s={0.8}>{miniPack}</At>)}
       <rect x="94" y="20" width="9" height="46" rx="4.5" className={W} />
       <path d="M106 30 h4 M106 40 h4 M106 50 h4" />
-      <Move k="grow" d={300} className={LEAF}><path d="M98.5 64 V44" className="stroke-[3] md:stroke-[4]" /></Move>
+      <g className={LEAF}><path d="M98.5 64 V44" className="stroke-[3] md:stroke-[4]" /></g>
       <circle cx="98.5" cy="68" r="7.5" className={L} />
     </>
   ),
@@ -569,7 +552,7 @@ const STEP_SCENES: Record<number, React.ReactNode> = {
   27: (
     <>
       <At x={22} y={78} s={0.75}>{sackBody}</At>
-      {[[60, 0.28], [80, 0.38], [104, 0.48]].map(([x, s], i) => <Move key={x} k="pop" d={200 + i * 180}><At x={x} y={78} s={s}>{pack}</At></Move>)}
+      {[[60, 0.28], [80, 0.38], [104, 0.48]].map(([x, s]) => <At key={x} x={x} y={78} s={s}>{pack}</At>)}
     </>
   ),
   // 28 Earliest expiry first: the oldest date is picked.
@@ -580,82 +563,78 @@ const STEP_SCENES: Record<number, React.ReactNode> = {
       <At x={74} y={64} s={1.15}>{miniPack}</At>
       <rect x="16" y="3" width="16" height="12" rx="2" className={W} />
       <path d="M16 7 H32 M20 1.5 v3 M28 1.5 v3" />
-      <Move k="rise" d={250}><At x={24} y={50} s={1.15}>{miniPack}</At></Move>
+      <At x={24} y={50} s={1.15}>{miniPack}</At>
       <At x={104} y={78} s={0.5}>{sheetBlank}</At>
       <path d="M98 56 H110 M98 63 H110 M98 70 H106" />
-      <Move k="pop" d={700}><Lot cx={97} cy={48} r={3.2} /></Move>
+      <Lot cx={97} cy={48} r={3.2} />
     </>
   ),
   // 29 Transit packing: packed, and the code checked again.
   29: (
     <>
-      <Move k="drop" d={200}><At x={56} y={60} s={0.5}>{pack}</At></Move>
+      <At x={56} y={60} s={0.5}>{pack}</At>
       <At x={56} y={78} s={0.95}>{openBox}</At>
-      <Move k="draw" d={750} className={LEAF}><path d="M100 42 l4 5 l8 -11" /></Move>
+      <g className={LEAF}><path d="M100 42 l4 5 l8 -11" /></g>
     </>
   ),
   // 30 Dispatch: handed over, with tracking.
   30: (
     <>
-      <Move k="draw" d={550} className={LEAF}><path d="M64 34 Q84 12 102 24" strokeDasharray="3 5" /></Move>
-      <Move k="pop" d={850}><At x={104} y={30} s={0.7}>{pin}</At></Move>
+      <g className={LEAF}><path d="M64 34 Q84 12 102 24" strokeDasharray="3 5" /></g>
+      <At x={104} y={30} s={0.7}>{pin}</At>
       <At x={78} y={78} s={0.58}>{van}</At>
-      <Move k="slide" d={200}><At x={17} y={78} s={0.42}>{cartonBody}{cartonLabel}</At></Move>
+      <At x={17} y={78} s={0.42}>{cartonBody}{cartonLabel}</At>
     </>
   ),
   // 31 Last-mile delivery: to your door.
   31: (
     <>
       <At x={94} y={78}>{house}</At>
-      <Move k="pop" d={700}><At x={94} y={28} s={0.7}>{pin}</At></Move>
-      <Move k="slide" d={150}>
-        <path d="M0 52 h8 M2 62 h8" />
-        <At x={40} y={78} s={0.46}>{van}</At>
-      </Move>
+      <At x={94} y={28} s={0.7}>{pin}</At>
+      <path d="M0 52 h8 M2 62 h8" />
+      <At x={40} y={78} s={0.46}>{van}</At>
     </>
   ),
   // 32 Arrival check: opened, and looked over.
   32: (
     <>
-      <Move k="rise" d={200}><At x={46} y={56} s={0.45}>{pack}</At></Move>
+      <At x={46} y={56} s={0.45}>{pack}</At>
       <At x={46} y={78} s={0.85}>{openBox}</At>
       <At x={102} y={78} s={0.62}>{clipboard}</At>
-      <Move k="draw" d={600} className={LEAF}><At x={102} y={78} s={0.62}>{clipboardChecks}</At></Move>
+      <g className={LEAF}><At x={102} y={78} s={0.62}>{clipboardChecks}</At></g>
     </>
   ),
   // 33 Storage & handling: the guidance that comes with it.
   33: (
     <>
       <At x={30} y={78} s={0.6}>{pack}</At>
-      <Move k="pop" d={150}>
-        <rect x="60" y="22" width="50" height="56" rx="4" className={W} />
-        <path d="M70 31 C74 36 74 41 70 41 C66 41 66 36 70 31Z" className={G} />
-        <circle cx="70" cy="52" r="3.5" className={G} />
-        <path d="M70 62 v6" />
-        <circle cx="70" cy="70" r="2.4" className={D} />
-      </Move>
-      <Move k="draw" d={450}><path d="M80 37 H102 M80 52 H102 M80 67 H96" /></Move>
+      <rect x="60" y="22" width="50" height="56" rx="4" className={W} />
+      <path d="M70 31 C74 36 74 41 70 41 C66 41 66 36 70 31Z" className={G} />
+      <circle cx="70" cy="52" r="3.5" className={G} />
+      <path d="M70 62 v6" />
+      <circle cx="70" cy="70" r="2.4" className={D} />
+      <path d="M80 37 H102 M80 52 H102 M80 67 H96" />
     </>
   ),
   // 34 Your craft: into your bowl.
   34: (
     <>
       <At x={50} y={78} s={0.85}>{batter}</At>
-      <Move k="tilt" d={150}><At x={62} y={30} s={0.8}>{whiskShort}</At></Move>
-      <Move k="pop" d={400}><Lot cx={38} cy={38} r={5} /></Move>
+      <At x={62} y={30} s={0.8}>{whiskShort}</At>
+      <Lot cx={38} cy={38} r={5} />
       <At x={50} y={78} s={0.85}>{bowl}</At>
       <At x={104} y={78} s={0.8}>{cupcake}</At>
-      <Move k="rise" d={550}><At x={104} y={44}>{steam}</At></Move>
+      <At x={104} y={44}>{steam}</At>
     </>
   ),
   // 35 Feedback: what you tell us, reviewed.
   35: (
     <>
       <At x={28} y={78} s={0.78}>{cake}</At>
-      <Move k="pop" d={200}><path d="M56 10 H102 a6 6 0 0 1 6 6 V36 a6 6 0 0 1 -6 6 H74 L62 53 L65 42 H56 a6 6 0 0 1 -6 -6 V16 a6 6 0 0 1 6 -6Z" className={W} /></Move>
-      <Move k="draw" d={500}><path d="M60 21 H98 M60 31 H86" /></Move>
+      <path d="M56 10 H102 a6 6 0 0 1 6 6 V36 a6 6 0 0 1 -6 6 H74 L62 53 L65 42 H56 a6 6 0 0 1 -6 -6 V16 a6 6 0 0 1 6 -6Z" className={W} />
+      <path d="M60 21 H98 M60 31 H86" />
       <At x={98} y={78} s={0.5}>{clipboard}</At>
-      <Move k="draw" d={800} className={LEAF}><At x={98} y={78} s={0.5}>{clipboardChecks}</At></Move>
+      <g className={LEAF}><At x={98} y={78} s={0.5}>{clipboardChecks}</At></g>
     </>
   ),
   // 36 Back to origin: what we learn goes back to the field.
@@ -664,11 +643,11 @@ const STEP_SCENES: Record<number, React.ReactNode> = {
       <path d="M4 78 C16 62 48 62 60 78Z" className="fill-white stroke-none" />
       <path d="M4 78 C16 62 48 62 60 78" />
       <At x={98} y={78} s={0.5}>{doc}</At>
-      <Move k="draw" d={150} className={LEAF}>
+      <g className={LEAF}>
         <path d="M98 36 C98 12 68 6 52 22" />
         <path d="M63 14 L51 23 L65 27" />
-      </Move>
-      <Move k="grow" d={650}><At x={32} y={66} s={0.5}>{plant}</At></Move>
+      </g>
+      <At x={32} y={66} s={0.5}>{plant}</At>
     </>
   ),
 };
@@ -775,15 +754,14 @@ const SCENES: Record<string, React.ReactNode> = {
 
 /**
  * One step's picture. The lot's line runs edge to edge under it, with the lot
- * on it; the ink and the lot arrive if the picture is played.
+ * on it.
  */
 export const StepScene: React.FC<{ n: number }> = ({ n }: { n: number }) => (
   <svg viewBox="0 0 120 100" className={`${DRAWN} h-auto w-full`}>
     <path d="M0 78 H120" className="stroke-brand-forest-deep/25" />
     {STEP_SCENES[n]}
-    <path d="M0 91 H120" className="stroke-brand-leaf/30" />
-    <Move k="draw" className={LEAF}><path d="M0 91 H120" /></Move>
-    <Move k="pop" d={200}><Lot cx={60} cy={91} r={4.5} /></Move>
+    <path d="M0 91 H120" className={LEAF} />
+    <Lot cx={60} cy={91} r={4.5} />
   </svg>
 );
 
@@ -797,8 +775,9 @@ export const PhaseScene: React.FC<{ id: string; className?: string }> = ({ id, c
     const el = ref.current;
     if (!el || typeof IntersectionObserver === 'undefined') return undefined;
     setScene('wait');
-    const io = new IntersectionObserver(([entry]) => {
-      if (!entry.isIntersecting) return;
+    // A callback can carry several entries for one element: any of them in view plays it.
+    const io = new IntersectionObserver((entries) => {
+      if (!entries.some((entry) => entry.isIntersecting)) return;
       setScene('play');
       io.disconnect();
     }, { threshold: 0.5 });
