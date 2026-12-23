@@ -285,6 +285,14 @@ describe('order page (O1, O2, O3)', () => {
   });
 });
 
+describe('/track heading', () => {
+  it('a long AWB breaks onto the next line, not off the screen', async () => {
+    db.shipment = { awb: AWB, courier: 'Test Courier', status: 'in_transit', order_id: ORDER_ID, shiprocket_shipment_id: 42, order: { status: 'shipped' } };
+    const heading = tags(await open(Track), 'h1')[0];
+    expect(classes(heading)).toContain('break-words');
+  });
+});
+
 describe('/track timeline (T2)', () => {
   // Already right on main (Track.tsx reached ? leaf : grey). This pins it.
   it('an in-transit shipment shows two steps reached and two grey', async () => {
