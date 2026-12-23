@@ -79,5 +79,5 @@ export function refundLine(): string {
 }
 
 export function cancellationLine(): string {
-  return "You can cancel until your order is packed, and you'll get an automatic full refund.";
+  return "You can cancel until your order is packed, and we'll refund you in full.";
 }

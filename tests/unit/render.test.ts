@@ -253,7 +253,8 @@ describe('server-rendered pages', () => {
     const returns = await render('/returns', '', 'coco36.com');
     expect(returns.body).toContain('original payment method');
     expect(returns.body).toContain('change of mind');
-    expect(returns.body).toContain('automatic full refund');
+    expect(returns.body).toContain('refund you in full');
+    expect(returns.body).not.toContain('automatic full refund');
   });
 
   it('/cart is a real noindex page, not a 404', async () => {
