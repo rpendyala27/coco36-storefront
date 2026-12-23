@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type MutableRefObject } from 'react';
 import type { PaymentConfirmPhase } from '../lib/checkout';
 import {
-  afterSettled, isSettled, LAST_PAYMENT_CHECK_MS, pollCheckoutStatus, readCheckoutStatus, resumePlan,
+  ACCOUNT_CHANGED, afterSettled, isSettled, LAST_PAYMENT_CHECK_MS, pollCheckoutStatus, readCheckoutStatus, resumePlan,
   type CheckoutLine, type CheckoutOrder, type PendingCheckout, type SettledCheckout,
 } from '../lib/prepaidCheckout';
 import { browserStores, forgetPendingCheckout, readPendingCheckouts, savePendingCheckout } from '../lib/userStorage';
@@ -34,13 +34,13 @@ export function usePrepaidCheckout(args: {
   latest.current = args;
   const [result, setResult] = useState<PrepaidResult | null>(null);
 
-  /** Ends the wait on an open Razorpay window: aborted on leaving the page, sign-out or account change. */
+  /** This shopper on this page. Aborted on leaving it, or with ACCOUNT_CHANGED on sign-out or account change. */
   const here = useRef(new AbortController());
   useEffect(() => {
-    const visit = new AbortController();
-    here.current = visit;
-    return () => visit.abort();
+    here.current.abort(ACCOUNT_CHANGED);
+    here.current = new AbortController();
   }, [uid]);
+  useEffect(() => () => here.current.abort(), []);
 
   const load = () => readPendingCheckouts(browserStores().local, uid);
   const save = (p: PendingCheckout) => savePendingCheckout(browserStores().local, uid, p);

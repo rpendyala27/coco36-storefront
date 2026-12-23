@@ -1,4 +1,6 @@
 import { createElement } from 'react';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PayDeps, PayEvent, PendingCheckout, StatusRead } from '../../src/lib/prepaidCheckout';
@@ -12,7 +14,7 @@ import type { CartItem } from '../../src/types';
 
 vi.mock('../../src/lib/supabase', () => ({ API_URL: 'https://admin.example.test', supabase: { auth: { getSession: async () => ({ data: { session: null } }) } } }));
 
-const { payPrepaid, wakingSleep, WINDOW_CHECK_MS, WINDOW_GRACE_MS } = await import('../../src/lib/prepaidCheckout');
+const { ACCOUNT_CHANGED, LAST_READ_RETRY_MS, payPrepaid, wakingSleep, WINDOW_CHECK_MS, WINDOW_GRACE_MS } = await import('../../src/lib/prepaidCheckout');
 const { usePrepaidCheckout } = await import('../../src/pages/usePrepaidCheckout');
 const { PAYMENT_WINDOW_CLOSED_MESSAGE } = await import('../../src/lib/checkout');
 const { takePaid } = await import('../../src/lib/cartCheck');
@@ -242,6 +244,94 @@ describe('not paid', () => {
     s.hook().save({ ...s.pending[0], stage: 'paid', paidAt: Date.now() });
     await tick(WINDOW_MS + WINDOW_GRACE_MS);
     expect(s.events).toEqual([{ type: 'confirming', checkoutId: 'c1' }]);
+  });
+});
+
+describe('the status cannot be read when the time is over', () => {
+  it.each(['unavailable', 'signed_out'] as const)('%s, then the network is back: shows the paid order', async (kind) => {
+    const s = await pay();
+    goAway();
+    vi.setSystemTime(Date.now() + 3_600_000);
+    s.answer = { kind };
+    comeBack();
+    await tick(10_000);
+    expect(s.events).toEqual([]);
+    expect(s.close).not.toHaveBeenCalled();
+    s.answer = ok('confirmed');
+    await tick(3_000);
+    expect(s.events.map((e) => e.type)).toEqual(['settled']);
+    expect(s.cart).toEqual([]);
+  });
+
+  it('still not after a short while: frees Pay with the usual message', async () => {
+    const s = await pay();
+    s.answer = { kind: 'unavailable' };
+    await tick(WINDOW_MS + WINDOW_GRACE_MS + LAST_READ_RETRY_MS - 1);
+    expect(s.events).toEqual([]);
+    await tick(1);
+    expect(s.events).toEqual([closedEvent]);
+    expect(s.pending[0].stage).toBe('closed');
+    expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
+describe('another shopper signs in while the window is open', () => {
+  it('closes the window and stops, keeping the checkout for its own shopper', async () => {
+    const s = await pay();
+    s.leave.abort(ACCOUNT_CHANGED);
+    s.answer = ok('confirmed');
+    await tick(WINDOW_MS * 2);
+    expect(s.close).toHaveBeenCalledTimes(1);
+    expect(s.readStatus).toHaveBeenCalledTimes(1);
+    expect(s.pending).toMatchObject([{ checkoutId: 'c1', stage: 'closed' }]);
+    expect(s.events).toEqual([]);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('late callbacks show the new shopper nothing and leave the cart alone; a payment is still noted for the first one', async () => {
+    const s = await pay({ dismissOnClose: false });
+    s.leave.abort(ACCOUNT_CHANGED);
+    s.window!.onFailed({ code: 'GATEWAY_ERROR' });
+    s.window!.onClosed();
+    s.window!.onPaid();
+    await tick(60_000);
+    expect(s.events).toEqual([]);
+    expect(s.cart).toEqual([cartItem(V1, 2)]);
+    expect(s.pending).toMatchObject([{ checkoutId: 'c1', stage: 'paid' }]);
+  });
+
+  it('before the window opened: it never opens', async () => {
+    const leave = new AbortController();
+    const open = vi.fn(() => () => {});
+    const emit = vi.fn();
+    await payPrepaid({
+      lines: LINES, load: () => [], save: () => {}, forget: () => {}, readStatus: async () => ok('waiting'),
+      start: async () => { leave.abort(ACCOUNT_CHANGED); return { ok: true, checkoutId: 'c1', razorpayOrderId: 'order_1', amount: 1, holdExpiresAt: new Date(Date.now() + 1_200_000).toISOString() }; },
+      confirmTotal: async () => true, open, emit, now: Date.now, clockOffset: async () => 0, signal: leave.signal, sleeper: wakingSleep,
+    });
+    expect(open).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
+  });
+});
+
+describe('page wiring (source, as in checkoutScreens.test.ts)', () => {
+  const read = (file: string) => readFileSync(path.resolve(__dirname, '../../src/pages', file), 'utf8').replace(/\r\n/g, '\n');
+  const checkout = read('Checkout.tsx');
+  const hook = read('usePrepaidCheckout.ts');
+
+  it('a failed try with the window still open does not unlock Pay', () => {
+    expect(checkout).toMatch(/const onPayEvent = [^\n]*\n[^\n]*\n    if \(e\.type !== 'error' \|\| !e\.windowOpen\) \{\n      submitLock\.current = lockHeldAfter\('error'\);\n      setSubmitting\(false\);\n    \}\n    switch/);
+  });
+
+  it('the wait gets the page\'s signal, which ends on leaving and on an account change', () => {
+    expect(checkout).toContain('signal: prepaid.here.current.signal, sleeper: wakingSleep,');
+    expect(hook).toContain('here.current.abort(ACCOUNT_CHANGED);\n    here.current = new AbortController();\n  }, [uid]);');
+    expect(hook).toContain('useEffect(() => () => here.current.abort(), []);');
+  });
+
+  it('an account change frees Pay for the new shopper, and the old payment cannot free it again', () => {
+    expect(checkout).toMatch(/if \(signal\.reason !== ACCOUNT_CHANGED\) return;\n\s+handedOver = true;\n\s+submitLock\.current = lockHeldAfter\('error'\);\n\s+setSubmitting\(false\);/);
+    expect(checkout).toContain("if (!razorpayOpen && !handedOver) submitLock.current = lockHeldAfter('error');");
   });
 });
 

@@ -89,6 +89,11 @@ export const LAST_PAYMENT_CHECK_MS = 15_000;
 export const WINDOW_CHECK_MS = 5_000;
 /** Razorpay closes its own window at `timeout`; this long after that, we do. */
 export const WINDOW_GRACE_MS = 15_000;
+/** Then how long to keep asking when the status can't be read, as on a phone that woke up before its network. */
+export const LAST_READ_RETRY_MS = 30_000;
+
+/** Why `PayDeps.signal` aborted, when another shopper (or nobody) is signed in now. */
+export const ACCOUNT_CHANGED = 'account changed';
 
 export const isSettled = (s: CheckoutStatus): s is SettledCheckout => s.order !== null;
 const blocksPaying = (p: PendingCheckout, now: number) => p.paidAt !== undefined && now - p.paidAt < PAID_WAIT_MS;
@@ -240,7 +245,7 @@ export interface PayDeps {
     checkoutId: string; razorpayOrderId: string; amount: number; timeout: number;
     onPaid(): void; onFailed(err: RazorpayFailure): void; onClosed(): void;
   }): () => void;
-  /** Aborted when the shopper leaves the page, signs out or changes account. */
+  /** Aborted when the shopper leaves the page, or with ACCOUNT_CHANGED on sign-out or account change. */
   signal: AbortSignal;
   /** wakingSleep, except in tests. */
   sleeper(stop: AbortSignal): (ms: number) => Promise<void>;
@@ -295,8 +300,11 @@ export async function readClockOffset(): Promise<number> {
 }
 
 /** The shopper tapped Pay. */
-export async function payPrepaid(d: PayDeps): Promise<void> {
-  if (!(await lastCheckoutClear(d))) return;
+export async function payPrepaid(deps: PayDeps): Promise<void> {
+  const accountChanged = () => deps.signal.reason === ACCOUNT_CHANGED;
+  // The page belongs to someone else after an account change: show them nothing of this payment.
+  const d: PayDeps = { ...deps, emit: (e) => { if (!accountChanged()) deps.emit(e); } };
+  if (!(await lastCheckoutClear(d)) || d.signal.aborted) return;
   const before = d.load().map((p) => p.checkoutId);
   const [c, offset] = await Promise.all([d.start(), d.clockOffset()]);
   if (c.ok === false) { d.emit(c.event); return; }
@@ -361,25 +369,39 @@ export async function payPrepaid(d: PayDeps): Promise<void> {
     throw e;
   }
 
-  // The fallback for callbacks that never come. Runs on after this returns.
-  const watchWindow = async () => {
-    d.signal.addEventListener('abort', stopWatch, { signal: watch.signal });
-    const read = () => d.readStatus(c.checkoutId);
-    let found = await pollCheckoutStatus(read, {
-      intervalMs: WINDOW_CHECK_MS,
-      timeoutMs: timeout * 1000 + WINDOW_GRACE_MS,
-      sleep: d.sleeper(watch.signal),
-      now: d.now,
-      shouldStop: () => watch.signal.aborted,
-    });
-    // The read that ran into the end may be from before the phone slept: ask once more.
-    if (found === 'pending') found = await pollCheckoutStatus(read, { timeoutMs: 0, shouldStop: () => watch.signal.aborted });
-    if (watch.signal.aborted || found === 'stopped') return;
+  const endWindow = () => {
     stopWatch();
     windowOver = true;
-    settled = found !== 'pending';
     try { close(); } catch { /* the result matters more than the window */ }
-    if (found !== 'pending') { d.emit({ type: 'settled', checkoutId: c.checkoutId, status: found }); return; }
+  };
+  // The fallback for callbacks that never come. Runs on after this returns.
+  const watchWindow = async () => {
+    d.signal.addEventListener('abort', () => {
+      stopWatch();
+      if (!accountChanged()) return;
+      // Nobody may pay this one while the next shopper pays theirs.
+      endWindow();
+      update({ ...pending, stage: 'closed' });
+    }, { signal: watch.signal });
+    const read = () => d.readStatus(c.checkoutId);
+    const options: PollOptions = { sleep: d.sleeper(watch.signal), now: d.now, shouldStop: () => watch.signal.aborted };
+    let found: SettledCheckout | 'unpaid' | 'pending' | 'stopped' = await pollCheckoutStatus(read, {
+      ...options, intervalMs: WINDOW_CHECK_MS, timeoutMs: timeout * 1000 + WINDOW_GRACE_MS,
+    });
+    // The read that ran into the end may be from before the phone slept, so
+    // ask again until there is an answer. An expired token that can't be
+    // renewed offline reads as signed out; a real sign-out aborts the wait.
+    if (found === 'pending') {
+      found = await pollUntil(async () => {
+        const r = await read();
+        if (r.kind === 'unavailable' || r.kind === 'signed_out') return null;
+        return r.kind === 'ok' && isSettled(r.status) ? r.status : 'unpaid' as const;
+      }, { ...options, timeoutMs: LAST_READ_RETRY_MS });
+    }
+    if (watch.signal.aborted || found === 'stopped') return;
+    settled = typeof found === 'object';
+    endWindow();
+    if (typeof found === 'object') { d.emit({ type: 'settled', checkoutId: c.checkoutId, status: found }); return; }
     update({ ...pending, stage: 'closed' });
     if (!waitingForPaid(d, [c.checkoutId])) notPaid('timed_out');
   };

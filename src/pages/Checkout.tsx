@@ -18,7 +18,7 @@ import { checkDelivery, pinProblem, rememberPincode, type DeliveryCheck } from '
 import { fetchCodEnabled, refuseCodOrder, showCodPayment } from '../lib/codGate';
 import { summarizeCart } from '../lib/cartSummary';
 import { agreePrices, applyChanges, refusedChanges, stockChanges, takePaid, type LineChange } from '../lib/cartCheck';
-import { lastCheckoutClear, payPrepaid, PAYMENT_START_FAILED_MESSAGE, readCheckoutStatus, readClockOffset, startCheckout, wakingSleep, type PayDeps, type PayEvent } from '../lib/prepaidCheckout';
+import { ACCOUNT_CHANGED, lastCheckoutClear, payPrepaid, PAYMENT_START_FAILED_MESSAGE, readCheckoutStatus, readClockOffset, startCheckout, wakingSleep, type PayDeps, type PayEvent } from '../lib/prepaidCheckout';
 import {
   attemptForCart, attemptSignature, classifyPaymentFailure, confirmingTimeoutMs, isCheckoutExpired,
   lockHeldAfter, outcomeOnDismiss, PAYMENT_WINDOW_CLOSED_MESSAGE, CHECKOUT_EXPIRED_MESSAGE, ORDER_CHANGED_MESSAGE, PAYMENT_WINDOW_ENDED_MESSAGE, checkoutPaymentError,
@@ -419,6 +419,8 @@ export const Checkout = () => {
     if (!claim.started) return;
     submitLock.current = claim.held;
     let razorpayOpen = false;
+    /** Another shopper signed in during this payment: the lock and the page are theirs now. */
+    let handedOver = false;
     try {
       setError(null);
       setRetryLabel(undefined);
@@ -519,6 +521,17 @@ export const Checkout = () => {
       // as that order. Any other online payment makes no order until it succeeds.
       const unpaidOrder = Boolean(attempt.current.orderId) && attempt.current.signature === sig;
       if (paymentMethod === 'prepaid' && !unpaidOrder) {
+        const { signal } = last;
+        if (signal.aborted) { setSubmitting(false); return; }
+        signal.addEventListener('abort', () => {
+          if (signal.reason !== ACCOUNT_CHANGED) return;
+          handedOver = true;
+          submitLock.current = lockHeldAfter('error');
+          setSubmitting(false);
+          setTotalAsk(null);
+          setError(null);
+          setRetryLabel(undefined);
+        }, { once: true });
         if (attempt.current.orderId) freshAttempt();
         const lines = items.map((it) => ({ variantId: it.sizeId, qty: it.quantity }));
         await payPrepaid({
@@ -547,7 +560,7 @@ export const Checkout = () => {
             razorpayOpen = true;
             return () => rzp.close();
           },
-        }).catch(() => onPayEvent({ type: 'error', message: PAYMENT_START_FAILED_MESSAGE, retry: 'Try again' }));
+        }).catch(() => { if (!handedOver) onPayEvent({ type: 'error', message: PAYMENT_START_FAILED_MESSAGE, retry: 'Try again' }); });
         return;
       }
       // Someone whose online payment went through must not place this again as COD.
@@ -713,7 +726,7 @@ export const Checkout = () => {
         setSubmitting(false);
       }
     } finally {
-      if (!razorpayOpen) submitLock.current = lockHeldAfter('error');
+      if (!razorpayOpen && !handedOver) submitLock.current = lockHeldAfter('error');
     }
   };
 
