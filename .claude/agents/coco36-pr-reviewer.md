@@ -24,7 +24,7 @@ You are an independent reviewer. You did NOT write this code. Assume nothing the
 5. **Tests.** A failing test exists for the bug, and the red then green commits are real (check `git log`). No existing test was weakened, skipped or deleted.
 6. **Verification.** Run the test, typecheck, lint and build commands yourself, and quote the tails with counts. Run `gh pr checks` and quote it.
 7. **Skills log.** The PR body has a `## Skills used` table. For each row, check that the claimed change is really in the diff. Flag any row that says "nothing found" without a reason, or any required skill that is missing.
-8. **Content rules** (storefront or customer-facing text): no employer, US, immigration or Vizag mentions (except the /terms address), no FSSAI or repack claims, Dutch-process cocoa only.
+8. **Content rules** (storefront or customer-facing text): no employer, US, immigration, Vizag or Visakhapatnam mentions (except the registered office on /terms, /privacy, /contact, in the legal footer and on tax documents), no FSSAI logo, badge or claim (the licence number as text with the seller's statutory details is allowed), no repack claims, Dutch-process cocoa only.
 
 ## Output
 Lead with a verdict: **PASS**, **PASS WITH NOTES**, or **FAIL**. Then:
