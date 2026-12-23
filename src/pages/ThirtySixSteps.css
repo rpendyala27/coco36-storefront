@@ -1,9 +1,10 @@
-/* 36 Steps page. The hero is a player: a ring of pictures, one per step, that
-   goes round at one slow speed and never stops by itself (Rohan asked for a
-   continuous, closed loop, 23 Dec 2026). It can be paused, and moved with its
-   slider, and it holds while it is off screen. With reduced motion nothing
-   here moves: the steps change in place and the player starts paused.
-   Transform, opacity and clip-path only; nothing follows the scroll. */
+/* 36 Steps page. The hero is a player: a wheel with a picture for each step
+   on its rim, turning at one slow speed, and it never stops by itself (Rohan
+   asked for a continuous, closed loop, "like wheel", 23 Dec 2026). It can be
+   paused, and moved with its slider, and it holds while it is off screen.
+   With reduced motion nothing here moves: the steps change in place and the
+   player starts paused. Transform, opacity and clip-path only; nothing
+   follows the scroll. */
 
 /* Hero entrance: heading, lede, then the player. Once per load. */
 @keyframes steps-rise {
@@ -14,34 +15,69 @@
   from { opacity: 0; transform: translateX(16px); }
 }
 
-/* The strip of pictures. --tile is a picture's width as a share of the stage
-   (%). The strip is a ring laid flat: step 36 again before step 01, and steps
-   01 and 02 again after step 36, so where it closes there is no seam. */
+/* The wheel. The stage is a window on its upper half: the picture at the top
+   stands upright and its neighbours lean away down either side. --tile is a
+   picture's width, and also the wheel's radius, as a share of the stage's
+   width (cqw); --deep is how much of the radius shows under the top of the
+   rim. There are six places round the rim, 60 degrees apart, so the six
+   steps of a phase are one turn and 36 steps are six turns: a lap ends where
+   it began, and no picture is drawn twice.
+   A phone shows the top picture large on the wheel's crown, and its
+   neighbours as they come up and go down at the sides; a wider stage shows
+   the half wheel with all three. */
 .steps-stage {
-  --tile: 72;
+  container-type: inline-size;
+  --tile: 54;
+  --deep: 0.55;
   /* A picture starts to move just after its turn begins. */
   --t: 200ms;
-  /* The neighbours fade out toward the edges instead of being cut off. */
-  mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent);
+  /* A picture's ground is 0.65 of its width below its top. */
+  aspect-ratio: 100 / calc(var(--tile) * (0.65 + var(--deep)));
+  /* The wheel and its riders fade out to the sides and downward instead of being cut off. */
+  mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent), linear-gradient(#000 80%, transparent);
+  mask-composite: intersect;
 }
-@media (min-width: 768px) { .steps-stage { --tile: 44; } }
-@media (min-width: 1024px) { .steps-stage { --tile: 56; } }
-.steps-tile { flex-basis: calc(var(--tile) * 1%); }
+@media (min-width: 768px) { .steps-stage { --tile: 32; --deep: 0.9; } }
+@media (min-width: 1024px) { .steps-stage { --tile: 42; --deep: 0.85; } }
+/* A point at the wheel's centre: one radius under the top picture's ground. Everything on the wheel is placed from it. */
+.steps-wheel {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--tile) * 1.65cqw);
+  width: 0;
+  height: 0;
+  /* Standing still (reduced motion): step --p is at the top. */
+  transform: rotate(calc(var(--p) * -60deg));
+}
+.steps-face {
+  position: absolute;
+  left: calc(var(--tile) * -1cqw);
+  top: calc(var(--tile) * -1cqw);
+  width: calc(var(--tile) * 2cqw);
+  height: calc(var(--tile) * 2cqw);
+  overflow: visible;
+}
+/* A picture is put with the middle of its ground (78 of 100 down it) on the
+   wheel's centre, pushed out to the rim, and turned to its place, --a of six. */
+.steps-tile {
+  position: absolute;
+  left: calc(var(--tile) * -0.5cqw);
+  top: calc(var(--tile) * -0.65cqw);
+  width: calc(var(--tile) * 1cqw);
+  transform-origin: 50% 78%;
+  transform: rotate(calc(var(--a) * 60deg)) translateY(calc(var(--tile) * -1cqw));
+}
 .steps-tile[data-near="false"] { visibility: hidden; }
-/* Standing still (reduced motion): step --p is at the middle. The first
-   picture in the strip is the copy of step 36, hence the + 1. */
-.steps-strip { transform: translateX(calc((50 - var(--tile) / 2 - (var(--p) + 1) * var(--tile)) * 1%)); }
-/* One lap, 36 pictures long. A step's turn starts with its picture half a
-   picture short of the middle and ends with it half a picture past: the lap
-   runs from the start of step 01's turn to the same place on its copy. */
-@keyframes steps-ring {
-  from { transform: translateX(calc((50 - var(--tile)) * 1%)); }
-  to { transform: translateX(calc((50 - var(--tile) * 37) * 1%)); }
+/* One lap: six turns. A step's turn starts with its picture half a place short
+   of the top (30 degrees) and ends with it half a place past. */
+@keyframes steps-wheel {
+  from { transform: rotate(30deg); }
+  to { transform: rotate(-2130deg); }
 }
 
 /* The slider. The input is a real one, for touch, keys and screen readers, but
    it is drawn clear: the bar and the knob under it are ours, and they run on
-   the same clock as the ring. --at is how far round the lap it is, 0 to 1,
+   the same clock as the wheel. --at is how far round the lap it is, 0 to 1,
    used when nothing is moving. The knob's box is 20px wide, and the bar is
    inset by half of that, so the knob we draw sits under the finger. */
 .steps-seek {
@@ -77,12 +113,12 @@
   .steps-slide {
     animation: steps-slide 350ms var(--ease-out-strong) backwards;
   }
-  /* The ring, and the slider's bar and knob: three animations of one length,
+  /* The wheel, and the slider's bar and knob: three animations of one length,
      started together, so they are one clock. The page reads it and sets it. */
-  .steps-strip { animation: steps-ring calc(var(--step, 5000ms) * 36) linear infinite; }
+  .steps-wheel { animation: steps-wheel calc(var(--step, 5000ms) * 36) linear infinite; }
   .steps-lap-fill { animation: steps-lap-fill calc(var(--step, 5000ms) * 36) linear infinite; }
   .steps-lap-knob { animation: steps-lap-knob calc(var(--step, 5000ms) * 36) linear infinite; }
-  [data-playing="false"] .steps-strip,
+  [data-playing="false"] .steps-wheel,
   [data-playing="false"] .steps-lap-fill,
   [data-playing="false"] .steps-lap-knob { animation-play-state: paused; }
 

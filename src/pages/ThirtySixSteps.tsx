@@ -3,16 +3,16 @@ import { Link, useLocation } from 'react-router-dom';
 import { ArrowDown, ArrowRight, ChefHat, ChevronDown, Factory, Pause, Play, Sprout, Truck } from 'lucide-react';
 import { ACTORS, PHASES, type Step, type StepActor } from '../data/thirtySixSteps';
 import { Coco36Seal } from '../components/Coco36Seal';
-import { PhaseScene, StepScene } from '../components/ThirtySixScenes';
+import { PhaseScene, StepScene, WheelFace } from '../components/ThirtySixScenes';
 import './ThirtySixSteps.css';
 
 /**
- * The 36 Steps page. The hero is a player: one picture per step, on a ring that
- * goes round at one slow speed, with the words of the step at the middle beside
- * it like a slide. It never stops by itself (Rohan, 23 Dec 2026: "continuous
- * flow … like a closed loop"): it has a pause button and a slider, holds while
- * it is off screen, and starts paused for a reader who has asked for less
- * motion.
+ * The 36 Steps page. The hero is a player: one picture per step, riding a
+ * wheel that turns at one slow speed, with the words of the step at the top
+ * beside it like a slide. It never stops by itself (Rohan, 23 Dec 2026:
+ * "continuous flow … like a closed loop", "a circular motion like wheel"): it
+ * has a pause button and a slider, holds while it is off screen, and starts
+ * paused for a reader who has asked for less motion.
  *
  * The pictures tell it; the words are the "know more". Every step is still in
  * the markup, word for word, in a block per phase under the player that opens
@@ -32,12 +32,11 @@ const PAGE_X = 'px-5 md:px-12 lg:px-20';
 /** How long a step's turn at the middle lasts, in ms (--step in the CSS). A lap is 36 of them. */
 const STEP_MS = 5000;
 const LAP_MS = STEPS.length * STEP_MS;
-/** How long the ring takes to bring a step in when a key asks for it. */
+/** How long the wheel takes to bring a step up when a key asks for it. */
 const SEEK_MS = 500;
-// The ring laid flat: step 36 again before step 01, and steps 01 and 02 again
-// after step 36, so the strip can go round and start over with no seam.
-const RING = [STEPS[STEPS.length - 1], ...STEPS, STEPS[0], STEPS[1]];
-/** How far round the ring a step is from the one at the middle: under 0 it is behind, over 0 ahead. */
+/** Places round the wheel's rim. Six, so the six steps of a phase are one turn and a lap of 36 steps ends where it began. */
+const PLACES = 6;
+/** How far round a step is from the one at the top: under 0 it is behind, over 0 ahead. */
 const ahead = (step: Step, index: number) => ((step.number - 1 - index + 54) % 36) - 18;
 
 const ICONS = { grower: Sprout, maker: Factory, courier: Truck, you: ChefHat };
@@ -76,17 +75,17 @@ function openPhase(id: string) {
 const delay = (ms: number) => ({ '--d': `${ms}ms` }) as React.CSSProperties;
 
 /**
- * The player. The ring of pictures is decoration (the slide says each step in
+ * The player. The wheel of pictures is decoration (the slide says each step in
  * words), so it is kept from assistive tech; the slide is announced only while
  * the player is paused, so a screen reader is not talked over every few seconds.
  *
- * The ring is one CSS animation, a lap long, and the slider's bar and knob are
- * two more of the same length: together they are the player's clock. React
- * holds only which step is at the middle, read from that clock when a step's
- * turn ends; nothing is set from script frame by frame while it plays.
+ * The wheel's turning is one CSS animation, a lap long, and the slider's bar
+ * and knob are two more of the same length: together they are the player's
+ * clock. React holds only which step is at the top, read from that clock when
+ * a step's turn ends; nothing is set from script frame by frame while it plays.
  */
 function Player() {
-  const [index, setIndex] = useState(0);       // the step at the middle
+  const [index, setIndex] = useState(0);       // the step at the top
   const [wanted, setWanted] = useState(false); // the reader's choice: play or pause
   const [seen, setSeen] = useState(true);      // on screen, in a tab that is showing
   const [held, setHeld] = useState(false);     // a finger or the mouse is on the slider
@@ -115,12 +114,12 @@ function Player() {
 
   /** The clock's three animations. None when the reader has asked for less motion. */
   const clocks = () => (player.current?.getAnimations({ subtree: true }) ?? [])
-    .filter((a) => /^steps-(ring|lap)/.test((a as CSSAnimation).animationName ?? ''));
+    .filter((a) => /^steps-(wheel|lap)/.test((a as CSSAnimation).animationName ?? ''));
   const setTime = (time: number) => {
     for (const a of clocks()) a.currentTime = ((time % LAP_MS) + LAP_MS) % LAP_MS;
   };
 
-  // Keeps the words in step with the ring: reads the clock now, and again just after each step's turn ends.
+  // Keeps the words in step with the wheel: reads the clock now, and again just after each step's turn ends.
   useEffect(() => {
     const clock = clocks()[0];
     if (!clock) {
@@ -145,7 +144,7 @@ function Player() {
     if (!held && slider.current) slider.current.value = String(index);
   }, [index, held]);
 
-  /** Brings a step to the start of its turn: the ring travels there if it is close, and cuts to it if not. */
+  /** Brings a step to the start of its turn: the wheel turns there if it is close, and cuts to it if not. */
   const go = (to: number) => {
     const target = (to + STEPS.length) % STEPS.length; // after step 36 comes step 01 again
     setIndex(target);
@@ -154,7 +153,7 @@ function Player() {
     cancelAnimationFrame(seeking.current);
     seeking.current = 0;
     const from = Number(clock.currentTime ?? 0) % LAP_MS;
-    // Just inside the step's turn, by the short way round the ring.
+    // Just inside the step's turn, by the short way round.
     let by = (target * STEP_MS + 30 - from + LAP_MS) % LAP_MS;
     if (by > LAP_MS / 2) by -= LAP_MS;
     if (Math.abs(by) > 2 * STEP_MS) {
@@ -173,7 +172,7 @@ function Player() {
     seeking.current = requestAnimationFrame(frame);
   };
 
-  // A drag moves the ring with the finger; the ring waits until it lets go.
+  // A drag turns the wheel with the finger; the wheel waits until it lets go.
   const hold = () => {
     setHeld(true);
     const release = () => {
@@ -185,7 +184,7 @@ function Player() {
     window.addEventListener('pointercancel', release);
   };
   const scrub = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const at = Number(e.target.value); // steps round the ring, 0 to just under 36
+    const at = Number(e.target.value); // steps round the lap, 0 to just under 36
     cancelAnimationFrame(seeking.current);
     seeking.current = 0;
     setTime(at * STEP_MS);
@@ -219,16 +218,22 @@ function Player() {
     >
       {/* The picture with its slider under it, like a video; the words beside it, or under it on a narrow screen. */}
       <div className="lg:col-span-7">
-        <div ref={stage} aria-hidden="true" className="steps-stage overflow-hidden">
-          <div className="steps-strip flex" style={{ '--p': index } as React.CSSProperties}>
-            {RING.map((s, k) => {
+        <div ref={stage} aria-hidden="true" className="steps-stage relative overflow-hidden">
+          <div className="steps-wheel" style={{ '--p': index } as React.CSSProperties}>
+            <WheelFace />
+            {STEPS.map((s) => {
               const off = ahead(s, index);
               return (
-                // Only the pictures at or near the middle can be seen: the rest are left unpainted, with nothing waiting to move.
-                <div key={k} data-near={Math.abs(off) <= 3} className={`steps-tile shrink-0 transition-opacity duration-700 ${off === 0 ? '' : 'opacity-40'}`}>
-                  {/* Keyed by its turn, so a picture starts afresh each time it comes to the middle. */}
+                // --a is the step's place on the rim. Six steps share each place, so only the five nearest the top are painted (no two of them share one); the rest have nothing waiting to move.
+                <div
+                  key={s.number}
+                  data-near={Math.abs(off) <= 2}
+                  className={`steps-tile transition-opacity duration-700 ${off === 0 ? '' : 'opacity-40'}`}
+                  style={{ '--a': (s.number - 1) % PLACES } as React.CSSProperties}
+                >
+                  {/* Keyed by its turn, so a picture starts afresh each time it comes to the top. */}
                   <div key={off === 0 ? 'on' : 'off'} data-scene={off === 0 ? 'play' : off < 0 ? 'done' : 'wait'}>
-                    <StepScene n={s.number} />
+                    <StepScene n={s.number} onWheel />
                   </div>
                 </div>
               );

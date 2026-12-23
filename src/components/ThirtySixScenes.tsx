@@ -777,13 +777,34 @@ const SCENES: Record<string, React.ReactNode> = {
  * One step's picture, for the player. The thread runs edge to edge under it, so
  * the pictures join into one line; the ink and the lot arrive as it is played.
  */
-export const StepScene: React.FC<{ n: number }> = ({ n }: { n: number }) => (
+export const StepScene: React.FC<{ n: number; onWheel?: boolean }> = ({ n, onWheel = false }: { n: number; onWheel?: boolean }) => (
   <svg viewBox="0 0 120 100" className={`${DRAWN} h-auto w-full`}>
     <path d="M0 78 H120" className="stroke-brand-forest-deep/25" />
     {STEP_SCENES[n]}
-    <path d="M0 91 H120" className="stroke-brand-leaf/30" />
-    <Move k="draw" className={LEAF}><path d="M0 91 H120" /></Move>
+    {/* The lot's line. On the wheel it is the wheel's own ring, so the picture leaves it out. */}
+    {onWheel ? null : (
+      <>
+        <path d="M0 91 H120" className="stroke-brand-leaf/30" />
+        <Move k="draw" className={LEAF}><path d="M0 91 H120" /></Move>
+      </>
+    )}
     <Move k="pop" d={200}><Lot cx={60} cy={91} r={4.5} /></Move>
+  </svg>
+);
+
+/**
+ * The wheel the step pictures ride, in a picture's own units: a picture is 120
+ * wide and so is the wheel's radius. A picture's ground (y 78) touches the rim,
+ * and its lot (y 91) sits on the ring 13 inside it.
+ */
+export const WheelFace: React.FC = () => (
+  <svg viewBox="-120 -120 240 240" className={`${DRAWN} steps-face`}>
+    <circle r="120" className="fill-white/60 stroke-brand-forest-deep/25" />
+    {/* A spoke to each of the six places. */}
+    {[0, 60, 120].map((a) => (
+      <path key={a} d="M0 -107 V107" transform={`rotate(${a})`} className="stroke-brand-forest-deep/15" />
+    ))}
+    <circle r="107" className="stroke-brand-leaf/40" />
   </svg>
 );
 
