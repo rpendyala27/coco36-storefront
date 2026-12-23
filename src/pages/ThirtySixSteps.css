@@ -1,16 +1,65 @@
-/* 36 Steps page. Motion here plays once (the hero on load, each phase scene
-   when it comes into view) or marks how far you have read (the thread's ink);
-   nothing loops. With reduced motion everything is drawn in its finished
-   state. Transform, opacity and clip-path only. */
+/* 36 Steps page. The hero is a player: a ring of pictures, one per step, that
+   goes round at one slow speed and never stops by itself (Rohan asked for a
+   continuous, closed loop, 23 Dec 2026). It can be paused, and moved with its
+   slider, and it holds while it is off screen. With reduced motion nothing
+   here moves: the steps change in place and the player starts paused.
+   Transform, opacity and clip-path only; nothing follows the scroll. */
 
-/* Hero entrance: heading, lede, then the five hands left to right. Once per load. */
+/* Hero entrance: heading, lede, then the player. Once per load. */
 @keyframes steps-rise {
   from { opacity: 0; transform: translateY(12px); }
 }
-/* The hero's thread runs out from hand to hand. */
-@keyframes steps-run { from { transform: scaleX(0); } }
+/* The words for a step arrive like a slide. */
+@keyframes steps-slide {
+  from { opacity: 0; transform: translateX(16px); }
+}
 
-@keyframes steps-ink { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0); } }
+/* The strip of pictures. --tile is a picture's width as a share of the stage
+   (%). The strip is a ring laid flat: step 36 again before step 01, and steps
+   01 and 02 again after step 36, so where it closes there is no seam. */
+.steps-stage {
+  --tile: 72;
+  /* A picture starts to move just after its turn begins. */
+  --t: 200ms;
+  /* The neighbours fade out toward the edges instead of being cut off. */
+  mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent);
+}
+@media (min-width: 768px) { .steps-stage { --tile: 44; } }
+@media (min-width: 1024px) { .steps-stage { --tile: 56; } }
+.steps-tile { flex-basis: calc(var(--tile) * 1%); }
+.steps-tile[data-near="false"] { visibility: hidden; }
+/* Standing still (reduced motion): step --p is at the middle. The first
+   picture in the strip is the copy of step 36, hence the + 1. */
+.steps-strip { transform: translateX(calc((50 - var(--tile) / 2 - (var(--p) + 1) * var(--tile)) * 1%)); }
+/* One lap, 36 pictures long. A step's turn starts with its picture half a
+   picture short of the middle and ends with it half a picture past: the lap
+   runs from the start of step 01's turn to the same place on its copy. */
+@keyframes steps-ring {
+  from { transform: translateX(calc((50 - var(--tile)) * 1%)); }
+  to { transform: translateX(calc((50 - var(--tile) * 37) * 1%)); }
+}
+
+/* The slider. The input is a real one, for touch, keys and screen readers, but
+   it is drawn clear: the bar and the knob under it are ours, and they run on
+   the same clock as the ring. --at is how far round the lap it is, 0 to 1,
+   used when nothing is moving. The knob's box is 20px wide, and the bar is
+   inset by half of that, so the knob we draw sits under the finger. */
+.steps-seek {
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+  margin: 0;
+  touch-action: pan-y;
+}
+.steps-seek::-webkit-slider-runnable-track { height: 100%; background: transparent; }
+.steps-seek::-webkit-slider-thumb { appearance: none; width: 20px; height: 100%; background: transparent; }
+.steps-seek::-moz-range-track { height: 100%; background: transparent; }
+.steps-seek::-moz-range-thumb { width: 20px; height: 100%; border: 0; background: transparent; }
+.steps-lap-fill { transform-origin: 0 50%; transform: scaleX(var(--at)); }
+.steps-lap-knob { transform: translateX(calc(var(--at) * 100%)); }
+@keyframes steps-lap-fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes steps-lap-knob { from { transform: translateX(0); } to { transform: translateX(100%); } }
+
 /* Outset by 4px so a stroke's round cap is never trimmed. */
 @keyframes sc-draw   { from { clip-path: inset(-4px 100% -4px -4px); } to { clip-path: inset(-4px); } }
 @keyframes sc-grow   { from { transform: scaleY(0.2); } }
@@ -25,18 +74,23 @@
   .steps-rise {
     animation: steps-rise 500ms var(--ease-out-strong) var(--d, 0ms) backwards;
   }
-  /* Linear, and each hand's piece starts as the one before it ends, so the
-     five pieces read as one line drawn at one speed. */
-  .steps-run {
-    animation: steps-run 200ms linear var(--d, 0ms) backwards;
-    transform-origin: 0 50%;
+  .steps-slide {
+    animation: steps-slide 350ms var(--ease-out-strong) backwards;
   }
+  /* The ring, and the slider's bar and knob: three animations of one length,
+     started together, so they are one clock. The page reads it and sets it. */
+  .steps-strip { animation: steps-ring calc(var(--step, 5000ms) * 36) linear infinite; }
+  .steps-lap-fill { animation: steps-lap-fill calc(var(--step, 5000ms) * 36) linear infinite; }
+  .steps-lap-knob { animation: steps-lap-knob calc(var(--step, 5000ms) * 36) linear infinite; }
+  [data-playing="false"] .steps-strip,
+  [data-playing="false"] .steps-lap-fill,
+  [data-playing="false"] .steps-lap-knob { animation-play-state: paused; }
 
-  /* Each piece of a drawing moves once. --d is its delay. */
+  /* Each piece of a drawing moves once. --d is its delay; --t is added to it. */
   .sc {
     animation-duration: 600ms;
     animation-timing-function: var(--ease-out-strong);
-    animation-delay: var(--d, 0ms);
+    animation-delay: calc(var(--t, 0ms) + var(--d, 0ms));
     animation-fill-mode: backwards;
     transform-box: fill-box;
     transform-origin: 50% 100%;
@@ -49,23 +103,9 @@
   .sc-tilt  { animation-name: sc-tilt; }
   .sc-turn  { animation-name: sc-turn; animation-duration: 900ms; transform-origin: 50% 50%; }
   .sc-pop   { animation-name: sc-pop; animation-duration: 400ms; transform-origin: 50% 50%; }
-  /* A phase scene is held at its first frame until it is in view (PhaseScene
-     sets data-scene). It runs on the clock, not the scroll wheel, so it moves
-     the same however you scroll. */
+  /* A drawing is held at its first frame until its turn, one already passed is
+     simply shown finished, and one too far off to be seen has nothing waiting. */
   [data-scene="wait"] .sc { animation-play-state: paused; }
-}
-
-@supports (animation-timeline: view()) {
-  @media (prefers-reduced-motion: no-preference) {
-    /* The thread inks in as it crosses a line 45% down the viewport
-       (READING_LINE in ThirtySixSteps.tsx): the insets shrink the timeline's
-       window to that line, so progress is how far the row has passed it. This
-       one does follow the scroll: it shows how far you have read. */
-    .steps-ink {
-      animation: steps-ink linear both;
-      animation-timeline: view(block 45% 55%);
-      /* Firefox needs a duration; a scroll timeline ignores its value. */
-      animation-duration: 1ms;
-    }
-  }
+  [data-near="false"] .sc,
+  [data-scene="done"] .sc { animation: none; }
 }

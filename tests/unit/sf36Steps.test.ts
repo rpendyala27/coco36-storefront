@@ -187,12 +187,25 @@ describe('SF-36STEPS: page structure', () => {
     for (const ol of lists) expect(ol.match(/<h3/g)).toHaveLength(6);
   });
 
-  it('no step is hidden until hover, tap or script', () => {
+  // Rohan, 23 Dec 2026: the motion tells the story and the words are the "know
+  // more". Every step stays on the page in words, in a block per phase that is
+  // closed at first and opens with a tap or the keyboard, without script.
+  it('keeps every step in words under Know more: one closed block per phase', () => {
     expect(page).not.toMatch(/opacity-0|opacity:\s*0|\shidden=""|display:\s*none/);
-    const read = withoutHidden(page);
-    for (const p of APPROVED) for (const [n, title, description] of p.steps) {
-      expect(read, `step ${n} title`).toContain(`>${reactText(title)}</h3>`);
-      expect(read, `step ${n} description`).toContain(`>${reactText(description)}</p>`);
+    const blocks = [...page.matchAll(/<details([^>]*)>([\s\S]*?)<\/details>/g)];
+    expect(blocks).toHaveLength(6);
+    for (const [i, p] of APPROVED.entries()) {
+      const [, attrs, body] = blocks[i];
+      expect(attrs, p.id).toContain(`id="${p.id}"`);
+      expect(attrs, `${p.id} starts closed`).not.toMatch(/\sopen(=|\s|$)/);
+      const summary = body.match(/<summary[^>]*>([\s\S]*?)<\/summary>/)?.[1] ?? '';
+      expect(plain(withoutHidden(summary)), p.id).toContain(`Phase ${p.numeral}: ${p.title}`);
+      expect(summary, p.id).toContain(`Steps ${p.range}`);
+      const read = withoutHidden(body);
+      for (const [n, title, description] of p.steps) {
+        expect(read, `step ${n} title`).toContain(`>${reactText(title)}</h3>`);
+        expect(read, `step ${n} description`).toContain(`>${reactText(description)}</p>`);
+      }
     }
   });
 
@@ -204,19 +217,52 @@ describe('SF-36STEPS: page structure', () => {
     expect(new Set(scenes).size).toBe(6);
   });
 
-  it('the hero draws the five hands in lane order, each one the switch for its steps', () => {
-    const hero = page.slice(0, page.indexOf('<nav'));
-    const hands = [...hero.matchAll(/<button[^>]*aria-pressed="false"[^>]*>([\s\S]*?)<\/button>/g)].map((m) => m[1]);
-    const words = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
-    // What a screen reader gets: the lane and how many of the 36 steps are its own.
-    expect(hands.map((h) => words(withoutHidden(h)))).toEqual(['Grower 4 steps', 'Maker 13 steps', 'COCO36 18 steps', 'Courier 1 step', 'You 2 steps']);
-    const drawings = hands.map((h) => h.match(/<svg viewBox="0 0 200 150"[^>]*>([\s\S]*?)<\/svg>/)?.[1] ?? '');
-    for (const [i, drawing] of drawings.entries()) {
-      expect(drawing, `hand ${i + 1} is drawn`).toMatch(/<(path|circle|rect)\b/);
-      expect(drawing, `hand ${i + 1} holds the lot`).toContain('data-lot');
-      expect(withoutHidden(hands[i]), `hand ${i + 1} drawing is decorative`).not.toContain('<svg viewBox="0 0 200 150"');
+  // Rohan, 23 Dec 2026: "I want continuous flow and can It be circular like a
+  // closed loop feel?" The strip is a ring: step 36 comes round into step 01.
+  it('the hero plays the 36 steps as a ring: a picture for each, step 36 leading into step 01', () => {
+    const hero = page.slice(0, page.indexOf('id="know-more"'));
+    const tiles = [...hero.matchAll(/<div[^>]*data-scene="(play|wait|done)"[^>]*><svg viewBox="0 0 120 100"[^>]*>([\s\S]*?)<\/svg>/g)];
+    // Step 36 again before step 01, and steps 01 and 02 again after step 36: no seam where the ring closes.
+    expect(tiles).toHaveLength(39);
+    const pictures = tiles.map((m) => m[2]);
+    const ring = pictures.slice(1, 37);
+    for (const [i, picture] of ring.entries()) {
+      expect(picture, `step ${i + 1} is drawn`).toMatch(/<(path|circle|rect)\b/);
+      // The leaf-green dot is the lot, on the thread that runs through every picture.
+      expect(picture, `step ${i + 1} shows the lot`).toContain('data-lot');
     }
-    expect(new Set(drawings).size).toBe(5);
+    expect(new Set(ring).size).toBe(36);
+    expect(pictures[0]).toBe(ring[35]);
+    expect(pictures.slice(37)).toEqual(ring.slice(0, 2));
+    // Step 01 is playing, and so is its copy; what is ahead waits, and what is behind (the end of the last lap) is finished.
+    const states = tiles.map((m) => m[1]);
+    expect(states.slice(0, 4)).toEqual(['done', 'play', 'wait', 'wait']);
+    expect(states.slice(35)).toEqual(['done', 'done', 'play', 'wait']);
+    expect(withoutHidden(hero), 'the pictures are decorative').not.toContain('<svg viewBox="0 0 120 100"');
+  });
+
+  it('the slide under the picture says the step in words, with a pause button and one slider through all 36 steps', () => {
+    const raw = page.slice(0, page.indexOf('id="know-more"'));
+    const hero = withoutHidden(raw);
+    const [n, title, description] = APPROVED[0].steps[0];
+    const words = plain(hero);
+    expect(words).toContain(`Phase ${APPROVED[0].numeral} · ${APPROVED[0].title}`);
+    expect(hero).toContain(`>${pad(n)}<`);
+    expect(words).toContain(title);
+    expect(words).toContain(description);
+    expect(words).toContain('Done by COCO36');
+    // It moves by itself, so it can be paused. It waits for the page to start it: a reader who asked for less motion gets it paused.
+    expect(hero.match(/<button/g)).toHaveLength(1);
+    expect(hero).toMatch(/<button[^>]*aria-label="Play"/);
+    // Rohan, 23 Dec 2026: a smooth slider instead of back, play and forward. A real one, so keys and screen readers work it.
+    const slider = hero.match(/<input[^>]*>/g) ?? [];
+    expect(slider).toHaveLength(1);
+    expect(slider[0]).toContain('type="range"');
+    expect(slider[0]).toContain('aria-label="Step"');
+    expect(slider[0]).toContain(`aria-valuetext="${n} of 36: ${title}"`);
+    // The six phases are marked along it.
+    for (const p of APPROVED) expect(raw, p.numeral).toContain(`>${p.numeral}</span>`);
+    expect(hero).toMatch(/<a[^>]*href="#origin"[^>]*>Know more/);
   });
 
   it('every phase scene shows the lot', () => {
@@ -225,22 +271,28 @@ describe('SF-36STEPS: page structure', () => {
     for (const [i, scene] of scenes.entries()) expect(scene, `scene ${i + 1}`).toContain('data-lot');
   });
 
-  it('scene motion plays once in view instead of following the scroll, and the pinned nav has no backdrop blur', () => {
+  it('no motion follows the scroll, a picture moves only when it is played, and nothing blurs', () => {
     const css = readFileSync(path.resolve(__dirname, '../../src/pages/ThirtySixSteps.css'), 'utf8');
-    // Only the thread's ink is tied to scroll position: it marks how far you have read.
-    expect(css.match(/animation-timeline/g)).toHaveLength(2); // the @supports test and .steps-ink
+    expect(css).not.toContain('animation-timeline');
     expect(css).not.toContain('view-timeline');
     expect(css).toMatch(/\[data-scene=(["']?)wait\1\] \.sc\s*\{\s*animation-play-state:\s*paused/);
+    expect(css).toMatch(/\[data-scene=(["']?)done\1\] \.sc\s*\{\s*animation:\s*none/);
+    // The ring goes round at one speed, without end, until it is paused; pause holds the slider's knob with it.
+    expect(css).toMatch(/\.steps-strip\s*\{[^}]*animation:\s*steps-ring[^;]*linear[^;]*infinite/);
+    expect(css).toMatch(/\[data-playing=(["']?)false\1\] \.steps-strip[^{]*\{\s*animation-play-state:\s*paused/);
+    expect(css).toMatch(/\[data-playing=(["']?)false\1\] \.steps-lap-knob[^{]*\{\s*animation-play-state:\s*paused/);
     expect(page).not.toContain('backdrop-blur');
   });
 
   it('names who does each step in words, not by position alone', () => {
     const names: Record<string, string> = { grower: 'Grower', maker: 'Maker', coco36: 'COCO36', courier: 'Courier', you: 'You' };
     const order = ['grower', 'maker', 'coco36', 'courier', 'you'];
+    const rows = Object.fromEntries([...page.matchAll(/<li[^>]*data-step="(\d+)"[^>]*>([\s\S]*?)<\/li>/g)].map((m) => [m[1], m[2]]));
+    expect(Object.keys(rows)).toHaveLength(36);
     for (const p of APPROVED) for (const [n, , description] of p.steps) {
       const label = [...DONE_BY[n]].sort((a, b) => order.indexOf(a) - order.indexOf(b)).map((a) => names[a]).join(' / ');
-      const after = page.slice(page.indexOf(reactText(description)));
-      expect(plain(after.slice(0, after.indexOf('</li>'))), `step ${n}`).toContain(`Done by ${label}`);
+      expect(rows[n], `step ${n}`).toContain(`>${reactText(description)}</p>`);
+      expect(plain(rows[n]), `step ${n}`).toContain(`Done by ${label}`);
     }
   });
 
