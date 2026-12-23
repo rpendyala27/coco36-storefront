@@ -380,7 +380,7 @@ export const PAYMENT_WINDOW_ENDED_MESSAGE =
 
 /** 409 checkout_expired: that order is already cancelled. The next tap is a new attempt. */
 export const CHECKOUT_EXPIRED_MESSAGE =
-  "Your previous checkout expired. If you paid, we'll refund it in full. Place your order again to continue.";
+  "Your previous checkout expired. If you paid, COCO36 will review your refund. Place your order again to continue.";
 
 /** The create response was an order placed with a different payment method. */
 export const ORDER_CHANGED_MESSAGE = 'Something changed in your order. Please tap Pay again.';

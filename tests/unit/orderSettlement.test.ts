@@ -71,6 +71,10 @@ describe('cancel reason in plain words', () => {
 });
 
 describe('refund lines', () => {
+  it('a refund not sent yet is under review: nothing is sent until COCO36 approves it', () => {
+    expect(refundProcessingMessage('₹1,250')).toBe('Order cancelled. COCO36 will review your refund of ₹1,250.');
+  });
+
   it('formats rupees, with paise only when the amount is not a whole rupee', () => {
     expect(formatRefundRupees(125000)).toBe('₹1,250');
     expect(formatRefundRupees(125050)).toBe('₹1,250.50');
