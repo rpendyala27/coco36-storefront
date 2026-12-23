@@ -300,15 +300,17 @@ describe('another shopper signs in while the window is open', () => {
     expect(s.pending).toMatchObject([{ checkoutId: 'c1', stage: 'paid' }]);
   });
 
-  it('before the window opened: it never opens', async () => {
+  it.each(['start', 'the question about the total'])('during %s: the window never opens, and nothing new is asked', async (when) => {
     const leave = new AbortController();
     const open = vi.fn(() => () => {});
     const emit = vi.fn();
+    const confirmTotal = vi.fn(async () => { leave.abort(ACCOUNT_CHANGED); return true; });
     await payPrepaid({
       lines: LINES, load: () => [], save: () => {}, forget: () => {}, readStatus: async () => ok('waiting'),
-      start: async () => { leave.abort(ACCOUNT_CHANGED); return { ok: true, checkoutId: 'c1', razorpayOrderId: 'order_1', amount: 1, holdExpiresAt: new Date(Date.now() + 1_200_000).toISOString() }; },
-      confirmTotal: async () => true, open, emit, now: Date.now, clockOffset: async () => 0, signal: leave.signal, sleeper: wakingSleep,
+      start: async () => { if (when === 'start') leave.abort(ACCOUNT_CHANGED); return { ok: true, checkoutId: 'c1', razorpayOrderId: 'order_1', amount: 1, holdExpiresAt: new Date(Date.now() + 1_200_000).toISOString() }; },
+      confirmTotal, open, emit, now: Date.now, clockOffset: async () => 0, signal: leave.signal, sleeper: wakingSleep,
     });
+    expect(confirmTotal).toHaveBeenCalledTimes(when === 'start' ? 0 : 1);
     expect(open).not.toHaveBeenCalled();
     expect(emit).not.toHaveBeenCalled();
   });

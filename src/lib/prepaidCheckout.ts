@@ -307,6 +307,8 @@ export async function payPrepaid(deps: PayDeps): Promise<void> {
   if (!(await lastCheckoutClear(d)) || d.signal.aborted) return;
   const before = d.load().map((p) => p.checkoutId);
   const [c, offset] = await Promise.all([d.start(), d.clockOffset()]);
+  // Before asking about the total: the question would replace the next shopper's own.
+  if (d.signal.aborted) return;
   if (c.ok === false) { d.emit(c.event); return; }
   if (!(await d.confirmTotal(c.amount)) || d.signal.aborted) { d.emit({ type: 'idle' }); return; }
   if (waitingForPaid(d, before)) return;
