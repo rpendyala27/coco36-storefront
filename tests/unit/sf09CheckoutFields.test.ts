@@ -122,7 +122,7 @@ const { Checkout } = await import('../../src/pages/Checkout');
 const { AddressForm } = await import('../../src/components/AddressForm');
 const { AuthPage } = await import('../../src/pages/Auth');
 const { FormField } = await import('../../src/components/FormField');
-const { PHONE_INVALID_MESSAGE, PHONE_REQUIRED_MESSAGE, mobileDigits, normaliseIndianMobile } = await import('../../src/lib/phone');
+const { PHONE_INVALID_MESSAGE, PHONE_REQUIRED_MESSAGE, mobileDigits, mobileFieldEdit, normaliseIndianMobile } = await import('../../src/lib/phone');
 
 type Props = Record<string, unknown> & { children?: unknown };
 const props = (el: ReactElement) => el.props as Props;
@@ -354,11 +354,19 @@ describe('the address form (account and checkout)', () => {
   it.each([
     ['560001', '560001'],
     ['560 001', '560001'],
-    ['5600019', '560001'],
     ['PIN 56', '56'],
   ])('the PIN field takes six digits only: %j shows %j', (typed, shown) => {
     field(form(), 'Pincode').onChange(typed);
     expect(field(form(), 'Pincode').value).toBe(shown);
+  });
+
+  it('a full PIN field refuses a seventh digit, wherever it is typed: no digit falls off the end', () => {
+    field(form(), 'Pincode').onChange('560001');
+    field(form(), 'Pincode').onChange('1560001');
+    expect(field(form(), 'Pincode').value).toBe('560001');
+    field(form(), 'Pincode').onChange('5600019');
+    expect(field(form(), 'Pincode').value).toBe('560001');
+    expect(sent.requests.map((r) => r.url)).toEqual(['https://api.postalpincode.in/pincode/560001']);
   });
 
   it('looks up the city and state with the cleaned PIN', () => {
@@ -380,7 +388,7 @@ describe('the address form (account and checkout)', () => {
   });
 });
 
-describe('mobileDigits: what the phone field holds', () => {
+describe('mobileDigits: what the phone field shows', () => {
   it.each([
     ['9848022338', '9848022338'],
     ['+91 98480 22338', '9848022338'],
@@ -392,9 +400,7 @@ describe('mobileDigits: what the phone field holds', () => {
     ['+91', '91'],
     ['91984802', '91984802'],
     ['9198480223', '9198480223'],
-    ['98480223389', '9848022338'],
     ['91984802233', '91984802233'],
-    ['9198480223389', '91984802233'],
     ['phone', ''],
     ['', ''],
   ])('%j becomes %j', (typed, held) => {
@@ -409,6 +415,22 @@ describe('mobileDigits: what the phone field holds', () => {
   });
 });
 
+describe('mobileFieldEdit: an edit that would not fit is refused, never cut', () => {
+  it.each([
+    // [what the input holds after the edit, what the field held before, what it holds now]
+    ['98480223389', '9848022338', '9848022338'],  // an eleventh digit at the end
+    ['79848022338', '9848022338', '9848022338'],  // a digit put in at the front: the last digit must not fall off
+    ['98480 22338 ext 12', '', ''],               // a paste that is not a phone number
+    ['984802233', '9848022338', '984802233'],     // deleting
+    ['+91 98480 22338', '', '9848022338'],
+    ['91984802233', '9198480223', '91984802233'], // typing after "91": one digit to go
+    ['919848022338', '91984802233', '9848022338'],
+    ['9198480223389', '91984802233', '91984802233'],
+  ])('%j over %j gives %j', (typed, before, after) => {
+    expect(mobileFieldEdit(typed, before)).toBe(after);
+  });
+});
+
 describe('checkout contact fields', () => {
   it('the phone field is ten digits after a fixed +91, with the number keyboard', async () => {
     const phone = field(await settle(), 'Phone');
@@ -420,12 +442,20 @@ describe('checkout contact fields', () => {
     ['+91 98480 22338', '9848022338'],
     ['098480 22338', '9848022338'],
     ['98480', '98480'],
-    ['98480223389', '9848022338'],
     ['91984802233', '91984802233'],
+    ['98480 22338 ext 12', ''],
     ['nine', ''],
   ])('typing or pasting %j shows %j', async (typed, shown) => {
     field(await settle(), 'Phone').onChange(typed);
     expect(field(render(), 'Phone').value).toBe(shown);
+  });
+
+  it('a full field refuses another digit, wherever it is typed', async () => {
+    field(await settle(), 'Phone').onChange('9848022338');
+    field(render(), 'Phone').onChange('79848022338');
+    expect(field(render(), 'Phone').value).toBe('9848022338');
+    field(render(), 'Phone').onChange('98480223389');
+    expect(field(render(), 'Phone').value).toBe('9848022338');
   });
 
   it('a number saved with +91 shows as its ten digits', async () => {
