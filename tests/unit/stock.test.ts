@@ -89,7 +89,7 @@ describe('fetchStock', () => {
     const f = vi.fn(async () => new Response(JSON.stringify({ available: { [V2]: 2 }, maxShown: 20 }), { status: 200 }));
     vi.stubGlobal('fetch', f);
     expect(await fetchStock('https://admin.coco36.com', [V2])).toEqual({ available: { [V2]: 2 }, maxShown: 20 });
-    expect(f).toHaveBeenCalledWith(`https://admin.coco36.com/api/public/availability?variants=${V2}`);
+    expect(f).toHaveBeenCalledWith(`https://admin.coco36.com/api/public/availability?variants=${V2}`, undefined);
   });
 
   it('a network error or non-200 is null; an empty cart asks nothing', async () => {

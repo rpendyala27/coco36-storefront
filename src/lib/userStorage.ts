@@ -13,6 +13,7 @@
 
 import { parseAttempt, serialiseAttempt } from './checkoutAttempt';
 import type { CheckoutAttempt } from './checkout';
+import type { PendingCheckout } from './prepaidCheckout';
 
 /** Minimal Storage surface, so tests can pass a fake. */
 export interface KeyStore {
@@ -112,6 +113,56 @@ export function writeCheckoutAttempt(
 export function clearCheckoutAttempt(storage: KeyStore | null | undefined, uid: string | null | undefined): void {
   if (!storage || !uid) return;
   try { storage.removeItem(checkoutAttemptKey(uid)); } catch { /* private mode */ }
+}
+
+/**
+ * Online checkouts not settled yet, per shopper (prepaidCheckout.ts). Sign-out
+ * leaves them, unlike the drafts above: they hold ids and quantities only, and
+ * are what stops someone who paid from paying again after signing back in.
+ */
+const pendingKey = (uid: string) => `coco36.checkout-pending:${uid}`;
+/** A payment can still arrive on an older checkout. After this long we stop asking about it. */
+const REMEMBER_MS = 7 * 24 * 60 * 60_000;
+/** Used only when the browser refuses to store it (private mode, quota). */
+const unsaved = new Map<string, PendingCheckout[]>();
+
+const isPending = (p: PendingCheckout | null) => typeof p?.checkoutId === 'string' && Array.isArray(p.lines)
+  && typeof p.startedAt === 'number' && ['open', 'closed', 'paid'].includes(p.stage);
+
+/** Oldest first. */
+export function readPendingCheckouts(storage: KeyStore | null | undefined, uid: string | null | undefined): PendingCheckout[] {
+  if (!uid) return [];
+  if (unsaved.has(uid)) return unsaved.get(uid)!;
+  try {
+    const all = JSON.parse(storage?.getItem(pendingKey(uid)) ?? '[]');
+    return Array.isArray(all) ? all.filter(isPending) : [];
+  } catch {
+    return [];
+  }
+}
+
+function writePendingCheckouts(storage: KeyStore | null | undefined, uid: string, all: PendingCheckout[]): void {
+  unsaved.delete(uid);
+  try {
+    if (all.length) storage!.setItem(pendingKey(uid), JSON.stringify(all));
+    else storage?.removeItem(pendingKey(uid));
+  } catch {
+    unsaved.set(uid, all);
+  }
+}
+
+/** Add or update one. A payment another tab reported on it is never undone. */
+export function savePendingCheckout(storage: KeyStore | null | undefined, uid: string | null | undefined, p: PendingCheckout, now = Date.now()): void {
+  if (!uid) return;
+  const all = readPendingCheckouts(storage, uid);
+  const paidAt = p.paidAt ?? all.find((x) => x.checkoutId === p.checkoutId)?.paidAt;
+  const others = all.filter((x) => x.checkoutId !== p.checkoutId && now - x.startedAt < REMEMBER_MS);
+  writePendingCheckouts(storage, uid, [...others, paidAt === undefined ? p : { ...p, stage: 'paid', paidAt }]);
+}
+
+export function forgetPendingCheckout(storage: KeyStore | null | undefined, uid: string | null | undefined, checkoutId: string): void {
+  if (!uid) return;
+  writePendingCheckouts(storage, uid, readPendingCheckouts(storage, uid).filter((p) => p.checkoutId !== checkoutId));
 }
 
 function isShopperKey(key: string): boolean {

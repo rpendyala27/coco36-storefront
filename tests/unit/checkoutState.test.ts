@@ -165,7 +165,7 @@ describe('Razorpay window from the API hold (P21b)', () => {
   it('closing the window does not say the order was released, and names no fixed number of minutes', () => {
     expect(paymentMessage('timed_out')).toBe(PAYMENT_MESSAGES.timedOut);
     expect(paymentMessage('cancelled')).toBe(PAYMENT_MESSAGES.cancelled);
-    expect(PAYMENT_MESSAGES.timedOut).toBe("Payment not completed. If money left your account, don't pay again — we'll confirm your order automatically or refund you.");
+    expect(PAYMENT_MESSAGES.timedOut).toBe("Payment not completed. Your cart is saved. If money left your account, don't pay again: we'll confirm your order as soon as the payment reaches us.");
     expect(PAYMENT_MESSAGES.cancelled).toBe(PAYMENT_MESSAGES.timedOut);
     expect(Object.values(PAYMENT_MESSAGES).map(String).join(' ')).not.toMatch(/released/i);
     expect(Object.values(PAYMENT_MESSAGES).map(String).join(' ')).not.toMatch(/\d+\s*min/i);

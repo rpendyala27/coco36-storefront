@@ -51,7 +51,7 @@ describe('F122 prepaid placed orders', () => {
 describe('F123 payment not completed names the order', () => {
   it('puts the order number in the closed-window message only', () => {
     expect(paymentNotCompletedMessage('C36-1001')).toBe(
-      "Payment not completed for order C36-1001. If money left your account, don't pay again — we'll confirm your order automatically or refund you.",
+      "Payment not completed for order C36-1001. If money left your account, don't pay again: we'll confirm your order as soon as the payment reaches us.",
     );
     expect(checkoutPaymentError('cancelled', null, 'C36-1001')).toContain('order C36-1001');
     expect(checkoutPaymentError('timed_out', null, 'C36-9')).toContain('order C36-9');

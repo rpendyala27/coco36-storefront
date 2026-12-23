@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import type * as React from 'react';
-import { Link } from 'react-router-dom';
 import { Upload, Plus, Trash2, Check, AlertTriangle, ShoppingBag } from 'lucide-react';
 import { useProducts } from '../hooks/useProducts';
 import { useCart } from '../context/CartContext';
+import { CheckoutButton } from '../components/CheckoutButton';
 import { findPackBySku } from '../lib/findPack';
 import { canBuy, isComingSoon } from '../lib/availability';
 
@@ -12,7 +12,7 @@ type Result = { sku: string; qty: number; status: 'added' | 'notfound' | 'oos' |
 
 export const QuickOrder = () => {
   const { products } = useProducts();
-  const { addItem, openCart } = useCart();
+  const { addItem, openCart, stock } = useCart();
   const [rows, setRows] = useState<Row[]>([{ sku: '', qty: 1 }, { sku: '', qty: 1 }, { sku: '', qty: 1 }]);
   const [results, setResults] = useState<Result[]>([]);
 
@@ -27,7 +27,7 @@ export const QuickOrder = () => {
       const hit = findPackBySku(products, r.sku);
       if (!hit) { res.push({ sku: r.sku, qty: r.qty, status: 'notfound' }); return; }
       const { product: p, size } = hit;
-      if (!canBuy(p, size)) { res.push({ sku: r.sku, qty: r.qty, status: isComingSoon(p) ? 'soon' : 'oos', name: `${p.name} · ${size.label}` }); return; }
+      if (!canBuy(p, size, stock)) { res.push({ sku: r.sku, qty: r.qty, status: isComingSoon(p) ? 'soon' : 'oos', name: `${p.name} · ${size.label}` }); return; }
       addItem(p, size, Math.max(1, r.qty || 1));
       res.push({ sku: r.sku, qty: r.qty, status: 'added', name: `${p.name} · ${size.label}` });
     });
@@ -105,7 +105,7 @@ export const QuickOrder = () => {
                   </div>
                 </div>
               ))}
-              <Link to="/checkout" className="btn-primary w-full mt-3 text-sm">Go to checkout</Link>
+              <CheckoutButton className="btn-primary w-full mt-3 text-sm">Go to checkout</CheckoutButton>
             </div>
           )}
         </aside>

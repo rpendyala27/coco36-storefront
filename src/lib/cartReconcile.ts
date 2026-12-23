@@ -17,7 +17,7 @@ export function cartVariantIds(items: readonly CartItem[]): string[] {
 
 export function splitArchived(
   items: readonly CartItem[],
-  liveIds: ReadonlySet<string> | null,
+  liveIds: { has(id: string): boolean } | null,
 ): { keep: CartItem[]; removed: CartItem[] } {
   if (!liveIds) return { keep: [...items], removed: [] };
   const keep: CartItem[] = [];
@@ -39,5 +39,5 @@ export function removedLinesNotice(removed: readonly CartItem[]): string | null 
   return `${list} ${removed.length === 1 ? 'is' : 'are'} no longer sold, so we took ${removed.length === 1 ? 'it' : 'them'} out of your bag.`;
 }
 
-/** Type of the anon read, so it can be swapped in tests. */
-export type LiveVariantReader = (ids: string[]) => Promise<Set<string> | null>;
+/** Packs still sold, with today's price in paise. */
+export type LiveVariantReader = (ids: string[]) => Promise<Map<string, number> | null>;

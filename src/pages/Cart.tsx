@@ -8,7 +8,8 @@ import { formatMoney } from '../lib/currency';
 import { productPath } from '../lib/productPath';
 import { ORDERING_CLOSED_MESSAGE, useStoreConfig } from '../lib/storeConfig';
 import { summarizeCart } from '../lib/cartSummary';
-import { CartSummaryBlock, RemovedLinesNotice } from '../components/CartSummary';
+import { CheckoutButton } from '../components/CheckoutButton';
+import { CartSummaryBlock, PriceChangeNotice, RemovedLinesNotice } from '../components/CartSummary';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const isLegacy = (sizeId: string) => !UUID_RE.test(sizeId);
@@ -19,7 +20,7 @@ const isLegacy = (sizeId: string) => !UUID_RE.test(sizeId);
  * Head is STATIC_PAGES['/cart'] applied by ScrollToTop.
  */
 export function CartPage() {
-  const { items, closeCart, updateQuantity, removeItem, stock, refreshStock, removedLines, dismissRemovedLines } = useCart();
+  const { items, closeCart, updateQuantity, removeItem, stock, maxQty, refreshStock, removedLines, dismissRemovedLines } = useCart();
   const cfg = useStoreConfig();
 
   useEffect(() => {
@@ -28,7 +29,7 @@ export function CartPage() {
   }, [closeCart, refreshStock]);
 
   // Same summary as the drawer and checkout (F17).
-  const summary = summarizeCart(items, stock, cfg);
+  const summary = summarizeCart(items, stock, cfg, { maxQty });
   const { itemCount } = summary;
   const legacyCount = items.filter((it) => isLegacy(it.sizeId)).length;
   const removeAllLegacy = () => {
@@ -45,6 +46,7 @@ export function CartPage() {
         </p>
 
         <RemovedLinesNotice removed={removedLines} onDismiss={dismissRemovedLines} className="mt-8" />
+        <PriceChangeNotice items={items} className="mt-8" />
 
         {summary.isEmpty ? (
           <div className="mt-12 rounded-xl border border-dashed border-brand-line bg-brand-surface px-6 py-16 text-center">
@@ -129,9 +131,9 @@ export function CartPage() {
                   Checkout <ArrowRight size={14} />
                 </button>
               ) : (
-                <Link to="/checkout" className="btn-primary w-full !py-4">
+                <CheckoutButton className="btn-primary w-full !py-4">
                   Checkout <ArrowRight size={14} />
-                </Link>
+                </CheckoutButton>
               )}
               <Link to="/shop" className="block w-full text-center text-xs font-semibold text-brand-muted hover:text-brand-leaf transition-colors py-1">
                 Continue shopping
