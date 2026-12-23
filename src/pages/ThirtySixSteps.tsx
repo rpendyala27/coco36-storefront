@@ -3,16 +3,16 @@ import { Link } from 'react-router-dom';
 import { ArrowRight, ArrowUp, ChefHat, Factory, Sprout, Truck } from 'lucide-react';
 import { ACTORS, PHASES, type Step, type StepActor } from '../data/thirtySixSteps';
 import { Coco36Seal } from '../components/Coco36Seal';
-import { PhaseScene } from '../components/ThirtySixScenes';
+import { HandScene, PhaseScene } from '../components/ThirtySixScenes';
 import './ThirtySixSteps.css';
 
 /**
  * The 36 Steps page: one ingredient's story, told as a lot changing hands.
  * Five lanes (grower, maker, COCO36, courier, you) run down the page and a
  * single thread passes through the lane of whoever does each step, so the page
- * shows who is responsible as well as what happens. The hero draws the whole
- * thread as a chart; the list below is the same thread, one step per row, and
- * each phase opens with a small scene of where the lot is by then.
+ * shows who is responsible as well as what happens. The hero draws the five
+ * hands on one thread, in lane order; the list below is the same thread, one
+ * step per row, and each phase opens with a scene of where the lot is by then.
  *
  * Every step is in the markup and visible without hover, tap or script. The
  * section ids (#origin … #kitchen) are deep-link targets from the homepage
@@ -50,14 +50,6 @@ const TONE = {
 };
 type Tone = (typeof TONE)[keyof typeof TONE];
 
-// The hero chart: 36 columns by 5 lanes, the thread as one path.
-const CHART_PATH = STEPS.map((s, i) => {
-  const x = s.number - 0.5;
-  const y = LANE[s.by[0]] + 0.5;
-  if (i === 0) return `M ${x} ${y}`;
-  return `C ${x - 0.5} ${LANE[STEPS[i - 1].by[0]] + 0.5}, ${x - 0.5} ${y}, ${x} ${y}`;
-}).join(' ');
-
 const ICONS = { grower: Sprout, maker: Factory, courier: Truck, you: ChefHat };
 
 /** A lane's picture. COCO36's is its own mark, from the file: never redrawn. */
@@ -79,61 +71,51 @@ function LaneGuides({ follow }: { follow: StepActor | null }) {
   ));
 }
 
-/** The whole journey at a glance. Decorative: the list below says the same in words. */
-function ThreadChart({ follow }: { follow: StepActor | null }) {
+const delay = (ms: number) => ({ '--d': `${ms}ms` }) as React.CSSProperties;
+
+/**
+ * The hero: the five hands the lot passes through, drawn left to right in lane
+ * order on one thread. Each is also the switch that picks out its steps down
+ * the page. On a phone they wrap, three then two, like a line of text.
+ */
+function Hands({ follow, onFollow }: { follow: StepActor | null; onFollow: (actor: StepActor | null) => void }) {
   return (
-    <div className="grid grid-cols-[4.25rem_minmax(0,1fr)] md:grid-cols-[6rem_minmax(0,1fr)]" aria-hidden="true">
-      <div className="relative h-28 md:h-44">
-        {ACTORS.map((a, lane) => (
-          <span
+    <div role="group" aria-labelledby="follow-label" className="mt-3 grid grid-cols-6 gap-y-2 md:grid-cols-5">
+      {ACTORS.map((a, i) => {
+        const on = follow === a.id;
+        const count = STEPS.filter((s) => s.by.includes(a.id)).length;
+        // The thread starts at the first hand and stops at the last.
+        const run = i === 0 ? 'left-1/2 right-0' : i === ACTORS.length - 1 ? 'left-0 right-1/2' : 'inset-x-0';
+        return (
+          <button
             key={a.id}
-            style={{ top: `${(lane + 0.5) * 20}%` }}
-            className="absolute left-0 -translate-y-1/2 font-display text-xs font-bold text-brand-forest"
+            type="button"
+            aria-pressed={on}
+            onClick={() => onFollow(on ? null : a.id)}
+            className={`steps-rise rounded-xl pb-3 pt-3 transition-colors duration-150 md:col-span-1 ${i < 3 ? 'col-span-2' : 'col-span-3'} ${on ? 'bg-white' : 'hover:bg-white/60'}`}
+            style={delay(160 + i * 70)}
           >
-            {a.label}
-          </span>
-        ))}
-      </div>
-      <div className="relative h-28 md:h-44">
-        {ACTORS.map((a, lane) => (
-          <span
-            key={a.id}
-            style={{ top: `${lane * 20}%` }}
-            className={`absolute inset-x-0 h-1/5 transition-colors duration-150 ${follow === a.id ? 'bg-white/80' : 'bg-transparent'}`}
-          />
-        ))}
-        <svg viewBox="0 0 36 5" preserveAspectRatio="none" className="absolute inset-0 size-full overflow-visible fill-none stroke-brand-forest-deep/15">
-          {ACTORS.map((a, lane) => (
-            <line key={a.id} x1="0" x2="36" y1={lane + 0.5} y2={lane + 0.5} vectorEffect="non-scaling-stroke" />
-          ))}
-          {[6, 12, 18, 24, 30].map((x) => (
-            <line key={x} x1={x} x2={x} y1="0" y2="5" strokeDasharray="2 3" vectorEffect="non-scaling-stroke" />
-          ))}
-        </svg>
-        {/* The thread and its nodes are one layer, drawn left to right once per
-            load with the site's paint sweep (.choc-paint: clip-path only, and
-            still under reduced motion). */}
-        <div className="choc-paint absolute inset-0">
-          <svg viewBox="0 0 36 5" preserveAspectRatio="none" className="absolute inset-0 size-full overflow-visible fill-none stroke-brand-leaf stroke-2">
-            <path d={CHART_PATH} vectorEffect="non-scaling-stroke" />
-          </svg>
-          {STEPS.map((s) => s.by.map((a, k) => (
-            <span
-              key={`${s.number}-${a}`}
-              style={{ left: `${((s.number - 0.5) / 36) * 100}%`, top: `${(LANE[a] + 0.5) * 20}%` }}
-              className={`absolute size-[5px] -translate-x-1/2 -translate-y-1/2 rounded-full md:size-2 ${k === 0 ? 'bg-brand-forest' : 'border border-brand-leaf bg-white'}`}
-            />
-          )))}
-        </div>
-      </div>
-      <div />
-      <div className="mt-2 grid grid-cols-6">
-        {PHASES.map((p) => (
-          <span key={p.id} className="border-l border-brand-forest/25 pl-1.5 font-display text-sm font-extrabold text-brand-forest">
-            {p.number}
-          </span>
-        ))}
-      </div>
+            <span className="block" aria-hidden="true">
+              <HandScene id={a.id} className="mx-auto h-20 w-auto max-w-full md:h-24 lg:h-32 xl:h-42" />
+              <span className="relative mt-3 block h-3.5">
+                <span className={`steps-run absolute top-1/2 h-0.5 -translate-y-1/2 bg-brand-leaf ${run}`} style={delay(600 + i * 200)} />
+                <span
+                  className={`sc sc-pop absolute left-1/2 top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-brand-leaf transition-colors duration-150 ${on ? 'bg-white' : 'bg-brand-leaf'}`}
+                  style={delay(700 + i * 200)}
+                />
+              </span>
+            </span>
+            <span className="mt-3 flex flex-col items-center gap-1">
+              {/* The same pill as each step's "Done by" tag, so a hand and its steps read as one thing. */}
+              <span className={`eyebrow inline-flex items-center gap-2 rounded-sm px-2 py-0.5 transition-colors duration-150 ${on ? 'bg-brand-forest text-white' : 'text-brand-forest'}`}>
+                <ActorIcon id={a.id} size={14} />
+                {a.label}
+              </span>
+              <span className="font-mono text-xs text-brand-forest">{count} {count === 1 ? 'step' : 'steps'}</span>
+            </span>
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -169,7 +151,7 @@ function PhaseNav() {
 
   return (
     // Not pinned on a short screen (a phone on its side), where it and the site header would take a third of the view.
-    <nav aria-label="Phases" className={`sticky top-20 z-20 border-b border-brand-line bg-white/95 backdrop-blur [@media(max-height:480px)]:static ${PAGE_X}`}>
+    <nav aria-label="Phases" className={`sticky top-20 z-20 border-b border-brand-line bg-white [@media(max-height:480px)]:static ${PAGE_X}`}>
       <ul className="mx-auto grid max-w-6xl grid-cols-6">
         {PHASES.map((p) => {
           const here = p.id === phaseId;
@@ -285,37 +267,16 @@ export const ThirtySixSteps = () => {
           <h1 className="steps-rise max-w-4xl text-[clamp(2.25rem,7vw,5rem)] leading-[1.02] text-brand-forest-deep">
             The <span className="text-brand-gold-deep">36</span>-step journey from crop to craft.
           </h1>
-          <p className="steps-rise mt-6 max-w-2xl text-lg leading-relaxed text-brand-forest md:text-xl" style={{ '--d': '80ms' } as React.CSSProperties}>
+          <p className="steps-rise mt-6 max-w-2xl text-lg leading-relaxed text-brand-forest md:text-xl" style={delay(80)}>
             Six phases, thirty-six steps. Follow a lot from the grower to your kitchen and see who does each one.
           </p>
-          <div className="mt-12 md:mt-16">
-            <ThreadChart follow={follow} />
-          </div>
-          <div className="steps-rise" style={{ '--d': '160ms' } as React.CSSProperties}>
-            <div className="mt-8 flex flex-wrap items-center gap-2" role="group" aria-labelledby="follow-label">
-              <span id="follow-label" className="mr-1 w-full font-display text-sm font-bold text-brand-forest sm:w-auto">Highlight steps by</span>
-              {ACTORS.map((a) => {
-                const on = follow === a.id;
-                return (
-                  <button
-                    key={a.id}
-                    type="button"
-                    aria-pressed={on}
-                    onClick={() => setFollow(on ? null : a.id)}
-                    className={`btn-ghost min-h-11 !px-4 !py-2 text-sm ${on ? '!border-brand-forest !bg-brand-forest !text-white' : ''}`}
-                  >
-                    <ActorIcon id={a.id} />
-                    {a.label}
-                    <span className={`font-mono text-xs font-medium ${on ? 'text-white' : 'text-brand-muted'}`}>
-                      {STEPS.filter((s) => s.by.includes(a.id)).length}
-                      <span className="sr-only"> steps</span>
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-            <p className="mt-3 text-sm text-brand-forest">Down the page, the thread keeps these five lanes in the same order, left to right.</p>
-          </div>
+          <p id="follow-label" className="steps-rise mt-12 font-display text-sm font-bold text-brand-forest md:mt-16" style={delay(160)}>
+            Highlight steps by
+          </p>
+          <Hands follow={follow} onFollow={setFollow} />
+          <p className="steps-rise mt-6 text-sm text-brand-forest" style={delay(510)}>
+            Down the page, the thread keeps these five lanes in the same order, left to right.
+          </p>
         </div>
       </section>
 
@@ -326,7 +287,7 @@ export const ThirtySixSteps = () => {
           {PHASES.map((phase, i) => {
             const firstLane = LANE[phase.steps[0].by[0]];
             return (
-              <section key={phase.id} id={phase.id} className={`steps-phase ${GRID} scroll-mt-36`}>
+              <section key={phase.id} id={phase.id} className={`${GRID} scroll-mt-36`}>
                 <header className="col-start-2 row-start-1 pb-6 pt-18 lg:col-start-1 lg:row-span-2">
                   <div className="lg:sticky lg:top-40">
                     <PhaseScene id={phase.id} className="mb-6 max-w-[17rem]" />

@@ -204,6 +204,36 @@ describe('SF-36STEPS: page structure', () => {
     expect(new Set(scenes).size).toBe(6);
   });
 
+  it('the hero draws the five hands in lane order, each one the switch for its steps', () => {
+    const hero = page.slice(0, page.indexOf('<nav'));
+    const hands = [...hero.matchAll(/<button[^>]*aria-pressed="false"[^>]*>([\s\S]*?)<\/button>/g)].map((m) => m[1]);
+    const words = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+    // What a screen reader gets: the lane and how many of the 36 steps are its own.
+    expect(hands.map((h) => words(withoutHidden(h)))).toEqual(['Grower 4 steps', 'Maker 13 steps', 'COCO36 18 steps', 'Courier 1 step', 'You 2 steps']);
+    const drawings = hands.map((h) => h.match(/<svg viewBox="0 0 200 150"[^>]*>([\s\S]*?)<\/svg>/)?.[1] ?? '');
+    for (const [i, drawing] of drawings.entries()) {
+      expect(drawing, `hand ${i + 1} is drawn`).toMatch(/<(path|circle|rect)\b/);
+      expect(drawing, `hand ${i + 1} holds the lot`).toContain('data-lot');
+      expect(withoutHidden(hands[i]), `hand ${i + 1} drawing is decorative`).not.toContain('<svg viewBox="0 0 200 150"');
+    }
+    expect(new Set(drawings).size).toBe(5);
+  });
+
+  it('every phase scene shows the lot', () => {
+    const scenes = [...page.matchAll(/<svg viewBox="0 0 240 150"[^>]*>([\s\S]*?)<\/svg>/g)].map((m) => m[1]);
+    expect(scenes).toHaveLength(6);
+    for (const [i, scene] of scenes.entries()) expect(scene, `scene ${i + 1}`).toContain('data-lot');
+  });
+
+  it('scene motion plays once in view instead of following the scroll, and the pinned nav has no backdrop blur', () => {
+    const css = readFileSync(path.resolve(__dirname, '../../src/pages/ThirtySixSteps.css'), 'utf8');
+    // Only the thread's ink is tied to scroll position: it marks how far you have read.
+    expect(css.match(/animation-timeline/g)).toHaveLength(2); // the @supports test and .steps-ink
+    expect(css).not.toContain('view-timeline');
+    expect(css).toMatch(/\[data-scene=(["']?)wait\1\] \.sc\s*\{\s*animation-play-state:\s*paused/);
+    expect(page).not.toContain('backdrop-blur');
+  });
+
   it('names who does each step in words, not by position alone', () => {
     const names: Record<string, string> = { grower: 'Grower', maker: 'Maker', coco36: 'COCO36', courier: 'Courier', you: 'You' };
     const order = ['grower', 'maker', 'coco36', 'courier', 'you'];
