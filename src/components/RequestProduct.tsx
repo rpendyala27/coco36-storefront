@@ -19,10 +19,13 @@ export function RequestProduct({
   query,
   onClear,
   compact = false,
+  onNavigated,
 }: {
   query: string;
   onClear?: () => void;
   compact?: boolean;
+  /** Called when the visitor follows the privacy link, so the search overlay can close. */
+  onNavigated?: () => void;
 }) {
   const [name, setName]   = useState('');
   const [email, setEmail] = useState('');
@@ -118,7 +121,7 @@ export function RequestProduct({
         <button type="submit" disabled={sending} className="btn-primary text-sm justify-center disabled:opacity-50">
           <Send size={14} /> {sending ? 'Sending…' : 'Request this product'}
         </button>
-        <EnquiryPrivacyLine className={compact ? '' : 'text-center'} />
+        <EnquiryPrivacyLine className={compact ? '' : 'text-center'} onNavigate={onNavigated} />
       </form>
 
       {onClear && !compact && (
