@@ -50,7 +50,11 @@ vi.mock('react-router-dom', async (original) => {
 });
 vi.mock('../../src/lib/supabase', () => ({ API_URL: 'https://admin.example.test', isSupabaseConfigured: true, supabase: {} }));
 
-vi.mock('../../src/hooks/useProducts', () => ({ useProducts: () => ({ products: [], loading: false }) }));
+vi.mock('../../src/hooks/useProducts', () => ({
+  useProducts: () => ({ products: [], loading: false }),
+  useSearchIndex: () => ({ products: [], loaded: true }),
+}));
+vi.mock('../../src/context/AuthContext', () => ({ useAuth: () => ({ user: null }) }));
 vi.mock('../../src/context/CartContext', () => ({ useCart: () => ({ addItem: () => 0, openCart: () => {}, stock: null }) }));
 
 const { Trade } = await import('../../src/pages/Trade');
@@ -58,6 +62,7 @@ const { Partnerships } = await import('../../src/pages/Partnerships');
 const { RequestProduct } = await import('../../src/components/RequestProduct');
 const { SearchBox, SearchNoMatch } = await import('../../src/components/SearchBox');
 const { EnquiryPrivacyLine } = await import('../../src/components/EnquiryPrivacyLine');
+const { Navigation } = await import('../../src/components/Navigation');
 const { QuickOrder } = await import('../../src/pages/QuickOrder');
 const { Privacy } = await import('../../src/pages/Privacy');
 const { CheckDelivery } = await import('../../src/components/CheckDelivery');
@@ -567,6 +572,20 @@ describe('the privacy line (option 7a, Rohan 20 Dec 2026)', () => {
   it('the privacy notice says what an enquiry form collects (7b)', () => {
     const collect = page(Privacy).match(/<h2[^>]*>What we collect<\/h2>([\s\S]*?)<\/section>/)![1];
     expect(collect).toContain('<li>Enquiries: the name, contact and business details you send us through a form.</li>');
+  });
+});
+
+describe('the header search on a short screen', () => {
+  // Measured in a browser at 667x375 (a phone on its side, or a laptop at 200%
+  // zoom): with its labels, errors and privacy line the no-match form ends at
+  // 425px. The overlay is fixed to the screen, so unless it scrolls itself the
+  // button and the privacy line cannot be reached.
+  it('the overlay scrolls, so the whole product request can be reached', () => {
+    const nav = Navigation as Component<object>;
+    const open = elements(run(nav, {})).find((e) => props(e)['aria-label'] === 'Search')!;
+    (props(open).onClick as () => void)();
+    const overlay = elements(run(nav, {})).find((e) => /\bfixed inset-0\b/.test(String(props(e).className)) && elements(e).some((c) => c.type === SearchBox))!;
+    expect(String(props(overlay).className).split(' ')).toContain('overflow-y-auto');
   });
 });
 
