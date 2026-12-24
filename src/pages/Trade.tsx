@@ -8,6 +8,10 @@ import {
   Boxes, FileCheck2, CalendarClock, Sprout, ArrowRight, Send, Check,
 } from 'lucide-react';
 import { TRADE_GUIDE_HREF, TRADE_GUIDE_LABEL, TRADE_STEPS } from '../content/tradeSteps';
+import { FormField } from '../components/FormField';
+import { FormSelect, FormTextArea } from '../components/FormControls';
+import { EnquiryPrivacyLine } from '../components/EnquiryPrivacyLine';
+import { emailProblem, missing, problems, useFirstInvalidFocus } from '../lib/enquiryForm';
 
 /**
  * /trade — the B2B buyer / wholesale program.
@@ -46,27 +50,45 @@ const VALUE_PROPS = [
 
 const REQUEST_TYPES = ['Bulk pricing', 'Supplier papers', 'Wholesale account', 'Trial pack', 'Other'] as const;
 
+const EMPTY_FORM = {
+  name: '', company: '', email: '', phone: '', city: '',
+  gstin: '', businessType: '', volume: '', products: '', requestType: '', message: '',
+};
+type FormKey = keyof typeof EMPTY_FORM;
+
 export const Trade = () => {
   const [submitted, setSubmitted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [form, setForm] = useState({
-    name: '', company: '', email: '', phone: '', city: '',
-    gstin: '', volume: '', products: '', requestType: '', message: '',
-  });
+  const [form, setForm] = useState(EMPTY_FORM);
+  // What is wrong with each field, shown under it. Checked when the form is sent.
+  const [errors, setErrors] = useState<Partial<Record<FormKey, string>>>({});
+  const [formRef, focusFirstInvalid] = useFirstInvalidFocus();
 
-  const set = (key: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
-    setForm({ ...form, [key]: e.target.value });
+  const set = (key: FormKey) => (value: string) => {
+    setForm((f) => ({ ...f, [key]: value }));
+    setErrors((e) => (e[key] ? { ...e, [key]: undefined } : e));
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (submitting) return;
-    setSubmitting(true);
+    const wrong = problems({
+      name: missing(form.name, 'Enter your name.'),
+      company: missing(form.company, 'Enter your company name.'),
+      email: emailProblem(form.email, 'Enter your work email.'),
+      requestType: missing(form.requestType, 'Choose what you are requesting.'),
+      message: missing(form.message, 'Enter a message.'),
+    });
+    setErrors(wrong);
     setError(null);
+    if (Object.keys(wrong).length) { focusFirstInvalid(); return; }
+    setSubmitting(true);
     try {
       const message = [
         form.city    ? `City: ${form.city}` : '',
-        form.gstin   ? `GSTIN / business type: ${form.gstin}` : '',
+        form.gstin   ? `GSTIN: ${form.gstin}` : '',
+        form.businessType ? `Business type: ${form.businessType}` : '',
         form.volume  ? `Est. monthly volume: ${form.volume}` : '',
         form.products ? `Products of interest: ${form.products}` : '',
         '',
@@ -208,7 +230,7 @@ export const Trade = () => {
               <div className="w-20 h-20 rounded-full bg-brand-leaf text-brand-paper flex items-center justify-center mx-auto mb-8">
                 <Check size={36} strokeWidth={1.5} />
               </div>
-              <h2 className="text-5xl mb-6">Enquiry received.</h2>
+              <h2 className="text-5xl mb-6 text-brand-paper">Enquiry received.</h2>
               <p className="text-lg text-brand-paper/70 leading-relaxed font-display italic max-w-md mx-auto">
                 {SALES_AUTO_REPLY}
               </p>
@@ -217,56 +239,41 @@ export const Trade = () => {
             <>
               <header className="text-center mb-14">
                 <p className="text-[10px] uppercase tracking-[0.3em] text-brand-leaf font-bold mb-4">Trade enquiry</p>
-                <h2 className="text-4xl md:text-5xl mb-4">Tell us what you need.</h2>
+                <h2 className="text-4xl md:text-5xl mb-4 text-brand-paper">Tell us what you need.</h2>
                 <p className="text-lg text-brand-paper/70 font-display italic">
                   The more detail you share, the faster we can quote.
                 </p>
               </header>
 
-              <form onSubmit={handleSubmit} className="space-y-8">
+              <form ref={formRef} onSubmit={handleSubmit} noValidate className="space-y-8">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-8">
-                  <Field label="Your name" required value={form.name} onChange={set('name')} />
-                  <Field label="Company" required value={form.company} onChange={set('company')} />
-                  <Field label="Work email" type="email" required value={form.email} onChange={set('email')} />
-                  <Field label="Phone" type="tel" value={form.phone} onChange={set('phone')} />
-                  <Field label="City" value={form.city} onChange={set('city')} />
-                  <Field label="GSTIN / business type" value={form.gstin} onChange={set('gstin')} placeholder="optional" />
-                  <Field label="Est. monthly volume" value={form.volume} onChange={set('volume')} placeholder="e.g. 50 kg / month" />
-                  <Field label="Products of interest" value={form.products} onChange={set('products')} placeholder="e.g. couverture, vanilla" />
+                  <FormField onDark label="Your name (required)" name="name" autoComplete="name" required value={form.name} onChange={set('name')} error={errors.name} />
+                  <FormField onDark label="Company (required)" name="organization" autoComplete="organization" required value={form.company} onChange={set('company')} error={errors.company} />
+                  <FormField onDark label="Work email (required)" name="email" type="email" inputMode="email" autoComplete="email" required value={form.email} onChange={set('email')} error={errors.email} />
+                  <FormField onDark label="Phone (optional)" name="phone" type="tel" inputMode="tel" autoComplete="tel" value={form.phone} onChange={set('phone')} />
+                  <FormField onDark label="City (optional)" name="city" autoComplete="address-level2" value={form.city} onChange={set('city')} />
+                  <FormField onDark label="GSTIN (optional)" name="gstin" autoComplete="off" value={form.gstin} onChange={set('gstin')} />
+                  <FormField onDark label="Business type (optional)" name="business-type" autoComplete="off" value={form.businessType} onChange={set('businessType')} placeholder="e.g. bakery, café, brand" />
+                  <FormField onDark label="Est. monthly volume (optional)" name="volume" autoComplete="off" value={form.volume} onChange={set('volume')} placeholder="e.g. 50 kg / month" />
+                  <div className="sm:col-span-2">
+                    <FormField onDark label="Products of interest (optional)" name="products" autoComplete="off" value={form.products} onChange={set('products')} placeholder="e.g. couverture, vanilla" />
+                  </div>
                 </div>
 
-                <div className="space-y-2">
-                  <label className="text-[10px] uppercase tracking-widest font-bold text-brand-paper/60 block">What are you requesting?</label>
-                  <select
-                    value={form.requestType}
-                    onChange={set('requestType')}
-                    required
-                    className="w-full bg-transparent border-b border-brand-paper/20 py-3 focus:outline-none focus:border-brand-leaf text-lg appearance-none"
-                  >
-                    <option value="" className="bg-brand-ink">Select…</option>
-                    {REQUEST_TYPES.map((t) => (
-                      <option key={t} className="bg-brand-ink">{t}</option>
-                    ))}
-                  </select>
-                </div>
+                <FormSelect onDark label="What are you requesting? (required)" name="request-type" required options={REQUEST_TYPES} value={form.requestType} onChange={set('requestType')} error={errors.requestType} />
 
-                <div className="space-y-2">
-                  <label className="text-[10px] uppercase tracking-widest font-bold text-brand-paper/60 block">Message</label>
-                  <textarea
-                    value={form.message}
-                    onChange={set('message')}
-                    rows={5}
-                    placeholder="Tell us about your operation, order cadence, target pricing, anything else relevant…"
-                    required
-                    className="w-full bg-transparent border-b border-brand-paper/20 py-3 focus:outline-none focus:border-brand-leaf text-lg placeholder:text-brand-paper/30 resize-none"
-                  />
-                </div>
+                <FormTextArea
+                  onDark
+                  label="Message (required)"
+                  name="message"
+                  required
+                  value={form.message}
+                  onChange={set('message')}
+                  placeholder="Tell us about your operation, order cadence, target pricing, anything else relevant…"
+                  error={errors.message}
+                />
 
-                {error && (
-                  <p className="text-sm text-white bg-brand-leaf/30 px-4 py-3 text-center rounded">
-                    {error}
-                  </p>
-                )}
+                {error && <p role="alert" className="text-sm text-red-300 text-center">{error}</p>}
                 <button
                   type="submit"
                   disabled={submitting}
@@ -274,6 +281,7 @@ export const Trade = () => {
                 >
                   {submitting ? 'Sending…' : <>Send trade enquiry <Send size={14} /></>}
                 </button>
+                <EnquiryPrivacyLine onDark className="text-center" />
               </form>
             </>
           )}
@@ -290,26 +298,3 @@ export const Trade = () => {
     </div>
   );
 };
-
-const Field = ({
-  label, value, onChange, type = 'text', required = false, placeholder,
-}: {
-  label: string;
-  value: string;
-  onChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
-  type?: string;
-  required?: boolean;
-  placeholder?: string;
-}) => (
-  <div className="space-y-2">
-    <label className="text-[10px] uppercase tracking-widest font-bold text-brand-paper/60 block">{label}</label>
-    <input
-      type={type}
-      value={value}
-      onChange={onChange}
-      placeholder={placeholder}
-      required={required}
-      className="w-full bg-transparent border-b border-brand-paper/20 py-3 focus:outline-none focus:border-brand-leaf text-lg placeholder:text-brand-paper/30"
-    />
-  </div>
-);

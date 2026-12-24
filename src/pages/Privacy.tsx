@@ -10,7 +10,7 @@ import { LEGAL_NAME } from '../seo/site';
  * Act compliance, replace with counsel-reviewed version before scaling.
  */
 export const Privacy = () => {
-  const lastUpdated = '23 December 2026';
+  const lastUpdated = '24 December 2026';
   return (
     <div className="pt-24 pb-20 px-6 md:px-12 lg:px-20 max-w-3xl mx-auto text-brand-ink">
       <h1 className="text-4xl font-bold mb-3">Privacy notice</h1>
@@ -28,6 +28,7 @@ export const Privacy = () => {
         <ul className="list-disc pl-6 space-y-1">
           <li>Account: name, email, phone, when you sign up or place an order.</li>
           <li>Shipping addresses you save against your account.</li>
+          <li>Enquiries: the name, contact and business details you send us through a form.</li>
           <li>Order, payment status, and shipment tracking events.</li>
           <li>Cookies and local storage for cart state, session, and pincode preference.</li>
           <li>Aggregate usage data (page views, errors) via Vercel, Sentry and, if you allow analytics, Google Analytics.</li>

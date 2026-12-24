@@ -131,7 +131,8 @@ describe('search box with no products', () => {
   });
 
   it('keeps the product request when the shop has products', () => {
-    const html = renderToStaticMarkup(createElement(SearchNoMatch, { query: 'vanilla', shopEmpty: false }));
+    // The request form links to /privacy (SF-04), so it needs a router, as it has in the app.
+    const html = renderToStaticMarkup(createElement(MemoryRouter, null, createElement(SearchNoMatch, { query: 'vanilla', shopEmpty: false })));
     expect(html).toContain('Request this product');
     expect(html).not.toContain(SHOP_NOT_OPEN_TITLE);
   });

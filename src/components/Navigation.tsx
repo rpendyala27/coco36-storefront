@@ -182,12 +182,13 @@ export const Navigation: React.FC = () => {
         )}
       </AnimatePresence>
 
-      {/* Search overlay */}
+      {/* Search overlay. It scrolls: on a short screen the no-match form under
+          the box runs past the bottom, and nothing behind a fixed layer can. */}
       <AnimatePresence>
         {searchOpen && (
           <motion.div
             initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-            className="fixed inset-0 bg-brand-forest/85 backdrop-blur-md z-50 flex items-start justify-center pt-32 px-6"
+            className="fixed inset-0 bg-brand-forest/85 backdrop-blur-md z-50 flex items-start justify-center pt-32 px-6 overflow-y-auto"
             onClick={() => setSearchOpen(false)}
           >
             <motion.div
