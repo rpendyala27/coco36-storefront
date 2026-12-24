@@ -56,6 +56,25 @@ describe('SF-03 menu labels', () => {
     expect(hub.description).toBe('COCO36 ingredient guides for Indian bakers — couverture vs compound, natural vs Dutch cocoa, and pistachio paste for baking, gelato and mithai.');
   });
 
+  it('the server snapshot menu and footer use the same names as the page', () => {
+    const hub = BAKING_NOTES.find((n) => n.path === '/guides')!;
+    const html = bakingNoteSnapshot({ products: [], tree: buildTree([]), policy: DEFAULT_POLICY }, hub);
+    const main = html.match(/<nav aria-label="Main">[\s\S]*?<\/nav>/)?.[0] ?? '';
+    const foot = html.match(/<nav aria-label="Footer">[\s\S]*?<\/nav>/)?.[0] ?? '';
+    for (const { to, label } of NAV_LINKS) expect(main).toContain(`<a href="${to}">${label}</a>`);
+    expect(foot).toContain('<a href="/guides">Baking notes</a>');
+    expect(html).not.toContain('>Notes</a>');
+    expect(html).not.toContain('>Ingredient notes</a>');
+  });
+
+  it('the footer calls /guides Baking notes and the /auth link Sign in', () => {
+    const app = read('src/App.tsx');
+    expect(app).toMatch(/<Link to="\/guides"[^>]*>Baking notes<\/Link>/);
+    expect(app).toMatch(/<Link to="\/auth"[^>]*>Sign in<\/Link>/);
+    expect(app).not.toContain('Partner Portal');
+    expect(app).not.toMatch(/<Link to="\/guides"[^>]*>Ingredient notes<\/Link>/);
+  });
+
   it('desktop labels stay on one line', () => {
     expect(read('src/components/Navigation.tsx')).toMatch(/const linkClass[\s\S]{0,160}whitespace-nowrap/);
   });

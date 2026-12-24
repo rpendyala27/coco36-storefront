@@ -65,13 +65,13 @@ const stockedCategories = (ctx: SnapshotCtx) => stockedRootCategories(ctx.tree, 
 
 function layout(ctx: SnapshotCtx, main: string, _opts?: { omitDispatchCity?: boolean }): string {
   const nav = [
-    a('/shop', 'Shop'), a('/guides', 'Notes'), a('/ingredients', 'Ingredient guides'),
+    a('/shop', 'Shop'), a('/guides', 'Baking notes'), a('/ingredients', 'Ingredient guides'),
     a('/partnerships', 'Partnerships'), a('/trade', 'Trade & bulk'), a('/impact', 'Impact'),
   ];
   const foot = [
     a('/shop', 'All ingredients'),
     ...stockedCategories(ctx).map((c) => a(categoryPath(c), c.name)),
-    a('/guides', 'Ingredient notes'),
+    a('/guides', 'Baking notes'),
     a('/recipes', 'Recipes'),
     ...GUIDES.map((g) => a(guidePath(g), `${g.name} guide`)),
     a('/36-steps', '36 Steps'), a('/partnerships', 'Partnerships'), a('/trade', 'Trade & wholesale'),
