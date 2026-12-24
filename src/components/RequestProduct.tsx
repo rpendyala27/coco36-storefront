@@ -2,6 +2,9 @@ import React, { useState } from 'react';
 import { Check, Send } from 'lucide-react';
 import { API_URL } from '../lib/supabase';
 import { SUPPORT_AUTO_REPLY, type EnquirySource } from '../content/enquiryCopy';
+import { FormField } from './FormField';
+import { EnquiryPrivacyLine } from './EnquiryPrivacyLine';
+import { emailProblem, missing, problems, useFirstInvalidFocus } from '../lib/enquiryForm';
 
 /**
  * "Request this product" — shown when a search yields no catalogue match.
@@ -11,8 +14,6 @@ import { SUPPORT_AUTO_REPLY, type EnquirySource } from '../content/enquiryCopy';
  * `compact` renders the inline variant used inside the search dropdown; the
  * default renders the larger empty-state card used in the catalogue grid.
  */
-
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export function RequestProduct({
   query,
@@ -28,14 +29,19 @@ export function RequestProduct({
   const [sending, setSending] = useState(false);
   const [sent, setSent]   = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // What is wrong with each field, shown under it. Checked when the form is sent.
+  const [errors, setErrors] = useState<{ name?: string; email?: string }>({});
+  const [formRef, focusFirstInvalid] = useFirstInvalidFocus();
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-    if (!name.trim() || !EMAIL_RE.test(email.trim())) {
-      setError('Add your name and a valid email.');
-      return;
-    }
+    const wrong = problems({
+      name: missing(name, 'Enter your name.'),
+      email: emailProblem(email, 'Enter your email address.'),
+    });
+    setErrors(wrong);
+    if (Object.keys(wrong).length) { focusFirstInvalid(); return; }
     setSending(true);
     try {
       const res = await fetch(`${API_URL}/api/enquiry`, {
@@ -81,30 +87,39 @@ export function RequestProduct({
         {compact ? `Can't find “${query}”?` : "Looking for something specific?"} Request it and our sourcing team will follow up.
       </p>
 
-      <form onSubmit={submit} className={`flex flex-col gap-2 ${compact ? '' : 'max-w-sm mx-auto'}`}>
-        <div className="flex flex-col sm:flex-row gap-2">
-          <input
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="Your name"
-            autoComplete="name"
-            className="flex-1 bg-white border border-brand-line rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-brand-leaf"
-          />
-          <input
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="Email"
-            autoComplete="email"
-            className="flex-1 bg-white border border-brand-line rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-brand-leaf"
-          />
+      <form ref={formRef} onSubmit={submit} noValidate className={`flex flex-col gap-3 text-left ${compact ? '' : 'max-w-sm mx-auto'}`}>
+        <div className="flex flex-col sm:flex-row gap-3">
+          <div className="flex-1 min-w-0">
+            <FormField
+              label="Your name (required)"
+              name="name"
+              value={name}
+              onChange={(v) => { setName(v); setErrors((e) => ({ ...e, name: undefined })); }}
+              required
+              autoComplete="name"
+              error={errors.name}
+            />
+          </div>
+          <div className="flex-1 min-w-0">
+            <FormField
+              label="Email (required)"
+              name="email"
+              type="email"
+              inputMode="email"
+              value={email}
+              onChange={(v) => { setEmail(v); setErrors((e) => ({ ...e, email: undefined })); }}
+              required
+              autoComplete="email"
+              error={errors.email}
+            />
+          </div>
         </div>
+        {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
         <button type="submit" disabled={sending} className="btn-primary text-sm justify-center disabled:opacity-50">
           <Send size={14} /> {sending ? 'Sending…' : 'Request this product'}
         </button>
+        <EnquiryPrivacyLine className={compact ? '' : 'text-center'} />
       </form>
-
-      {error && <p className="text-[12px] text-red-600 mt-2">{error}</p>}
 
       {onClear && !compact && (
         <button onClick={onClear} className="mt-4 text-[12px] text-brand-muted hover:text-brand-forest underline">

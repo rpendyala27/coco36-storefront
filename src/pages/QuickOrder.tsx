@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import type * as React from 'react';
 import { Upload, Plus, Trash2, Check, AlertTriangle, ShoppingBag } from 'lucide-react';
 import { useProducts } from '../hooks/useProducts';
@@ -16,6 +16,7 @@ export const QuickOrder = () => {
   const { addItem, openCart, stock } = useCart();
   const [rows, setRows] = useState<Row[]>([{ sku: '', qty: 1 }, { sku: '', qty: 1 }, { sku: '', qty: 1 }]);
   const [results, setResults] = useState<Result[]>([]);
+  const rowId = useId();
 
   const setRow = (i: number, patch: Partial<Row>) => setRows((rs) => rs.map((r, j) => (j === i ? { ...r, ...patch } : r)));
   const addRow = () => setRows((rs) => [...rs, { sku: '', qty: 1 }]);
@@ -70,13 +71,16 @@ export const QuickOrder = () => {
       <section className="max-w-4xl mx-auto px-6 md:px-12 py-10 grid grid-cols-1 lg:grid-cols-[1fr_300px] gap-10 items-start min-w-0">
         <div>
           <div className="space-y-2">
-            <div className="grid grid-cols-[minmax(0,1fr)_90px_40px] gap-3 font-display font-bold text-[11px] uppercase tracking-wide text-brand-muted px-1">
+            {/* The headings sighted visitors read. Each input has its own label for a screen reader. */}
+            <div aria-hidden className="grid grid-cols-[minmax(0,1fr)_90px_40px] gap-3 text-[13px] font-medium text-brand-muted px-1">
               <span>SKU</span><span>Qty</span><span />
             </div>
             {rows.map((r, i) => (
               <div key={i} className="grid grid-cols-[minmax(0,1fr)_90px_40px] gap-3 items-center">
-                <input value={r.sku} onChange={(e) => setRow(i, { sku: e.target.value })} placeholder="e.g. SGR-MUSL-250G" className="w-full min-w-0 border border-brand-line rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:border-brand-leaf font-mono" />
-                <input type="number" min={1} value={r.qty} onChange={(e) => setRow(i, { qty: parseInt(e.target.value, 10) || 1 })} className="w-full min-w-0 border border-brand-line rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-brand-leaf tabular-nums" />
+                <label htmlFor={`${rowId}-sku-${i}`} className="sr-only">{`SKU, row ${i + 1}`}</label>
+                <input id={`${rowId}-sku-${i}`} name={`sku-${i + 1}`} autoComplete="off" autoCapitalize="characters" spellCheck={false} value={r.sku} onChange={(e) => setRow(i, { sku: e.target.value })} placeholder="e.g. SGR-MUSL-250G" className="w-full min-w-0 border border-brand-line rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:border-brand-leaf font-mono" />
+                <label htmlFor={`${rowId}-qty-${i}`} className="sr-only">{`Quantity, row ${i + 1}`}</label>
+                <input id={`${rowId}-qty-${i}`} name={`qty-${i + 1}`} type="number" inputMode="numeric" autoComplete="off" min={1} value={r.qty} onChange={(e) => setRow(i, { qty: parseInt(e.target.value, 10) || 1 })} className="w-full min-w-0 border border-brand-line rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-brand-leaf tabular-nums" />
                 <button onClick={() => removeRow(i)} className="text-brand-muted hover:text-brand-leaf flex justify-center" aria-label="Remove row"><Trash2 size={16} /></button>
               </div>
             ))}

@@ -52,11 +52,13 @@ export function CheckDelivery({ variantIds = [], compact = false }: { variantIds
         <label htmlFor={`pin-${compact ? 'c' : 'p'}`} className="sr-only">Delivery PIN code</label>
         <input
           id={`pin-${compact ? 'c' : 'p'}`}
-          inputMode="numeric" maxLength={6} placeholder="Delivery PIN code" value={pin}
+          inputMode="numeric" placeholder="Delivery PIN code" value={pin}
+          // Six digits, kept here and not with maxLength: the browser would cut
+          // a pasted "560 001" to "560 00" before this runs.
           onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
           className="flex-1 min-w-0 bg-transparent border-b border-brand-line/70 py-1 focus:outline-none focus:border-brand-forest"
         />
-        <button type="submit" disabled={busy} className="text-xs font-bold uppercase tracking-widest text-brand-forest disabled:opacity-40">
+        <button type="submit" disabled={busy} className="min-h-11 px-3 inline-flex items-center justify-center text-xs font-bold uppercase tracking-widest text-brand-forest disabled:opacity-40">
           {busy ? <Loader2 size={14} className="animate-spin" /> : 'Check'}
         </button>
       </form>
