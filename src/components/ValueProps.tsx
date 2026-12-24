@@ -6,7 +6,7 @@ export const ValueProps = ({ cfg }: { cfg: StoreConfig }) => (
   <section className="border-t border-brand-line px-6 md:px-12 lg:px-20 py-14 bg-brand-surface">
     <div className="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-3 gap-10 text-center">
       {[
-        { title: 'Direct from origin', desc: 'Sourced from named makers and estates, never through anonymous brokers.' },
+        { title: 'Direct from the maker', desc: 'Sourced from named makers and estates, never through anonymous brokers.' },
         { title: 'Certifications', desc: 'Shown on the product page where one applies.' },
         { title: freeShippingOnLabel(cfg), desc: reportIssuesLabel(cfg) },
       ].map((it) => (

@@ -23,9 +23,9 @@ describe('SEO copy bounds', () => {
   });
 
   it('the shop lede is one line, the promises are the four labels, and SEO copy sits apart from them', () => {
-    expect(SHOP_LEDE).toBe('Specialty baking and pastry ingredients, sourced direct from origin, for bakers and pastry chefs across India');
+    expect(SHOP_LEDE).toBe('Specialty baking and pastry ingredients from select origins, bought direct from the maker, for bakers and pastry chefs across India');
     expect(shopPromises(DEFAULT_POLICY).map((item) => item.label)).toEqual([
-      'Sourced direct from origin',
+      'Direct from the maker',
       shipsInLabel(),
       freeShippingOnLabel(DEFAULT_POLICY),
       reportIssuesLabel(DEFAULT_POLICY),
@@ -34,7 +34,7 @@ describe('SEO copy bounds', () => {
     expect(freeShippingOnLabel(DEFAULT_POLICY)).toBe('Free shipping on ₹1,200+');
     expect(reportIssuesLabel(DEFAULT_POLICY)).toBe('Report issues within 7 days');
     const below = shopSeoBelowGrid().join(' ');
-    expect(below).toContain('sourced direct from origin');
+    expect(below).toContain('bought direct from named makers and estates');
     expect(below.toLowerCase()).not.toContain('homepage is a shorter introduction');
     expect(below).not.toContain('9944213233');
     expect(below).not.toContain('₹1,200');
@@ -52,7 +52,7 @@ describe('SEO copy bounds', () => {
       expect(n, slug).toBeLessThanOrEqual(250);
       expect(page.faqs.length, slug).toBeGreaterThanOrEqual(3);
       expect(page.faqs.length, slug).toBeLessThanOrEqual(4);
-      expect(page.intro.join(' '), slug).toContain('sourced direct from origin');
+      expect(page.intro.join(' '), slug).toContain('from select origins, bought direct from the maker');
     }
   });
 

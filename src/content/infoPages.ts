@@ -118,10 +118,10 @@ export const INFO_PAGES: InfoPage[] = [
   {
     path: '/about',
     title: 'About COCO36: Specialty Ingredients from Origin | COCO36',
-    description: () => 'COCO36 Foods sells specialty baking and pastry ingredients sourced direct from origin, and ships them across India.',
+    description: () => 'COCO36 Foods sells specialty baking and pastry ingredients bought direct from the maker, and ships them across India.',
     crumb: 'About',
     eyebrow: 'The company',
-    h1: 'Specialty baking ingredients, sourced direct from origin',
+    h1: 'Specialty baking ingredients from select origins',
     sections: (policy) => [
       {
         heading: 'From crop to craft',
@@ -129,7 +129,7 @@ export const INFO_PAGES: InfoPage[] = [
           {
             heading: 'Our mission',
             paragraphs: [
-              'To bring premium baking and cocoa ingredients direct from origin to your kitchen, from named farms and makers, never anonymous brokers.',
+              'To bring premium baking and cocoa ingredients from select origins to your kitchen, bought direct from named farms and makers, never anonymous brokers.',
             ],
           },
           {
@@ -156,7 +156,7 @@ export const INFO_PAGES: InfoPage[] = [
       {
         heading: 'What COCO36 is',
         paragraphs: [
-          `${LEGAL_NAME} sells specialty baking and pastry ingredients to bakers, pastry chefs and chocolatiers across India. The ingredients are sourced direct from origin, from named makers and estates, never through anonymous brokers. The line under the name is from crop to craft.`,
+          `${LEGAL_NAME} sells specialty baking and pastry ingredients to bakers, pastry chefs and chocolatiers across India. The ingredients come from select origins, bought direct from named makers and estates, never through anonymous brokers. The line under the name is from crop to craft.`,
           'The shop brings together whole vanilla, unrefined cane sugars, speciality flours, finishing salt and kits. Where a product carries a certification, that mark is shown on the product, and the sourcing team sets it for that product. This page does not add a certification the product page does not already show.',
           'Ingredient guides sit next to the shop. They explain how vanilla, cocoa and chocolate, sugars, flours, and spices and salt are grown, made and stored. Those guides are general knowledge about the ingredients. The product page is where the facts of a specific item live. The homepage is the short introduction. The shop is the full catalogue.',
         ],
@@ -192,7 +192,7 @@ export const INFO_PAGES: InfoPage[] = [
           `Questions about an order, a product or a delivery come to ${SUPPORT_EMAIL} and to ${SUPPORT_PHONE_DISPLAY}. Use either. If the question is about an order you have already placed, include the order number so we can find it.`,
           `Write or call about an order that has shipped, an ingredient in the catalogue, or an item that arrived damaged, wrong, missing, or expired or near expiry. ${returnsLine(policy)} ${dispatchLine(policy)} ${shippingPriceLine(policy)}`,
           `${supportHoursLine()} ${emailReplyLine()}`,
-          'The catalogue is specialty baking and pastry ingredients sourced direct from origin, for bakers, pastry chefs and chocolatiers. We ship across India.',
+          'The catalogue is specialty baking and pastry ingredients from select origins, bought direct from the maker, for bakers, pastry chefs and chocolatiers. We ship across India.',
           'If you are deciding what to buy, the shop lists every ingredient, and the ingredient guides explain vanilla, cocoa and chocolate, sugars, flours, and spices and salt. This page is how to reach a person. The FAQ, shipping page and returns page say the same things about orders.',
         ],
       },

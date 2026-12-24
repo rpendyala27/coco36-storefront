@@ -171,7 +171,7 @@ describe('server-rendered pages', () => {
     expect(plain.status).toBe(200);
     expect(canonical(plain.body)).toBe('https://coco36.com/shop');
     expect(robots(plain.body)).toBeNull();
-    expect(plain.body).toContain('sourced direct from origin');
+    expect(plain.body).toContain('bought direct from the maker');
     const tracked = await render('/shop', 'utm_source=google', 'coco36.com');
     expect(tracked.status).toBe(200);
     expect(canonical(tracked.body)).toBe('https://coco36.com/shop');
