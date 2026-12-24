@@ -33,7 +33,22 @@ export function FormField({ label, value, onChange, name, type = 'text', require
           name={name}
           type={type}
           value={value}
-          onChange={(e) => onChange(e.target.value)}
+          onChange={(e) => {
+            const el = e.target;
+            const typed = el.value;
+            const caret = el.selectionStart;
+            onChange(typed);
+            // The page may refuse the edit or clean it up (a full phone field,
+            // a typed space). The browser then leaves the cursor at the end, and
+            // the next Backspace would take the last digit. Once React has put
+            // the value shown back, keep the same text to the right of the cursor.
+            if (caret === null) return;
+            queueMicrotask(() => {
+              if (el.value === typed || el.ownerDocument.activeElement !== el) return;
+              const at = Math.max(0, el.value.length - (typed.length - caret));
+              el.setSelectionRange(at, at);
+            });
+          }}
           required={required}
           placeholder={placeholder}
           autoComplete={autoComplete}
