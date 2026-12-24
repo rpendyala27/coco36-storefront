@@ -11,7 +11,6 @@ import { ogImageFor } from '../../src/seo/meta';
 import { DEFAULT_OG_IMAGE, DEFAULT_POLICY } from '../../src/seo/site';
 import { policyBlurb, refundLine } from '../../src/content/orderFacts';
 import { infoPage } from '../../src/content/infoPages';
-import { HERO_VIDEO_PHASE, PHASE_POSTERS, PHASE_VIDEOS } from '../../src/data/phaseVideos';
 import type { Product } from '../../src/types';
 
 const vercel = JSON.parse(readFileSync(path.resolve(__dirname, '../../vercel.json'), 'utf8')) as {
@@ -167,12 +166,5 @@ describe('P38 policy copy (F24, F65)', () => {
     expect(terms).not.toMatch(noCod);
     expect(terms).not.toContain('AWB is assigned');
     expect(terms).toContain('trackingLine()');
-  });
-});
-
-describe('P38 hero video (F66)', () => {
-  it('names exactly one phase with a clip and a poster', () => {
-    expect(PHASE_VIDEOS[HERO_VIDEO_PHASE]).toMatch(/^https:\/\/videos\.pexels\.com\//);
-    expect(PHASE_POSTERS[HERO_VIDEO_PHASE]).toMatch(/^\/hero-posters\//);
   });
 });

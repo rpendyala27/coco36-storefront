@@ -138,7 +138,7 @@ describe('search box with no products', () => {
   });
 
   it('every search box is told when the shop is empty', () => {
-    for (const file of ['src/pages/Shop.tsx', 'src/components/HomeHero.tsx', 'src/components/Navigation.tsx']) {
+    for (const file of ['src/pages/Shop.tsx', 'src/components/Navigation.tsx']) {
       const src = read(file);
       const boxes = src.match(/<SearchBox[\s\S]*?\/>/g) ?? [];
       expect(boxes.length, file).toBeGreaterThan(0);

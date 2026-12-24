@@ -32,8 +32,7 @@ export interface Phase {
  * COCO36's 36 steps. The titles and descriptions are Rohan's approved copy
  * (SF-36STEPS, 23 Dec 2026), locked to the character by
  * tests/unit/sf36Steps.test.ts: do not reword, re-punctuate or re-spell them.
- * The page, the server snapshot, the homepage hero tiles and the lot passport
- * all read this list.
+ * The page, the server snapshot and the lot passport all read this list.
  */
 export const PHASES: Phase[] = [
   {
