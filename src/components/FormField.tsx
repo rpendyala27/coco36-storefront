@@ -1,4 +1,5 @@
 import { useId, type HTMLAttributes } from 'react';
+import { fieldTone } from './fieldTone';
 
 /**
  * One labelled text input, shared by the address form and checkout. The
@@ -10,8 +11,11 @@ import { useId, type HTMLAttributes } from 'react';
  *
  * `error` is what is wrong with the value. It shows under the input and is
  * read out with it.
+ *
+ * `onDark` is for a field on a black section (the enquiry forms). It changes
+ * the colours only: see `fieldTone`.
  */
-export function FormField({ label, value, onChange, name, type = 'text', required, placeholder, autoComplete, inputMode, readOnly, prefix, error }: {
+export function FormField({ label, value, onChange, name, type = 'text', required, placeholder, autoComplete, inputMode, readOnly, prefix, error, onDark }: {
   label: string;
   value: string;
   onChange: (v: string) => void;
@@ -24,16 +28,18 @@ export function FormField({ label, value, onChange, name, type = 'text', require
   readOnly?: boolean;
   prefix?: string;
   error?: string | null;
+  onDark?: boolean;
 }) {
   const id = useId();
   const prefixId = `${id}-prefix`;
   const errorId = `${id}-error`;
+  const tone = fieldTone(onDark);
   const describedBy = [prefix && prefixId, error && errorId].filter(Boolean).join(' ');
   return (
     <div className="space-y-1">
-      <label htmlFor={id} className="block text-[13px] font-medium text-brand-muted">{label}</label>
-      <div className="flex items-baseline gap-2 border-b border-brand-ink/50 focus-within:border-brand-leaf">
-        {prefix ? <span id={prefixId} className="text-base text-brand-muted">{prefix}</span> : null}
+      <label htmlFor={id} className={`block text-[13px] font-medium ${tone.label}`}>{label}</label>
+      <div className={`flex items-baseline gap-2 border-b ${tone.line}`}>
+        {prefix ? <span id={prefixId} className={`text-base ${tone.aside}`}>{prefix}</span> : null}
         <input
           id={id}
           name={name}
@@ -62,10 +68,10 @@ export function FormField({ label, value, onChange, name, type = 'text', require
           readOnly={readOnly}
           aria-describedby={describedBy || undefined}
           aria-invalid={error ? true : undefined}
-          className={`w-full min-w-0 bg-transparent py-3 text-base focus:outline-none placeholder:text-brand-muted placeholder:not-italic ${readOnly ? 'opacity-60 cursor-not-allowed' : ''}`}
+          className={`w-full min-w-0 bg-transparent py-3 text-base focus:outline-none ${tone.placeholder} placeholder:not-italic ${readOnly ? 'opacity-60 cursor-not-allowed' : ''}`}
         />
       </div>
-      {error ? <p id={errorId} role="alert" className="text-sm text-red-700">{error}</p> : null}
+      {error ? <p id={errorId} role="alert" className={`text-sm ${tone.error}`}>{error}</p> : null}
     </div>
   );
 }
