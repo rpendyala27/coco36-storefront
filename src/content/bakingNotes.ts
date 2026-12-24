@@ -116,8 +116,8 @@ export const BAKING_NOTES: BakingNote[] = [
     title: 'Baking Ingredient Guides for India | COCO36',
     description: 'COCO36 ingredient guides for Indian bakers — couverture vs compound, natural vs Dutch cocoa, and pistachio paste for baking, gelato and mithai.',
     schemaDescription: 'COCO36 ingredient guides for Indian bakers — couverture vs compound, natural vs Dutch cocoa, and pistachio paste for baking, gelato and mithai.',
-    h1: 'Ingredient guides',
-    crumb: 'Guides',
+    h1: 'Baking notes',
+    crumb: 'Baking notes',
     updated: '2026-11-10',
     sections: [
       {

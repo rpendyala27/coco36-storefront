@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { NavLink } from 'react-router-dom';
+import React, { useEffect, useRef, useState } from 'react';
+import { NavLink, useLocation } from 'react-router-dom';
 import { Menu, Search, ShoppingBag, X } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useAuth } from '../context/AuthContext';
@@ -10,18 +10,10 @@ import { useSearchIndex } from '../hooks/useProducts';
 import { SearchBox } from './SearchBox';
 import { ProfileDropdown } from './ProfileDropdown';
 import { TradeBulkLink } from './TradeBulkLink';
-
-// /recipes is a published index. It stays out of this bar so the existing
-// destinations keep their places; the footer and the recipe pages link it.
-// /36-steps is out of this bar too: the home hero, the footer, Impact, the
-// product pages and the lot passport link it.
-const NAV_LINKS = [
-  { to: '/shop',         label: 'Shop' },
-  { to: '/guides',       label: 'Notes' },
-  { to: '/ingredients',  label: 'Guides' },
-  { to: '/partnerships', label: 'Partnerships' },
-  { to: '/impact',       label: 'Impact' },
-];
+import { MobileMenu } from './MobileMenu';
+import { NAV_LINKS } from '../content/navLinks';
+import { lockBodyScroll } from '../lib/scrollLock';
+import { nextTabStop, rotationAllowed } from '../lib/menuDialog';
 
 // Rotating audience line — lived in the Shop hero, promoted to the topbar.
 const AUDIENCES = ['chocolatiers', 'pâtissiers', 'bakers', 'cafés', 'home cooks'];
@@ -35,13 +27,71 @@ export const Navigation: React.FC = () => {
   const [searchOpen, setSearchOpen] = useState(false);
   const [audienceIdx, setAudienceIdx] = useState(0);
 
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const menuPanel = useRef<HTMLDivElement>(null);
+  // False when the menu closes to hand focus to the search box.
+  const returnFocus = useRef(true);
+  const { pathname } = useLocation();
+
+  // The word rotates only while someone can see it move and has not asked for less motion.
   useEffect(() => {
-    const t = setInterval(() => setAudienceIdx((i) => (i + 1) % AUDIENCES.length), 2600);
-    return () => clearInterval(t);
+    const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let timer: ReturnType<typeof setInterval> | undefined;
+    const sync = () => {
+      clearInterval(timer);
+      timer = rotationAllowed({ hidden: document.hidden, reducedMotion: motionQuery.matches })
+        ? setInterval(() => setAudienceIdx((i) => (i + 1) % AUDIENCES.length), 2600)
+        : undefined;
+    };
+    sync();
+    document.addEventListener('visibilitychange', sync);
+    motionQuery.addEventListener('change', sync);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', sync);
+      motionQuery.removeEventListener('change', sync);
+    };
   }, []);
 
+  // A new page closes the menu, whichever link led there.
+  useEffect(() => { setMobileOpen(false); }, [pathname]);
+
+  // While the menu is open it is a modal dialog: the page behind does not
+  // scroll, Tab stays inside, Esc closes, and focus goes back to the menu
+  // button. The cleanup also runs on unmount, so the scroll lock never outlives it.
+  useEffect(() => {
+    if (!mobileOpen) return;
+    returnFocus.current = true;
+    const release = lockBodyScroll();
+    const controls = () => Array.from<HTMLElement>(menuPanel.current?.querySelectorAll('a[href], button:not([disabled])') ?? []);
+    controls()[0]?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') { setMobileOpen(false); return; }
+      if (e.key !== 'Tab') return;
+      const list = controls();
+      const next = nextTabStop(list.length, list.indexOf(document.activeElement as HTMLElement), e.shiftKey);
+      if (next === null) return;
+      e.preventDefault();
+      list[next].focus();
+    };
+    // The menu does not exist from lg up; a rotated tablet must not stay locked.
+    const wide = window.matchMedia('(min-width: 1024px)');
+    const onWide = () => { if (wide.matches) setMobileOpen(false); };
+    document.addEventListener('keydown', onKey);
+    wide.addEventListener('change', onWide);
+    return () => {
+      release();
+      document.removeEventListener('keydown', onKey);
+      wide.removeEventListener('change', onWide);
+      if (returnFocus.current) menuButton.current?.focus();
+    };
+  }, [mobileOpen]);
+
+  // Search and the cart open above the menu and take focus with them.
+  const leaveMenu = () => { returnFocus.current = false; setMobileOpen(false); };
+
   const linkClass = ({ isActive }: { isActive: boolean }) =>
-    `text-sm font-medium transition-colors duration-200 pb-1 ${
+    `text-sm font-medium whitespace-nowrap transition-colors duration-200 pb-1 ${
       isActive ? 'text-brand-leaf border-b-2 border-brand-leaf' : 'text-brand-forest/80 hover:text-brand-leaf'
     }`;
 
@@ -70,7 +120,7 @@ export const Navigation: React.FC = () => {
 
         {/* Header */}
         <nav className="h-[50px] bg-brand-paper border-b border-brand-line flex items-center">
-          <div className="max-w-7xl w-full mx-auto px-3 sm:px-4 md:px-8 lg:px-12 grid grid-cols-[minmax(0,auto)_1fr_auto] items-center gap-1 sm:gap-2 md:gap-6">
+          <div className="max-w-7xl w-full mx-auto px-3 sm:px-4 md:px-8 lg:px-12 grid grid-cols-[minmax(0,auto)_1fr_auto] items-center gap-1 sm:gap-2 md:gap-6 lg:gap-3 xl:gap-6">
             {/* Logo */}
             <NavLink to="/" className="flex items-center gap-2 sm:gap-2.5 min-w-0" aria-label="COCO36 — From crop to craft">
               <img src="/coco36-floral-48.png" srcSet="/coco36-floral-48.png 1x, /coco36-floral-96.png 2x" width={41} height={40} alt="" className="h-9 sm:h-10 w-auto shrink-0" />
@@ -82,16 +132,16 @@ export const Navigation: React.FC = () => {
               </span>
             </NavLink>
 
-            {/* Center nav */}
-            <div className="hidden lg:flex items-center justify-center gap-8">
+            {/* Center nav. Tighter gaps from lg to xl: the full labels and the logo share 1024px (SF-03). */}
+            <div className="hidden lg:flex items-center justify-center gap-4 xl:gap-8">
               {NAV_LINKS.map((link) => (
                 <NavLink key={link.to} to={link.to} className={linkClass}>{link.label}</NavLink>
               ))}
             </div>
 
             {/* Right utility */}
-            <div className="flex items-center gap-0 sm:gap-2 md:gap-4 justify-end shrink-0">
-              <button onClick={() => setSearchOpen(true)} className="inline-flex size-11 items-center justify-center text-brand-forest hover:text-brand-leaf transition-colors" aria-label="Search">
+            <div className="flex items-center gap-0 sm:gap-2 md:gap-4 lg:gap-2 xl:gap-4 justify-end shrink-0">
+              <button onClick={() => { leaveMenu(); setSearchOpen(true); }} className="inline-flex size-11 items-center justify-center text-brand-forest hover:text-brand-leaf transition-colors" aria-label="Search">
                 <Search size={18} strokeWidth={1.75} />
               </button>
               {/* Shop is the primary browse link — surface it in the header at
@@ -108,7 +158,7 @@ export const Navigation: React.FC = () => {
               )}
 
               {/* Cart */}
-              <button onClick={openCart} className="relative inline-flex size-11 items-center justify-center text-brand-forest hover:text-brand-leaf transition-colors" aria-label={`Open cart (${itemCount} items)`}>
+              <button onClick={() => { leaveMenu(); openCart(); }} className="relative inline-flex size-11 items-center justify-center text-brand-forest hover:text-brand-leaf transition-colors" aria-label={`Open cart (${itemCount} items)`}>
                 <ShoppingBag size={18} strokeWidth={1.75} />
                 <AnimatePresence>
                   {itemCount > 0 && (
@@ -126,7 +176,7 @@ export const Navigation: React.FC = () => {
                 </AnimatePresence>
               </button>
 
-              <button type="button" onClick={() => setMobileOpen(!mobileOpen)} className="lg:hidden inline-flex size-11 items-center justify-center text-brand-forest" aria-label={mobileOpen ? 'Close menu' : 'Menu'} aria-expanded={mobileOpen}>
+              <button ref={menuButton} type="button" onClick={() => setMobileOpen(!mobileOpen)} className="lg:hidden inline-flex size-11 items-center justify-center text-brand-forest" aria-label={mobileOpen ? 'Close menu' : 'Menu'} aria-haspopup="dialog" aria-expanded={mobileOpen}>
                 {mobileOpen ? <X size={20} /> : <Menu size={20} />}
               </button>
             </div>
@@ -134,52 +184,15 @@ export const Navigation: React.FC = () => {
         </nav>
       </header>
 
-      {/* Mobile drawer */}
+      {/* Phone and tablet menu */}
       <AnimatePresence>
         {mobileOpen && (
-          <>
-            <motion.div
-              initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-              onClick={() => setMobileOpen(false)}
-              className="fixed inset-0 bg-brand-forest/40 z-30 lg:hidden"
-            />
-            <motion.div
-              initial={{ x: '-100%' }} animate={{ x: 0 }} exit={{ x: '-100%' }}
-              transition={{ type: 'tween', duration: 0.3 }}
-              className="fixed top-20 left-0 w-80 max-w-[85vw] h-[calc(100vh-80px)] bg-white z-40 lg:hidden p-8 overflow-y-auto shadow-2xl"
-            >
-              <button
-                onClick={() => { setMobileOpen(false); setSearchOpen(true); }}
-                className="w-full flex items-center gap-3 bg-brand-surface text-brand-muted rounded-full px-4 py-3 mb-8 border border-brand-line"
-              >
-                <Search size={16} className="text-brand-leaf" />
-                <span className="text-sm">Search…</span>
-              </button>
-              <ul className="space-y-1">
-                {NAV_LINKS.map((link) => (
-                  <li key={link.to}>
-                    <NavLink
-                      to={link.to}
-                      onClick={() => setMobileOpen(false)}
-                      className={({ isActive }) =>
-                        `block py-3 px-4 rounded-lg text-base font-medium transition-colors ${isActive ? 'bg-brand-surface text-brand-leaf' : 'text-brand-forest hover:bg-brand-surface'}`
-                      }
-                    >
-                      {link.label}
-                    </NavLink>
-                  </li>
-                ))}
-                <li className="pt-6 mt-6 border-t border-brand-line">
-                  <TradeBulkLink className="w-full" />
-                </li>
-                {!user && (
-                  <li className="pt-3">
-                    <NavLink to="/auth" onClick={() => setMobileOpen(false)} className="btn-primary w-full">Account</NavLink>
-                  </li>
-                )}
-              </ul>
-            </motion.div>
-          </>
+          <MobileMenu
+            panelRef={menuPanel}
+            signedIn={Boolean(user)}
+            onClose={() => setMobileOpen(false)}
+            onSearch={() => { leaveMenu(); setSearchOpen(true); }}
+          />
         )}
       </AnimatePresence>
 

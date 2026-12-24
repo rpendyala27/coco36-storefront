@@ -6,6 +6,7 @@ import {
   NOTIFY_PACK_LABEL, NOTIFY_PHONE_INVALID, NOTIFY_RATE_LIMIT, NOTIFY_REASSURANCE,
   NOTIFY_UNAVAILABLE, NOTIFY_AUDIENCE_LABEL,
 } from '../content/notifyCopy';
+import { lockBodyScroll } from '../lib/scrollLock';
 
 export interface NotifyFields {
   email: string;
@@ -187,30 +188,8 @@ interface ButtonProps {
   className?: string;
 }
 
-/**
- * Hide document scrolling while a dialog is open. A refcount covers two open
- * dialogs and StrictMode's setup/cleanup/setup, and restores the overflow
- * that was there before the first lock.
- */
-const bodyLocks = new WeakMap<object, { count: number; overflow: string }>();
-
-export function lockBodyScroll(body: { style: { overflow: string } } = document.body): () => void {
-  const state = bodyLocks.get(body) ?? { count: 0, overflow: body.style.overflow };
-  if (state.count === 0) state.overflow = body.style.overflow;
-  state.count += 1;
-  body.style.overflow = 'hidden';
-  bodyLocks.set(body, state);
-  let released = false;
-  return () => {
-    if (released) return;
-    released = true;
-    state.count -= 1;
-    if (state.count <= 0) {
-      state.count = 0;
-      body.style.overflow = state.overflow;
-    }
-  };
-}
+// Kept as an export here for its first users; the code lives in lib/scrollLock.
+export { lockBodyScroll };
 
 /** Opens the one-time back-in-stock form. */
 export function NotifyMe({ productKey, productName, comingSoon = false, className = '' }: ButtonProps) {

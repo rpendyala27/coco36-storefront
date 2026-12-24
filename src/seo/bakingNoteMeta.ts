@@ -17,7 +17,7 @@ import type { Crumb } from './jsonld.js';
  */
 
 const HOME: Crumb = { name: 'Home', path: '/' };
-const HUB: Crumb = { name: 'Guides', path: '/guides' };
+const HUB: Crumb = { name: 'Baking notes', path: '/guides' };
 
 export function bakingNoteCrumbs(note: BakingNote): Crumb[] {
   if (note.path === '/guides') return [HOME, HUB];
