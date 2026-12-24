@@ -44,8 +44,9 @@ describe('SF-11b claims copy', () => {
     }
   });
 
-  it('kept lines are untouched: direct from origin, Razorpay, Dutch-process cocoa', () => {
-    expect(src('content/shopIntro.ts')).toContain('Sourced direct from origin');
+  // "Sourced direct from origin" became "Direct from the maker" (Rohan, 24 Dec 2026).
+  it('kept lines are untouched: direct from the maker, Razorpay, Dutch-process cocoa', () => {
+    expect(src('content/shopIntro.ts')).toContain('Direct from the maker');
     expect(src('components/ValueProps.tsx')).toContain('Sourced from named makers and estates, never through anonymous brokers.');
     expect(step(2).description).toBe('We buy from named growers, estates and makers—never anonymous brokers.');
     expect(trustLines()).toEqual(['Secure checkout with Razorpay']);

@@ -43,8 +43,8 @@ const VALUE_PROPS = [
   },
   {
     icon: Sprout,
-    title: 'Direct from origin',
-    description: 'The same direct-from-origin sourcing as our retail catalogue, on trade terms.',
+    title: 'Direct from the maker',
+    description: 'The same direct-from-the-maker sourcing as our retail catalogue, on trade terms.',
   },
 ];
 
@@ -131,7 +131,7 @@ export const Trade = () => {
             </p>
             <h1 className="text-5xl md:text-7xl lg:text-8xl mb-8 leading-[0.95]">
               Buy at volume,<br />
-              <span className="italic">direct from origin.</span>
+              <span className="italic">from select origins.</span>
             </h1>
             <p className="text-lg md:text-xl text-brand-ink/70 leading-relaxed font-display italic max-w-2xl mb-10">
               Bulk pricing, supplier papers and consistent lots for kitchens, cafés, bakeries and brands. One account, transparent terms.

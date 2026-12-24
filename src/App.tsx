@@ -249,7 +249,7 @@ export default function App() {
                   </div>
                 </div>
                 <p className="text-sm text-white/70 leading-relaxed max-w-xs mb-6">
-                  Origin ingredients, crafted for the kitchens of tomorrow. Direct from heritage farms and estates at origin.
+                  Baking ingredients from select origins, bought direct from named makers and estates.
                 </p>
                 {/* Real profile links only (src/seo/site.ts SOCIAL_LINKS — the same
                     list feeds Organization.sameAs). rel="me" ties them to the site. */}

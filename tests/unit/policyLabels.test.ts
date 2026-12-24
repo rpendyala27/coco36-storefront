@@ -64,7 +64,7 @@ describe('policy label templates', () => {
     expect(reportIssuesLabel(DEFAULT_POLICY)).toBe('Report issues within 7 days');
     expect(reportIssuesLabel(ALT)).toBe('Report issues within 14 days');
     expect(shopPromises(ALT).map((item) => item.label)).toEqual([
-      'Sourced direct from origin',
+      'Direct from the maker',
       'Ships in 1 business day',
       'Free shipping on ₹2,500+',
       'Report issues within 14 days',

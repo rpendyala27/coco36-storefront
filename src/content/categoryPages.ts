@@ -7,7 +7,7 @@ import { categoryMeta, type PageMeta } from '../seo/meta.js';
  * Editorial copy for the four thin, indexable category URLs. Same rules as
  * the ingredient guides: general, verifiable kitchen knowledge, no health
  * claims, no third-party brand names, and no origin story we cannot point at
- * on the homepage. The "sourced direct from origin" line is the homepage's
+ * on the homepage. The "from select origins, bought direct from the maker" line is the site's
  * own description of COCO36, not a claim about one SKU.
  *
  * Intros are 150–250 words. FAQs are the same strings the FAQPage JSON-LD uses.
@@ -28,7 +28,7 @@ const PAGES: CategoryPageCopy[] = [
     intro: [
       'Extracts and flavours are concentrated aromas measured by the spoon, rather than a whole pod, bark or stick. Vanilla extract, the one most pastry kitchens mean, is cured vanilla beans steeped in alcohol and water until the liquid carries the flavour. Other flavourings are the same idea: a pourable form you dose into a batter, a cream or a dough.',
       'A whole bean and an extract made from it are related, and they are not interchangeable in a formula. The bean still has seeds and a pod to scrape or infuse. The extract is already liquid, so it blends in, and heat changes how it reads. The same bottle can taste louder in a custard than in a long-baked cookie. Strength also varies by maker and by how long it was steeped, so taste when you substitute and start with less than you expect.',
-      'Keep bottles closed, upright, and away from the stove and direct sun. A cool cupboard is enough for most alcohol-based extracts. COCO36 files these flavouring ingredients here, in a range of specialty baking ingredients sourced direct from origin. The vanilla guide explains how beans are grown and cured, and how Tahitian and Bourbon vanilla differ. The product page carries the facts of a specific bottle or pod.',
+      'Keep bottles closed, upright, and away from the stove and direct sun. A cool cupboard is enough for most alcohol-based extracts. COCO36 files these flavouring ingredients here, in a range of specialty baking ingredients from select origins, bought direct from the maker. The vanilla guide explains how beans are grown and cured, and how Tahitian and Bourbon vanilla differ. The product page carries the facts of a specific bottle or pod.',
     ],
     faqs: [
       {
@@ -54,7 +54,7 @@ const PAGES: CategoryPageCopy[] = [
     intro: [
       'Flours and grains are the base of bread, pastry, cakes and batters. What changes from bag to bag is the plant, how much of it remains in the flour, and how fine it was ground. Wheat flours are talked about by protein. In wheat, protein is a rough guide to gluten: more of it can hold the gas a loaf needs, and less of it suits short crust and many cakes. That is about how dough behaves. It is not a health claim.',
       'Buckwheat is not wheat. It is a seed, it contains no gluten, and its taste is deeper and more bitter, which is why it turns up in galettes and pancakes. Rye bakes denser and more aromatic than a typical wheat loaf. Spelt is a wheat relative with a nutty flavour, and it still contains gluten, so it cannot stand in where a formula has to be free of gluten. That limit is about the bake, not a diet claim.',
-      'Keep flour sealed, cool and dry, and off the stove. Wholegrain flours keep more of the germ and go stale sooner than white flours, so buy what you will use. If a bag smells oily, or harshly bitter in a way it did not when you opened it, it is past its best for baking. COCO36 groups these speciality flours and grains here, as specialty baking ingredients sourced direct from origin. The flours guide goes further into protein, milling and storage.',
+      'Keep flour sealed, cool and dry, and off the stove. Wholegrain flours keep more of the germ and go stale sooner than white flours, so buy what you will use. If a bag smells oily, or harshly bitter in a way it did not when you opened it, it is past its best for baking. COCO36 groups these speciality flours and grains here, as specialty baking ingredients from select origins, bought direct from the maker. The flours guide goes further into protein, milling and storage.',
     ],
     faqs: [
       {
@@ -80,7 +80,7 @@ const PAGES: CategoryPageCopy[] = [
     intro: [
       'A mix or a kit is ingredients already portioned for one kind of bake, so the method is shorter than starting from a bare pantry. A mix is usually a dry blend you finish with water, milk, butter or eggs from your own kitchen. A kit can also include something awkward to buy in a small amount, sometimes a starter, a particular flour, or a tool. Not every kit contains a starter. Read the pack in your hand.',
       'The bake is still yours. The oven, the liquid and the timing decide more than the words on the box. Follow the included method the first time, then adjust if your oven runs hot or the kitchen is very humid, as many Indian kitchens are for part of the year. A living culture needs the care written on that kit. A dried mix does not.',
-      'Allergens, including gluten and dairy when they are present, belong on the label of that product, not on a category page. Keep dry mixes sealed and cool, like flour, and use them by the date on the pack. These blends are part of the COCO36 range of specialty baking ingredients sourced direct from origin. When a kit is built around a flour, the flours guide covers protein, milling and storage. The product page and the label remain the facts for that kit.',
+      'Allergens, including gluten and dairy when they are present, belong on the label of that product, not on a category page. Keep dry mixes sealed and cool, like flour, and use them by the date on the pack. These blends are part of the COCO36 range of specialty baking ingredients from select origins, bought direct from the maker. When a kit is built around a flour, the flours guide covers protein, milling and storage. The product page and the label remain the facts for that kit.',
     ],
     faqs: [
       {
@@ -106,7 +106,7 @@ const PAGES: CategoryPageCopy[] = [
     intro: [
       'Spices and pantry staples are the small amounts that finish a bake: salt on a caramel, pepper in a shortbread, a pod or a piece of bark infused into cream. Salt sharpens sweetness, keeps bread from tasting flat, and makes chocolate taste more like itself. Flaky sea salt is a finishing salt. The crystals stay visible and crunchy if you add them after baking. Stirred into a batter, they dissolve.',
       'Whole spices keep their aroma longer than ground ones, because less surface meets the air. Buy them whole when the recipe allows, and grind what you need. True cinnamon and cassia are both sold as cinnamon. They come from related trees and do not taste the same. Nothing here is offered as a health effect. These ingredients are for flavour and, with flaky salt, for texture.',
-      'Keep jars closed, dry and out of the sun, and off the stove, where heat and steam fade them. When a ground spice has lost its smell, replace it. This is the COCO36 pantry category: specialty baking ingredients sourced direct from origin, including finishing salt and whole spices. The spices and salt guide explains how finishing salt is made and how to tell cinnamon from cassia.',
+      'Keep jars closed, dry and out of the sun, and off the stove, where heat and steam fade them. When a ground spice has lost its smell, replace it. This is the COCO36 pantry category: specialty baking ingredients from select origins, bought direct from the maker, including finishing salt and whole spices. The spices and salt guide explains how finishing salt is made and how to tell cinnamon from cassia.',
     ],
     faqs: [
       {
