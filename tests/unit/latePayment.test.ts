@@ -251,7 +251,7 @@ describe('same order when the window closes', () => {
 
   it('checkout reuses the attempt on dismiss and does not release the order', () => {
     const src = read('src/pages/Checkout.tsx');
-    const dismiss = sliceBetween(src, 'ondismiss:', 'rzp.on(');
+    const dismiss = sliceBetween(src, 'ondismiss: () => {', 'rzp.on(');
     expect(dismiss).toContain('attempt.current = attemptForCart(attempt.current, sig);');
     expect(dismiss).not.toContain('freshAttempt');
     expect(dismiss).not.toContain('abandonCheckout');
@@ -268,7 +268,7 @@ describe('same order when the window closes', () => {
     expect(tooShort).not.toContain("paymentMessage('timed_out')");
     expect(tooShort).not.toContain('don\'t pay again');
 
-    const handler = sliceBetween(src, 'handler:', 'modal:');
+    const handler = sliceBetween(src, 'handler:  () => {', 'modal:');
     expect(handler).toContain('freshAttempt()');
     expect(handler).toContain("phase: typeof orderId === 'string' && orderId ? 'confirming' : 'checking'");
     expect(handler).toContain('confirmStartedAt: Date.now()');
@@ -327,7 +327,7 @@ describe('payment window ended', () => {
 
   it('409 checkout_expired tells the shopper to place the order again and mints a new attempt', () => {
     expect(CHECKOUT_EXPIRED_MESSAGE).toBe(
-      "Your previous checkout expired. If you paid, we'll refund it in full. Place your order again to continue.",
+      "Your previous checkout expired. If you paid, COCO36 will review your refund. Place your order again to continue.",
     );
     expect(CHECKOUT_EXPIRED_MESSAGE).not.toBe(PAYMENT_WINDOW_ENDED_MESSAGE);
     expect(isCheckoutExpired(409, 'checkout_expired')).toBe(true);
@@ -388,7 +388,7 @@ describe('window-close copy and UPI Collect', () => {
     });
     const src = read('src/pages/Checkout.tsx');
     expect(src).toContain('config:   razorpayDisplayConfig(),');
-    const options = sliceBetween(src, 'new window.Razorpay({', 'handler:');
+    const options = sliceBetween(src, 'new window.Razorpay({', 'handler:  () => {');
     expect(options).toContain('razorpayDisplayConfig()');
     expect(options).not.toContain("flows: ['intent']");
     expect(options).not.toContain("flows: ['qr']");
@@ -434,11 +434,11 @@ describe('confirmation screen copy', () => {
     expect(page).not.toContain(CONFIRMING_PAYMENT_MESSAGE);
     expect(page).not.toContain('Thank you');
     expect(PAYMENT_WINDOW_CLOSED_MESSAGE).toBe(
-      "Payment not completed. If money left your account, don't pay again — we'll confirm your order automatically or refund you.",
+      "Payment not completed. Your cart is saved. If money left your account, don't pay again: we'll confirm your order as soon as the payment reaches us.",
     );
   });
 
-  it('a late capture on a cancelled order says the refund is queued, and stops checking', () => {
+  it('a late capture on a cancelled order says COCO36 will review the refund, and stops checking', () => {
     const page = renderToStaticMarkup(createElement(PaymentResult, {
       phase: 'cancelled',
       orderNumber: 'C36-1001',
@@ -448,7 +448,7 @@ describe('confirmation screen copy', () => {
     expect(page).toContain('Cancelled.');
     expect(page).toContain('text-sm');
     expect(page).toContain('Payment not completed in time');
-    expect(page).toContain('Order cancelled. Your refund of ₹3,154 is being processed.');
+    expect(page).toContain('Order cancelled. COCO36 will review your refund of ₹3,154.');
     expect(page).not.toContain('We received your payment after this order was cancelled');
     expect(page).not.toContain(PAYMENT_STILL_CHECKING_MESSAGE);
     expect(page).not.toContain(ORDER_CONFIRMED_HEADING);

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Lock, Truck, Check, ArrowLeft, IndianRupee, Wallet, RotateCcw, MapPin } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { AuthPending, useAuth } from '../context/AuthContext';
@@ -8,30 +8,36 @@ import { API_URL, RAZORPAY_KEY_ID, supabase } from '../lib/supabase';
 import { authHeader } from '../lib/apiAuth';
 import { newIdempotencyKey } from '../lib/checkout';
 import { useStoreConfig, ORDERING_CLOSED_MESSAGE } from '../lib/storeConfig';
+import { reportIssuesLabel } from '../content/policyLabels';
 import { availableFor, sellableQty, soldOutItems, stockNote } from '../lib/stock';
 import { trackBeginCheckout, trackPurchase } from '../lib/analytics';
 import { listAddresses, addAddress, ADDRESS_SAVE_FAILED_MESSAGE, type BookAddress, type AddressInput } from '../lib/addresses';
 import { AddressForm } from '../components/AddressForm';
+import { FormField } from '../components/FormField';
 import { AddressSaveAlert } from '../components/AddressSaveAlert';
 import { DeliveryAnswer } from '../components/CheckDelivery';
 import { checkDelivery, pinProblem, rememberPincode, type DeliveryCheck } from '../lib/delivery';
 import { fetchCodEnabled, refuseCodOrder, showCodPayment } from '../lib/codGate';
 import { summarizeCart } from '../lib/cartSummary';
+import { agreePrices, applyChanges, refusedChanges, stockChanges, takePaid, type LineChange } from '../lib/cartCheck';
+import { ACCOUNT_CHANGED, lastCheckoutClear, payPrepaid, PAYMENT_START_FAILED_MESSAGE, readCheckoutStatus, readClockOffset, startCheckout, wakingSleep, type PayDeps, type PayEvent } from '../lib/prepaidCheckout';
 import {
   attemptForCart, attemptSignature, classifyPaymentFailure, confirmingTimeoutMs, isCheckoutExpired,
-  lockHeldAfter, outcomeOnDismiss, CHECKOUT_EXPIRED_MESSAGE, ORDER_CHANGED_MESSAGE, PAYMENT_WINDOW_ENDED_MESSAGE, checkoutPaymentError,
+  lockHeldAfter, outcomeOnDismiss, PAYMENT_WINDOW_CLOSED_MESSAGE, CHECKOUT_EXPIRED_MESSAGE, ORDER_CHANGED_MESSAGE, PAYMENT_WINDOW_ENDED_MESSAGE, checkoutPaymentError,
   paymentWindowSeconds, placedOrderMethod, pollUntilPaymentConfirmed, razorpayDisplayConfig,
   readOwnOrderCheckout, tryBeginSubmit, withCreatedOrder, type CheckoutAttempt, type PaymentConfirmPhase, type RazorpayFailure,
 } from '../lib/checkout';
-import { normaliseIndianMobile, PHONE_INVALID_MESSAGE, PHONE_REQUIRED_MESSAGE } from '../lib/phone';
+import { mobileDigits, mobileFieldEdit, normaliseIndianMobile, PHONE_INVALID_MESSAGE, PHONE_REQUIRED_MESSAGE } from '../lib/phone';
 import { customerNameError } from '../lib/profile';
-import { RemovedLinesNotice } from '../components/CartSummary';
+import { PriceChangeNotice, RemovedLinesNotice } from '../components/CartSummary';
+import { CartChangeDialog, TotalChangedDialog } from '../components/ConfirmDialog';
 import { PaymentResult } from '../components/PaymentResult';
 import {
   browserStores, clearCheckoutAttempt, clearCheckoutDraft, EMPTY_CHECKOUT_DRAFT, readCheckoutDraft, writeCheckoutAttempt, writeCheckoutDraft, type CheckoutDraft,
 } from '../lib/userStorage';
 import { useCheckoutResume } from './useCheckoutResume';
-import { AddNewCard, AddressPickCard, Field, PaymentOption } from './checkoutFields';
+import { usePrepaidCheckout } from './usePrepaidCheckout';
+import { AddNewCard, AddressPickCard, PaymentOption } from './checkoutFields';
 
 
 declare global {
@@ -43,7 +49,7 @@ declare global {
 type PaymentMethod = 'prepaid' | 'cod';
 
 export const Checkout = () => {
-  const { items, clear, subtotal, stock, refreshStock, removedLines, dismissRemovedLines } = useCart();
+  const { items, clear, changeItems, subtotal, stock, setMaxQty, refreshStock, removedLines, dismissRemovedLines } = useCart();
   const { user, profile, loading: authLoading } = useAuth();
   const navigate = useNavigate();
   const cfg = useStoreConfig();
@@ -98,6 +104,13 @@ export const Checkout = () => {
   } | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** What the pay button says after a payment that didn't complete. */
+  const [retryLabel, setRetryLabel] = useState<'Pay again' | 'Try again'>();
+  /** Lines the shopper must agree to change before they can pay. */
+  const [cartChanges, setCartChanges] = useState<LineChange[] | null>(null);
+  /** The server's total differs from the one on the page: waiting for a yes or no. */
+  const [totalAsk, setTotalAsk] = useState<{ total: number; answer: (yes: boolean) => void } | null>(null);
+  const agreedTotal = useRef<number | null>(null);
   const [razorpayLoaded, setRazorpayLoaded] = useState(false);
   // One idempotency key per checkout attempt: a double-click or a retry after
   // a network error returns the same order instead of a second one. The key
@@ -185,6 +198,24 @@ export const Checkout = () => {
     },
     onClearAttempt: freshAttempt,
   });
+  const prepaid = usePrepaidCheckout({
+    uid,
+    submitLock,
+    visit: useLocation().key,
+    onConfirmed: (order, paid) => {
+      const lines = paid.flatMap((p) => {
+        const it = items.find((i) => i.sizeId === p.variantId);
+        return it ? [{ sku: it.sku ?? '', name: it.name, variant: it.sizeLabel, unitPricePaise: it.unitPriceInPaise, quantity: p.qty }] : [];
+      });
+      const goods = lines.reduce((sum, l) => sum + l.unitPricePaise * l.quantity, 0);
+      trackPurchase({ orderNumber: order.orderNumber, totalPaise: order.totalPaise, shippingPaise: Math.max(0, order.totalPaise - goods), lines });
+      changeItems((prev) => takePaid(prev, paid));
+    },
+    onUnpaid: () => { setError(PAYMENT_WINDOW_CLOSED_MESSAGE); setRetryLabel('Pay again'); },
+  });
+  // Set false when the shopper leaves the page, so Razorpay never opens over another one.
+  const onPage = useRef(true);
+  useEffect(() => { onPage.current = true; return () => { onPage.current = false; }; }, []);
 
   // New (or no) account: start from that account's own draft, and forget the
   // previous account's address choices.
@@ -249,13 +280,13 @@ export const Checkout = () => {
   }, [authLoading, user, navigate]);
 
   // ── Load the address book ─────────────────────────────────────────────────
-  // RLS returns only this customer's live rows. Preselect the default (or first)
+  // Only this customer's live rows (listAddresses filters by id). Preselect the default (or first)
   // for shipping; billing defaults to "same as shipping".
   useEffect(() => {
     if (!user) return;
     let active = true;
     (async () => {
-      const book = await listAddresses();
+      const book = await listAddresses(user.id);
       if (!active) return;
       setAddresses(book);
       const preferred = book.find((a) => a.is_default)?.id ?? book[0]?.id ?? null;
@@ -311,7 +342,7 @@ export const Checkout = () => {
         setAddressError(ADDRESS_SAVE_FAILED_MESSAGE);
         return null;
       }
-      setAddresses(await listAddresses());
+      setAddresses(await listAddresses(user.id));
       return created;
     } catch {
       setAddressError(ADDRESS_SAVE_FAILED_MESSAGE);
@@ -335,6 +366,54 @@ export const Checkout = () => {
     setAddingBill(false);
   };
 
+  // ── Online payment (no order until it succeeds) ─────────────────────────────
+  const onPayEvent = (e: PayEvent) => {
+    // A failed try leaves Razorpay's window open for another: Pay stays locked until that ends.
+    if (e.type !== 'error' || !e.windowOpen) {
+      submitLock.current = lockHeldAfter('error');
+      setSubmitting(false);
+    }
+    switch (e.type) {
+      case 'settled': prepaid.settle(e.checkoutId, e.status); break;
+      case 'confirming': prepaid.confirming(e.checkoutId); break;
+      case 'error': setError(e.message); setRetryLabel(e.retry); break;
+      case 'shop_closed': setServerClosed(true); break;
+      case 'change_cart': {
+        const limit = e.lines.find((l) => l.why === 'limit');
+        if (limit) setMaxQty(limit.qty);
+        const changes = refusedChanges(items, e.lines);
+        if (changes.length) setCartChanges(changes);
+        else { setError(e.message); refreshStock(); }
+        break;
+      }
+      case 'idle': break;
+    }
+  };
+
+  const confirmTotal = (total: number): Promise<boolean> => {
+    if (!onPage.current) return Promise.resolve(false);
+    // `summary` is the page as it was at the tap: prices that arrived since are asked about too.
+    const sameAsPage = total === summary.total && !items.some((i) => i.priceWasInPaise !== undefined);
+    if (sameAsPage || total === agreedTotal.current) return Promise.resolve(true);
+    // The page is behind the server: bring its prices up to date too.
+    if (total !== summary.total) refreshStock();
+    return new Promise((resolve) => {
+      setTotalAsk({
+        total,
+        answer: (yes) => {
+          setTotalAsk(null);
+          if (yes) { agreedTotal.current = total; changeItems(agreePrices); }
+          resolve(yes && onPage.current);
+        },
+      });
+    });
+  };
+
+  const agreeToChanges = () => {
+    if (cartChanges) changeItems((prev) => applyChanges(prev, cartChanges));
+    setCartChanges(null);
+  };
+
   // ── Submit handler ──────────────────────────────────────────────────────────
   const handleSubmit = async (e?: React.FormEvent) => {
     e?.preventDefault();
@@ -342,8 +421,11 @@ export const Checkout = () => {
     if (!claim.started) return;
     submitLock.current = claim.held;
     let razorpayOpen = false;
+    /** Another shopper signed in during this payment: the lock and the page are theirs now. */
+    let handedOver = false;
     try {
       setError(null);
+      setRetryLabel(undefined);
 
       // Contact is required (the page is no longer a <form>, so we check here —
       // see the <div> wrapper note below).
@@ -374,8 +456,14 @@ export const Checkout = () => {
         return;
       }
 
+      const last: Pick<PayDeps, 'load' | 'save' | 'forget' | 'readStatus' | 'emit' | 'now' | 'clockOffset' | 'signal' | 'sleeper'> = {
+        load: prepaid.load, save: prepaid.save, forget: prepaid.forget, readStatus: readCheckoutStatus, emit: onPayEvent, now: Date.now,
+        clockOffset: readClockOffset, signal: prepaid.here.current.signal, sleeper: wakingSleep,
+      };
       if (soldOut.length > 0) {
-        setError(`${soldOut.map((it) => `${it.name} (${it.sizeLabel})`).join(', ')} ${soldOut.length === 1 ? 'is' : 'are'} sold out. Please remove ${soldOut.length === 1 ? 'it' : 'them'} from your cart to continue.`);
+        // Sold out may be because they bought it: a payment that arrived late.
+        if (!(await lastCheckoutClear(last))) return;
+        setCartChanges(stockChanges(items, stock));
         return;
       }
 
@@ -431,6 +519,55 @@ export const Checkout = () => {
         name: form.name.trim(),
         phone: customerPhone,
       });
+      // An order placed before checkout-before-payment, still unpaid, is paid
+      // as that order. Any other online payment makes no order until it succeeds.
+      const unpaidOrder = Boolean(attempt.current.orderId) && attempt.current.signature === sig;
+      if (paymentMethod === 'prepaid' && !unpaidOrder) {
+        const { signal } = last;
+        if (signal.aborted) { setSubmitting(false); return; }
+        signal.addEventListener('abort', () => {
+          if (signal.reason !== ACCOUNT_CHANGED) return;
+          handedOver = true;
+          submitLock.current = lockHeldAfter('error');
+          setSubmitting(false);
+          setTotalAsk(null);
+          setError(null);
+          setRetryLabel(undefined);
+        }, { once: true });
+        if (attempt.current.orderId) freshAttempt();
+        const lines = items.map((it) => ({ variantId: it.sizeId, qty: it.quantity }));
+        await payPrepaid({
+          ...last,
+          lines,
+          start: () => startCheckout({ items: lines, shipAddressId: selectedShipId, billAddressId, customerName: form.name, customerPhone }),
+          confirmTotal,
+          open: (w) => {
+            const rzp = new window.Razorpay({
+              key: RAZORPAY_KEY_ID,
+              amount: w.amount,
+              currency: 'INR',
+              name: 'COCO36',
+              description: 'Your COCO36 order',
+              order_id: w.razorpayOrderId,
+              prefill: { name: form.name, email: accountEmail, contact: form.phone },
+              notes: { checkoutId: w.checkoutId },
+              theme: { color: '#4e7d24' },
+              timeout: w.timeout,
+              config: razorpayDisplayConfig(),
+              handler: w.onPaid,
+              modal: { ondismiss: w.onClosed },
+            });
+            rzp.on('payment.failed', (resp: { error?: RazorpayFailure } | undefined) => w.onFailed(resp?.error ?? {}));
+            rzp.open();
+            razorpayOpen = true;
+            return () => rzp.close();
+          },
+        }).catch(() => { if (!handedOver) onPayEvent({ type: 'error', message: PAYMENT_START_FAILED_MESSAGE, retry: 'Try again' }); });
+        return;
+      }
+      // Someone whose online payment went through must not place this again as COD.
+      if (!(await lastCheckoutClear(last))) return;
+
       attempt.current = attemptForCart(attempt.current, sig);
       writeCheckoutAttempt(browserStores().local, uid, attempt.current);
 
@@ -591,7 +728,7 @@ export const Checkout = () => {
         setSubmitting(false);
       }
     } finally {
-      if (!razorpayOpen) submitLock.current = lockHeldAfter('error');
+      if (!razorpayOpen && !handedOver) submitLock.current = lockHeldAfter('error');
     }
   };
 
@@ -605,6 +742,16 @@ export const Checkout = () => {
         phase="checking"
         orderNumber={resume.checking.orderNumber}
         totalPaise={resume.checking.totalPaise}
+      />
+    );
+  }
+
+  if (prepaid.result) {
+    const { checkoutId, ...result } = prepaid.result;
+    return (
+      <PaymentResult
+        {...result}
+        onCheckAgain={result.phase === 'checking' ? () => prepaid.confirming(checkoutId) : undefined}
       />
     );
   }
@@ -707,9 +854,9 @@ export const Checkout = () => {
                 Signed in as <span className="font-medium text-brand-forest">{accountEmail}</span>.
               </p>
               <div className="grid grid-cols-1 gap-5 mt-4">
-                <Field label="Full Name" value={form.name} onChange={(v) => setForm({ ...form, name: v })} required autoComplete="name" />
-                <Field label="Email" type="email" value={accountEmail} onChange={() => {}} required readOnly autoComplete="email" />
-                <Field label="Phone" type="tel" value={form.phone} onChange={(v) => setForm({ ...form, phone: v })} required placeholder="+91 …" autoComplete="tel" />
+                <FormField label="Full Name" name="name" value={form.name} onChange={(v) => setForm({ ...form, name: v })} required autoComplete="name" />
+                <FormField label="Email" name="email" type="email" value={accountEmail} onChange={() => {}} required readOnly autoComplete="email" />
+                <FormField label="Phone" name="phone" type="tel" prefix="+91" inputMode="numeric" value={mobileDigits(form.phone)} onChange={(v) => setForm({ ...form, phone: mobileFieldEdit(v, mobileDigits(form.phone)) })} required autoComplete="tel" />
               </div>
             </section>
 
@@ -819,7 +966,7 @@ export const Checkout = () => {
                   selected={paymentMethod === 'prepaid'}
                   onSelect={() => setForm({ ...form, paymentMethod: 'prepaid' })}
                   title="Online — UPI, Cards, Netbanking, Wallets"
-                  hint="Powered by Razorpay · 256-bit TLS"
+                  hint="Powered by Razorpay"
                   icon={<IndianRupee size={18} />}
                   testId="payment-prepaid"
                 />
@@ -833,9 +980,9 @@ export const Checkout = () => {
                     testId="payment-cod"
                   />
                 )}
-                <div className="flex items-center gap-2 text-[10px] uppercase tracking-widest text-brand-muted font-bold pt-2">
-                  <Lock size={11} /> All payments encrypted via TLS 1.3
-                </div>
+                <p className="flex items-center gap-2 text-xs text-brand-muted pt-2">
+                  <Lock size={12} className="shrink-0" /> Payments are processed by Razorpay over an encrypted connection.
+                </p>
               </div>
             </section>
           </div>
@@ -905,6 +1052,7 @@ export const Checkout = () => {
               )}
 
               <RemovedLinesNotice removed={removedLines} onDismiss={dismissRemovedLines} />
+              <PriceChangeNotice items={items} />
 
               {legacyItemCount > 0 && !error && (
                 <div className="text-[11px] font-bold text-amber-700 bg-amber-50 border border-amber-200 px-4 py-3 normal-case tracking-normal leading-snug">
@@ -914,7 +1062,7 @@ export const Checkout = () => {
               )}
 
               {error && (
-                <div className="text-[11px] font-bold text-red-600 bg-red-50 border border-red-200 px-4 py-3 normal-case tracking-normal leading-snug">
+                <div role="alert" className="text-[11px] font-bold text-red-600 bg-red-50 border border-red-200 px-4 py-3 normal-case tracking-normal leading-snug">
                   {error}
                 </div>
               )}
@@ -922,16 +1070,18 @@ export const Checkout = () => {
               <button
                 type="button"
                 onClick={() => handleSubmit()}
-                disabled={submitting || Boolean(deliveryBlock) || soldOut.length > 0}
-                className="btn-primary w-full !py-5 disabled:opacity-50"
+                // aria-disabled while submitting: a disabled button loses the focus the pop-up gives back. submitLock stops a second tap.
+                aria-disabled={submitting}
+                disabled={Boolean(deliveryBlock)}
+                className="btn-primary w-full !py-5 disabled:opacity-50 aria-disabled:opacity-50"
               >
-                <Lock size={14} /> {submitting ? 'Processing…' : `Place order — ${formatMoney(totals.total_paise)}`}
+                <Lock size={14} /> {submitting ? 'Processing…' : `${paymentMethod === 'cod' ? 'Place order' : retryLabel ?? 'Pay'} — ${formatMoney(totals.total_paise)}`}
               </button>
 
               {/* Trust cluster — reduces amygdala-driven suspicion at the decision point */}
               <div className="flex items-center justify-center gap-4 text-[10px] uppercase tracking-wide text-brand-muted font-medium">
                 <span className="inline-flex items-center gap-1"><Lock size={11} /> Secure</span>
-                <span className="inline-flex items-center gap-1"><RotateCcw size={11} /> {cfg.returnWindowDays}-day returns</span>
+                <span className="inline-flex items-center gap-1"><RotateCcw size={11} /> {reportIssuesLabel(cfg)}</span>
               </div>
 
               <p className="text-[11px] text-brand-muted text-center opacity-70">
@@ -942,6 +1092,12 @@ export const Checkout = () => {
           </aside>
         </div>
       </div>
+      {cartChanges && (
+        <CartChangeDialog items={items} changes={cartChanges} onAgree={agreeToChanges} onClose={() => setCartChanges(null)} />
+      )}
+      {totalAsk && (
+        <TotalChangedDialog totalPaise={totalAsk.total} onAgree={() => totalAsk.answer(true)} onClose={() => totalAsk.answer(false)} />
+      )}
     </div>
   );
 };

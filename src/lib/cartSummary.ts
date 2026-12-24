@@ -1,7 +1,7 @@
 import type { CartItem } from '../types';
 import { freeShippingProgress, freeShippingRemaining, shippingFor } from './shipping';
 import { DEFAULT_CONFIG, type StoreConfig } from './storeConfig';
-import { availableFor, sellableQty, sellableSubtotal, stockNote, type Stock } from './stock';
+import { availableFor, limitNote, lineCap, sellableQty, sellableSubtotal, stockNote, type Stock } from './stock';
 
 /**
  * The one cart total (F17). The drawer, /cart and checkout all render this,
@@ -14,7 +14,7 @@ import { availableFor, sellableQty, sellableSubtotal, stockNote, type Stock } fr
  */
 export interface CartLineView {
   item: CartItem;
-  /** "Sold out", "Only N left", or null. */
+  /** "Sold out", "Only N left", "You can order at most N", or null. */
   note: string | null;
   soldOut: boolean;
   /** Units that can be bought (sold-out lines: 0). */
@@ -43,17 +43,16 @@ export function summarizeCart(
   items: readonly CartItem[],
   stock: Stock | null,
   cfg: StoreConfig = DEFAULT_CONFIG,
-  opts: { codFeePaise?: number } = {},
+  opts: { codFeePaise?: number; maxQty?: number } = {},
 ): CartSummary {
   const lines: CartLineView[] = items.map((item) => {
-    const cap = availableFor(stock, item.sizeId);
     return {
       item,
-      note: stockNote(stock, item.sizeId, item.quantity),
-      soldOut: cap === 0,
+      note: limitNote(stock, item.sizeId, item.quantity, opts.maxQty) ?? stockNote(stock, item.sizeId, item.quantity),
+      soldOut: availableFor(stock, item.sizeId) === 0,
       sellable: sellableQty(item, stock),
       lineTotal: item.unitPriceInPaise * item.quantity,
-      cap,
+      cap: lineCap(stock, item.sizeId, opts.maxQty),
     };
   });
   const subtotal = sellableSubtotal([...items], stock);

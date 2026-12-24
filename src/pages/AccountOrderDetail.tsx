@@ -11,6 +11,9 @@ import { customerOrderHeadline } from '../lib/orderHeadline';
 import { loadOwnSettlementLines } from '../lib/accountSettlement';
 import type { SettlementCopy } from '../lib/refundCopy';
 import { OrderStatusNotes } from '../components/OrderStatusNotes';
+import { SupportContactLink } from '../components/SupportContact';
+import { returnsLine } from '../content/orderFacts';
+import { useStoreConfig } from '../lib/storeConfig';
 import { creditNoteGstin, loadOwnCreditNotes, showCreditNotes, type NoteInvoice, type OwnCreditNote } from '../lib/creditNotes';
 import { currentInvoice, invoiceRows } from '../lib/invoices';
 
@@ -46,6 +49,8 @@ export const AccountOrderDetail = () => {
   const [creditNotes, setCreditNotes] = useState<OwnCreditNote[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  // The report window in the return text is the store setting (fallback: the default policy).
+  const policy = useStoreConfig();
 
   // Return-request UI state
   const [returnFormOpen, setReturnFormOpen] = useState(false);
@@ -202,12 +207,12 @@ export const AccountOrderDetail = () => {
                     <p className="text-[10px] uppercase tracking-widest font-bold text-brand-ink mb-1">
                       {order.shipment.courier ?? 'Courier'} · AWB {order.shipment.awb}
                     </p>
-                    <p className="text-sm text-brand-muted mb-3">
+                    <p className="text-sm text-brand-muted mb-1">
                       Track your shipment in real time.
                     </p>
                     <Link
                       to={`/track/${order.shipment.awb}`}
-                      className="text-[10px] uppercase tracking-widest font-bold text-brand-leaf hover:underline"
+                      className="inline-flex min-h-11 items-center text-sm uppercase tracking-widest font-bold text-brand-leaf hover:underline"
                     >
                       Track shipment →
                     </Link>
@@ -338,7 +343,7 @@ export const AccountOrderDetail = () => {
                   ) : !returnFormOpen ? (
                     <div>
                       <p className="text-sm text-brand-muted mb-4">
-                        Not satisfied? Request a return within your eligibility window.
+                        {returnsLine(policy)}
                       </p>
                       <button
                         onClick={() => setReturnFormOpen(true)}
@@ -398,6 +403,12 @@ export const AccountOrderDetail = () => {
                 </div>
               </section>
             )}
+
+            {/* Same help line as /track. */}
+            <p className="text-sm text-brand-muted text-center">
+              Need help?{' '}
+              <SupportContactLink className="inline-flex min-h-11 items-center text-brand-leaf hover:underline font-bold" />
+            </p>
           </>
         )}
       </div>

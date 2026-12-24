@@ -5,7 +5,8 @@ import { ensureCustomer } from './customerSync';
  * Customer address book.
  *
  * Addresses are reusable, nicknamed rows the customer manages from /account and
- * picks at checkout. RLS scopes every read/write to `customer_id = auth.uid()`.
+ * picks at checkout. Every read and write here filters on `customer_id`: RLS
+ * alone is not enough, because it lets a super_admin read and update all rows.
  *
  * Immutability: a row may be referenced by a past order (orders.ship_address_id
  * / bill_address_id), and a delivered order / issued tax invoice must keep its
@@ -53,10 +54,11 @@ function isCustomerFkViolation(error: { code?: string; message?: string } | null
 }
 
 /** Live (non-deleted) addresses for the signed-in customer, default first. */
-export async function listAddresses(): Promise<BookAddress[]> {
+export async function listAddresses(userId: string): Promise<BookAddress[]> {
   const { data, error } = await supabase
     .from('addresses')
     .select(SELECT)
+    .eq('customer_id', userId)
     .is('deleted_at', null)
     .order('is_default', { ascending: false })
     .order('created_at', { ascending: false });
@@ -114,7 +116,7 @@ function insertAddress(userId: string, input: AddressInput, makeDefault: boolean
  * sign-in sync can still be in flight when the shopper saves.
  */
 export async function addAddress(userId: string, input: AddressInput): Promise<BookAddress | null> {
-  const existing = await listAddresses();
+  const existing = await listAddresses(userId);
   const makeDefault = input.is_default ?? existing.length === 0;
   const hadDefault = existing.some((row) => row.is_default);
 
@@ -146,23 +148,28 @@ export async function replaceAddress(
   input: AddressInput,
 ): Promise<BookAddress | null> {
   const created = await addAddress(userId, input);
-  if (created) await softDeleteAddress(oldId);
+  if (created) await softDeleteAddress(userId, oldId);
   return created;
 }
 
 /** Soft delete — hides from the book but keeps the row for order history. */
-export async function softDeleteAddress(id: string): Promise<void> {
+export async function softDeleteAddress(userId: string, id: string): Promise<void> {
   const { error } = await supabase
     .from('addresses')
     .update({ deleted_at: new Date().toISOString() })
-    .eq('id', id);
+    .eq('id', id)
+    .eq('customer_id', userId);
   if (error) console.error('[addresses] delete', error.message);
 }
 
 /** Make `id` the customer's default, unsetting the previous default. */
 export async function setDefaultAddress(userId: string, id: string): Promise<void> {
   await clearDefaults(userId);
-  const { error } = await supabase.from('addresses').update({ is_default: true }).eq('id', id);
+  const { error } = await supabase
+    .from('addresses')
+    .update({ is_default: true })
+    .eq('id', id)
+    .eq('customer_id', userId);
   if (error) console.error('[addresses] setDefault', error.message);
 }
 

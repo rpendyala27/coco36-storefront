@@ -1,0 +1,46 @@
+/* 36 Steps page. Motion here is small and runs once: the heading rises in on
+   load, and each phase's scene draws itself when it comes into view. Nothing
+   loops and nothing follows the scroll. With reduced motion, and on paper or
+   in a PDF, nothing moves and every drawing is simply shown finished.
+   Transform, opacity and clip-path only. */
+
+/* Hero entrance: heading, then lede. Once per load. */
+@keyframes steps-rise {
+  from { opacity: 0; transform: translateY(12px); }
+}
+
+/* Outset by 4px so a stroke's round cap is never trimmed. */
+@keyframes sc-draw   { from { clip-path: inset(-4px 100% -4px -4px); } to { clip-path: inset(-4px); } }
+@keyframes sc-grow   { from { transform: scaleY(0.2); } }
+@keyframes sc-rise   { from { opacity: 0; transform: translateY(12px); } }
+@keyframes sc-drop   { from { opacity: 0; transform: translateY(-18px); } }
+@keyframes sc-slide  { from { opacity: 0; transform: translateX(-28px); } }
+@keyframes sc-turn   { from { transform: rotate(-200deg); } }
+@keyframes sc-tilt   { from { transform: rotate(-18deg); } }
+@keyframes sc-pop    { from { opacity: 0; transform: scale(0.5); } }
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  .steps-rise {
+    animation: steps-rise 500ms var(--ease-out-strong) var(--d, 0ms) backwards;
+  }
+
+  /* Each piece of a drawing moves once. --d is its delay. */
+  .sc {
+    animation-duration: 600ms;
+    animation-timing-function: var(--ease-out-strong);
+    animation-delay: var(--d, 0ms);
+    animation-fill-mode: backwards;
+    transform-box: fill-box;
+    transform-origin: 50% 100%;
+  }
+  .sc-draw  { animation-name: sc-draw; }
+  .sc-grow  { animation-name: sc-grow; animation-duration: 700ms; }
+  .sc-rise  { animation-name: sc-rise; }
+  .sc-drop  { animation-name: sc-drop; }
+  .sc-slide { animation-name: sc-slide; }
+  .sc-tilt  { animation-name: sc-tilt; }
+  .sc-turn  { animation-name: sc-turn; animation-duration: 900ms; transform-origin: 50% 50%; }
+  .sc-pop   { animation-name: sc-pop; animation-duration: 400ms; transform-origin: 50% 50%; }
+  /* A scene is held at its first frame until it comes into view. */
+  [data-scene="wait"] .sc { animation-play-state: paused; }
+}

@@ -12,8 +12,8 @@ import { imageUrl, imageSrcSet } from '../lib/img';
 import { useProduct, useProducts } from '../hooks/useProducts';
 import { useCategories } from '../hooks/useCategories';
 import { useStoreConfig } from '../lib/storeConfig';
-import { allPacksOut, canBuy, isComingSoon, sizeAvailability } from '../lib/availability';
-import { availableFor, stepQuantity } from '../lib/stock';
+import { allPacksOut, canBuy, isComingSoon, liveSizes, sizeAvailability } from '../lib/availability';
+import { limitNote, lineCap, stepQuantity } from '../lib/stock';
 import { useLiveStock } from '../lib/liveStock';
 import { freeShippingOnLabel, reportIssuesLabel, shipsInLabel } from '../content/policyLabels';
 import { dispatchWindow } from '../seo/site';
@@ -35,7 +35,7 @@ const countryOf = (origin: string) => (origin.split('·')[0] ?? '').trim() || or
 export const ProductDetail = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { addItem } = useCart();
+  const { addItem, maxQty } = useCart();
   const { product, resolution } = useProduct(id);
   const { products } = useProducts();
   const { tree } = useCategories();
@@ -148,18 +148,21 @@ export const ProductDetail = () => {
     );
   }
 
-  const page = productPage(product);
+  // The page copy and badges read each pack's in-stock flag: give them the live answer.
+  const liveProduct = { ...product, sizes: liveSizes(product.sizes, liveStock) };
+  const page = productPage(liveProduct);
   const selectedSize    = product.sizes.find((s) => s.id === selectedSizeId) ?? product.sizes[0];
-  const qtyCap = availableFor(liveStock, selectedSize?.id ?? '');
+  const qtyCap = lineCap(liveStock, selectedSize?.id ?? '', maxQty);
   const shownQty = stepQuantity(quantity, 0, qtyCap);
   const atQtyCap = qtyCap !== undefined && qtyCap >= 1 && shownQty >= qtyCap;
+  const qtyNote = limitNote(liveStock, selectedSize?.id ?? '', shownQty, maxQty);
   const totalPricePaise = (selectedSize?.priceInPaise ?? 0) * shownQty;
   // Driven by tag.kind (like Shop/ProductCard) — no hardcoded slug sets.
   const certTags        = (product.tags ?? []).filter((t) => t.kind === 'certification' && !isFssaiClaim(t.slug, t.label));
   const dietaryTags     = (product.tags ?? []).filter((t) => t.kind === 'dietary' && !isFssaiClaim(t.slug, t.label));
   const markTags        = [...certTags, ...dietaryTags];
   const gallery         = [product.image, product.imageHover].filter(Boolean) as string[];
-  const designationChips = productBadges(product);
+  const designationChips = productBadges(liveProduct);
   // One availability answer drives the gallery wash, size buttons, Add to bag,
   // Buy now, the sticky bar and Notify me (F16, R13).
   const soldOut         = allPacksOut(product, liveStock); // image wash, as before
@@ -289,6 +292,7 @@ export const ProductDetail = () => {
               </>
             )}
           </div>
+          {buyable && qtyNote && <p className="mt-2 text-xs font-bold text-amber-700">{qtyNote}</p>}
 
           <div className="mt-5">
             <CheckDelivery variantIds={selectedSize ? [selectedSize.id] : []} />

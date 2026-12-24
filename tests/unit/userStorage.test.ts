@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import {
   checkoutDraftKey, clearCheckoutDraft, clearPerUserStorage, CHECKOUT_DRAFT_PREFIX, PIN_STORAGE_KEY,
-  patchCheckoutDraftContact, readCheckoutDraft, writeCheckoutDraft, type KeyStore,
+  forgetPendingCheckout, patchCheckoutDraftContact, readCheckoutDraft, readPendingCheckouts, savePendingCheckout, writeCheckoutDraft, type KeyStore,
 } from '../../src/lib/userStorage';
 
 /** src/lib/userStorage.ts: per-shopper browser storage (checkout draft, PIN). */
@@ -136,3 +136,54 @@ describe('patchCheckoutDraftContact', () => {
   });
 });
 
+
+describe('online checkouts not settled yet (so nobody pays twice)', () => {
+  const NOW = Date.now();
+  const p = { checkoutId: 'c1', lines: [{ variantId: 'v1', qty: 2 }], stage: 'paid' as const, startedAt: NOW, paidAt: NOW };
+
+  it('survives a reload, per shopper, until it is cleared', () => {
+    const s = new FakeStore();
+    savePendingCheckout(s, 'a', p);
+    expect(readPendingCheckouts(s, 'a')).toEqual([p]);
+    expect(readPendingCheckouts(s, 'b')).toEqual([]);
+    expect(readPendingCheckouts(s, null)).toEqual([]);
+    forgetPendingCheckout(s, 'a', 'c1');
+    expect(readPendingCheckouts(s, 'a')).toEqual([]);
+  });
+
+  it('stays after sign-out: signing back in must not allow a second payment', () => {
+    const s = new FakeStore();
+    savePendingCheckout(s, 'a', p);
+    clearPerUserStorage(s, new FakeStore());
+    expect(readPendingCheckouts(s, 'a')).toEqual([p]);
+  });
+
+  it('is still known in this tab when the browser refuses to store it', () => {
+    const s = new FakeStore();
+    s.setItem = () => { throw new Error('quota'); };
+    savePendingCheckout(s, 'a', p);
+    expect(readPendingCheckouts(s, 'a')).toEqual([p]);
+    expect(readPendingCheckouts(s, 'b')).toEqual([]);
+    forgetPendingCheckout(s, 'a', 'c1');
+    expect(readPendingCheckouts(s, 'a')).toEqual([]);
+  });
+
+  it('keeps several, updates each by its own id, and stops asking after a week', () => {
+    const s = new FakeStore();
+    const old = { ...p, checkoutId: 'old', startedAt: NOW - 8 * 86_400_000 };
+    savePendingCheckout(s, 'a', old, old.startedAt);
+    savePendingCheckout(s, 'a', p);
+    savePendingCheckout(s, 'a', { ...p, checkoutId: 'c2' });
+    expect(readPendingCheckouts(s, 'a').map((x) => x.checkoutId)).toEqual(['c1', 'c2']);
+    forgetPendingCheckout(s, 'a', 'c1');
+    expect(readPendingCheckouts(s, 'a').map((x) => x.checkoutId)).toEqual(['c2']);
+  });
+
+  it('ignores anything malformed', () => {
+    const s = new FakeStore();
+    for (const bad of ['{', 'null', '{}', '[null]', '[{"checkoutId":1,"lines":[],"stage":"open","startedAt":1}]', '[{"checkoutId":"c","stage":"open","startedAt":1}]', '[{"checkoutId":"c","lines":[],"stage":"x","startedAt":1}]']) {
+      s.setItem('coco36.checkout-pending:a', bad);
+      expect(readPendingCheckouts(s, 'a')).toEqual([]);
+    }
+  });
+});

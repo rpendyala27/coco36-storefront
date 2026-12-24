@@ -49,6 +49,10 @@ if (!isSupabaseConfigured) {
  */
 const PLACEHOLDER_URL = 'https://unconfigured.invalid';
 
+/** The localStorage key supabase-js gives this project's session (its default
+ *  name; the client below does not set `storageKey`). Sign-out removes it. */
+export const AUTH_STORAGE_KEY = `sb-${new URL(supabaseUrl || PLACEHOLDER_URL).hostname.split('.')[0]}-auth-token`;
+
 /**
  * A reset / confirmation email link's result, read from the URL BEFORE the
  * client below is created (it strips the tokens, and announces a recovery

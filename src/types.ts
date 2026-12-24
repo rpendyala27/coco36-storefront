@@ -81,6 +81,8 @@ export interface CartItem {
   sizeLabel: string;
   /** Canonical price in INR paise. */
   unitPriceInPaise: number;
+  /** The price before it changed in the shop. Set until the shopper confirms the new total. */
+  priceWasInPaise?: number;
   image: string;
   /** Pack SKU when the catalogue had one. Absent on older saved carts. */
   sku?: string;

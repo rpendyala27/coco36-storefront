@@ -352,13 +352,13 @@ function detail(err: RazorpayFailure | null | undefined): string {
 
 /** Shown when the Razorpay window closes without a completed payment. */
 export const PAYMENT_WINDOW_CLOSED_MESSAGE =
-  "Payment not completed. If money left your account, don't pay again — we'll confirm your order automatically or refund you.";
+  "Payment not completed. Your cart is saved. If money left your account, don't pay again: we'll confirm your order as soon as the payment reaches us.";
 
 /** Same screen, with the order number the shopper can quote. */
 export function paymentNotCompletedMessage(orderNumber: string): string {
   const n = orderNumber.trim();
   if (!n) return PAYMENT_WINDOW_CLOSED_MESSAGE;
-  return `Payment not completed for order ${n}. If money left your account, don't pay again — we'll confirm your order automatically or refund you.`;
+  return `Payment not completed for order ${n}. If money left your account, don't pay again: we'll confirm your order as soon as the payment reaches us.`;
 }
 
 /** Decline and gateway errors stay as they are. A closed window names the order. */
@@ -380,7 +380,7 @@ export const PAYMENT_WINDOW_ENDED_MESSAGE =
 
 /** 409 checkout_expired: that order is already cancelled. The next tap is a new attempt. */
 export const CHECKOUT_EXPIRED_MESSAGE =
-  "Your previous checkout expired. If you paid, we'll refund it in full. Place your order again to continue.";
+  "Your previous checkout expired. If you paid, COCO36 will review your refund. Place your order again to continue.";
 
 /** The create response was an order placed with a different payment method. */
 export const ORDER_CHANGED_MESSAGE = 'Something changed in your order. Please tap Pay again.';
@@ -441,9 +441,10 @@ export function confirmingTimeoutMs(
 }
 
 export const CONFIRMING_PAYMENT_MESSAGE = 'Confirming your payment…';
+export const CHECKING_LAST_PAYMENT_MESSAGE = 'Checking your last payment…';
 export const ORDER_CONFIRMED_HEADING = 'Order confirmed';
 export const PAYMENT_STILL_CHECKING_MESSAGE =
-  "We're checking your payment. Don't pay again. We'll email you once it's confirmed, or refund you automatically.";
+  "We're still checking your payment. Don't pay again. We'll email you once your order is confirmed.";
 export const ORDER_CONFIRMED_EMAIL =
   "A confirmation email is on its way. You'll receive tracking details once your shipment leaves origin.";
 
@@ -451,7 +452,10 @@ export function orderConfirmedThanks(totalLabel: string): string {
   return `Thank you for your order — total ${totalLabel}.`;
 }
 
-export type PaymentConfirmPhase = 'confirming' | 'confirmed' | 'checking' | 'cancelled';
+export type PaymentConfirmPhase =
+  | 'confirming' | 'confirmed' | 'checking' | 'cancelled'
+  /** Online checkout only (prepaidCheckout.ts). probing: the shopper came back and may have paid. */
+  | 'probing' | 'paid_cancelled' | 'paid_under_review';
 export type PaymentPollResult = 'confirmed' | 'pending' | 'cancelled' | 'stopped';
 
 const CONFIRMED_INDEX = ORDER_STATUS_FLOW.indexOf('confirmed');
@@ -520,23 +524,23 @@ export async function readOwnOrderCheckout(
   };
 }
 
+export interface PollOptions {
+  intervalMs?: number;
+  timeoutMs?: number;
+  sleep?: (ms: number) => Promise<void>;
+  now?: () => number;
+  /** Ends the loop without a verdict (the screen unmounted). */
+  shouldStop?: () => boolean;
+}
+
 /**
- * Read status immediately, then every `intervalMs`, until it is confirmed,
- * the order is cancelled, or `timeoutMs` has passed. A cancelled order
- * resolves on that read: a late capture must not sit on "we're checking".
- * A read error counts as not confirmed and the loop continues. `shouldStop`
- * ends the loop without a verdict (the screen unmounted).
+ * Read immediately, then every `intervalMs`, until `read` answers or
+ * `timeoutMs` has passed. Null, or a read that throws, means not yet.
  */
-export async function pollUntilPaymentConfirmed(
-  readStatus: () => Promise<string | null>,
-  options: {
-    intervalMs?: number;
-    timeoutMs?: number;
-    sleep?: (ms: number) => Promise<void>;
-    now?: () => number;
-    shouldStop?: () => boolean;
-  } = {},
-): Promise<PaymentPollResult> {
+export async function pollUntil<T>(
+  read: () => Promise<T | null>,
+  options: PollOptions = {},
+): Promise<T | 'pending' | 'stopped'> {
   const intervalMs = options.intervalMs ?? PAYMENT_CONFIRM_INTERVAL_MS;
   const timeoutMs = options.timeoutMs ?? PAYMENT_CONFIRM_TIMEOUT_MS;
   const sleep = options.sleep ?? ((ms: number) => new Promise((resolve) => { setTimeout(resolve, ms); }));
@@ -544,20 +548,27 @@ export async function pollUntilPaymentConfirmed(
   const started = now();
   for (;;) {
     if (options.shouldStop?.()) return 'stopped';
-    let status: string | null = null;
-    try {
-      status = await readStatus();
-    } catch {
-      status = null;
-    }
-    if (isOrderConfirmedStatus(status)) return 'confirmed';
-    if (status === 'cancelled') return 'cancelled';
-    const elapsed = now() - started;
-    if (elapsed >= timeoutMs) return 'pending';
-    const wait = Math.min(intervalMs, timeoutMs - elapsed);
+    const answer = await read().catch(() => null);
+    if (answer !== null) return answer;
+    const wait = Math.min(intervalMs, timeoutMs - (now() - started));
     if (wait <= 0) return 'pending';
     await sleep(wait);
   }
+}
+
+/**
+ * Poll an order until it is confirmed or cancelled. A cancelled order resolves
+ * on that read: a late capture must not sit on "we're checking".
+ */
+export function pollUntilPaymentConfirmed(
+  readStatus: () => Promise<string | null>,
+  options: PollOptions = {},
+): Promise<PaymentPollResult> {
+  return pollUntil(async () => {
+    const status = await readStatus();
+    if (isOrderConfirmedStatus(status)) return 'confirmed' as const;
+    return status === 'cancelled' ? 'cancelled' as const : null;
+  }, options);
 }
 
 /**

@@ -23,10 +23,11 @@ import {
   GUIDES, GUIDES_HUB, guideFaqs, guidePath, productsForGuide, type Guide,
 } from '../src/content/guides.js';
 import { PHASES } from '../src/data/thirtySixSteps.js';
+import { LEGAL_NAME, type StorePolicy, rupees } from '../src/seo/site.js';
+import { paymentModesLine, policyBlurb, trackingLine } from '../src/content/orderFacts.js';
 import {
-  LEGAL_NAME, REGISTERED_OFFICE_LINE, type StorePolicy, rupees,
-} from '../src/seo/site.js';
-import { policyBlurb, trackingLine } from '../src/content/orderFacts.js';
+  GRIEVANCE_OFFICER_HREF, GRIEVANCE_OFFICER_ID, GRIEVANCE_OFFICER_LINE, grievanceOfficerLines, sellerDetailLines,
+} from '../src/content/statutory.js';
 import { stripMarkdown } from '../src/seo/text.js';
 import { bakingNoteCrumbs } from '../src/seo/bakingNoteMeta.js';
 import { recipeHeroHtml } from '../src/seo/recipeImage.js';
@@ -55,6 +56,10 @@ export interface SnapshotCtx {
 
 const a = (href: string, text: string) => `<a href="${esc(href)}">${esc(text)}</a>`;
 
+/** The Grievance Officer block, as the React pages print it (src/content/statutory.ts). */
+const grievanceOfficer = (heading: string) =>
+  `<h2 id="${GRIEVANCE_OFFICER_ID}">${esc(heading)}</h2>${grievanceOfficerLines().map((line) => `<p>${linkifyHtml(line, esc)}</p>`).join('')}`;
+
 /** Root categories that currently have live products (worth linking site-wide). */
 const stockedCategories = (ctx: SnapshotCtx) => stockedRootCategories(ctx.tree, ctx.products);
 
@@ -79,7 +84,9 @@ function layout(ctx: SnapshotCtx, main: string, _opts?: { omitDispatchCity?: boo
     `<header><p>${a('/', 'COCO36 — From crop to craft')}</p><nav aria-label="Main"><ul>${nav.map((l) => `<li>${l}</li>`).join('')}</ul></nav></header>`,
     `<main>${main}</main>`,
     `<footer><nav aria-label="Footer"><ul>${foot.map((l) => `<li>${l}</li>`).join('')}</ul></nav>`,
-    `<p>© ${new Date().getUTCFullYear()} ${esc(LEGAL_NAME)} · Ships across India</p></footer>`,
+    `<p>© ${new Date().getUTCFullYear()} ${esc(LEGAL_NAME)} · Ships across India</p>`,
+    // The legal block of the React footer (src/components/LegalFooter.tsx).
+    `<address>${sellerDetailLines().map((line) => `<p>${esc(line)}</p>`).join('')}<p>${a(GRIEVANCE_OFFICER_HREF, GRIEVANCE_OFFICER_LINE)}</p></address></footer>`,
     '</div>',
   ].join('\n');
 }
@@ -323,7 +330,7 @@ export function bakingNoteSnapshot(_ctx: SnapshotCtx, note: BakingNote): string 
 
 /** H1 + lede for static routes — mirrors each page's hero copy. */
 const STATIC_COPY: Record<string, { h1: string; lede: string }> = {
-  '/36-steps':     { h1: 'The 36-step journey from crop to craft', lede: 'Six phases, thirty-six checkpoints. The same framework protects every ingredient we ship, from named origin to your kitchen.' },
+  '/36-steps':     { h1: 'The 36-step journey from crop to craft', lede: 'Six phases, thirty-six steps. Follow a lot from the grower to your kitchen and see who does each one.' },
   '/partnerships': { h1: 'Innovations for food makers', lede: 'From concept to production, we partner with brands to co-create scalable ingredient solutions, from custom cocoa blends to ready-to-use mixes.' },
   '/trade':        { h1: 'Buy at volume, direct from origin', lede: 'Bulk pricing, supplier papers and consistent lots for kitchens, cafés, bakeries and brands. One account, transparent terms.' },
   '/impact':       { h1: 'Impact from the ground up', lede: 'We’re building COCO36 to measure success in soil health and fair farmer income. Not just kilos shipped.' },
@@ -339,7 +346,7 @@ const STATIC_COPY: Record<string, { h1: string; lede: string }> = {
 
 function renderCopy(section: InfoSection, headingTag: 'h2' | 'h3'): string {
   return [
-    section.heading ? `<${headingTag}>${esc(section.heading)}</${headingTag}>` : '',
+    section.heading ? `<${headingTag}${section.id ? ` id="${esc(section.id)}"` : ''}>${esc(section.heading)}</${headingTag}>` : '',
     ...(section.paragraphs ?? []).map((p) => `<p>${linkifyHtml(p, esc)}</p>`),
     section.bullets?.length
       ? `<ul>${section.bullets.map((b) => `<li>${linkifyHtml(b, esc)}</li>`).join('')}</ul>`
@@ -382,8 +389,15 @@ export function staticSnapshot(ctx: SnapshotCtx, pathname: string, crumbs: Crumb
       : pathname.startsWith('/account/') ? { h1: 'Your order', lede: 'Order details and invoice.' }
       : { h1: 'COCO36', lede: '' });
   const extra = pathname === '/36-steps'
-    ? PHASES.map((ph) => `<h2>Phase ${esc(ph.number)}: ${esc(ph.title)}</h2><p>${esc(ph.description)}</p><ol>${ph.steps.map((s) => `<li>${esc(s.title)}${s.description ? `: ${esc(s.description)}` : ''}</li>`).join('')}</ol>`).join('\n')
-    : pathname === '/terms' ? `<p>${esc(REGISTERED_OFFICE_LINE)}</p><h2 id="shipping">Shipping</h2><p>${esc(deliveryLine(ctx.policy))} ${esc(trackingLine())}</p>`
+    // The ids are the page's deep links (/36-steps#quality); value keeps the numbering 1–36 across the six lists.
+    ? PHASES.map((ph) => `<h2 id="${esc(ph.id)}">Phase ${esc(ph.number)}: ${esc(ph.title)}</h2><p>${esc(ph.subtitle)}</p><ol style="list-style-type:decimal-leading-zero">${ph.steps.map((s) => `<li value="${s.number}">${esc(s.title)}: ${esc(s.description)}</li>`).join('')}</ol>`).join('\n')
+    : pathname === '/terms' ? [
+      `<h2>The seller</h2><ul>${sellerDetailLines().map((line) => `<li>${esc(line)}</li>`).join('')}</ul>`,
+      `<h2>Orders and payment</h2><p>${esc(paymentModesLine())}</p>`,
+      `<h2 id="shipping">Shipping</h2><p>${esc(deliveryLine(ctx.policy))} ${esc(trackingLine())}</p>`,
+      grievanceOfficer('Grievance Officer'),
+    ].join('\n')
+    : pathname === '/privacy' ? grievanceOfficer('Grievance officer (DPDP Act, 2023)')
     : pathname === '/trade' ? [
       '<h2>Four steps to start.</h2>',
       `<p>${a(TRADE_GUIDE_HREF, TRADE_GUIDE_LABEL)}</p>`,

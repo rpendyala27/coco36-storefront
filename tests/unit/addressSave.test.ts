@@ -49,9 +49,11 @@ vi.mock('../../src/lib/supabase', () => ({
       if (table !== 'addresses') throw new Error(`unexpected table ${table}`);
       return {
         select: () => ({
-          is: () => ({
-            order: () => ({
-              order: async () => ({ data: addressRows, error: null }),
+          eq: () => ({
+            is: () => ({
+              order: () => ({
+                order: async () => ({ data: addressRows, error: null }),
+              }),
             }),
           }),
         }),

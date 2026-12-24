@@ -7,6 +7,10 @@ import { PARTNERSHIPS_AUTO_REPLY, type EnquirySource } from '../content/enquiryC
 import {
   Beaker, Layers, Tag, Cpu, ArrowRight, Building2, IceCream, CookingPot, Wine, Send, Check,
 } from 'lucide-react';
+import { FormField } from '../components/FormField';
+import { FormSelect, FormTextArea } from '../components/FormControls';
+import { EnquiryPrivacyLine } from '../components/EnquiryPrivacyLine';
+import { emailProblem, missing, problems, useFirstInvalidFocus } from '../lib/enquiryForm';
 
 const OFFERINGS = [
   {
@@ -46,19 +50,40 @@ const PROCESS = [
   { num: '05', title: 'Optimization',  desc: 'Quarterly reviews, ongoing R&D, harvest-driven refinements.' },
 ];
 
+const APPLICATIONS = ['Confectionery / Chocolate', 'Bakery / Pastry', 'Frozen Dessert / Ice Cream', 'Beverage', 'Other'] as const;
+
+const EMPTY_FORM = { name: '', company: '', email: '', volume: '', application: '', message: '' };
+type FormKey = keyof typeof EMPTY_FORM;
+
 export const Partnerships = () => {
   const [submitted, setSubmitted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [form, setForm] = useState({
-    name: '', company: '', email: '', volume: '', application: '', message: '',
-  });
+  const [form, setForm] = useState(EMPTY_FORM);
+  // What is wrong with each field, shown under it. Checked when the form is sent.
+  const [errors, setErrors] = useState<Partial<Record<FormKey, string>>>({});
+  const [formRef, focusFirstInvalid] = useFirstInvalidFocus();
+
+  const set = (key: FormKey) => (value: string) => {
+    setForm((f) => ({ ...f, [key]: value }));
+    setErrors((e) => (e[key] ? { ...e, [key]: undefined } : e));
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (submitting) return;
-    setSubmitting(true);
+    const wrong = problems({
+      name: missing(form.name, 'Enter your name.'),
+      company: missing(form.company, 'Enter your company name.'),
+      email: emailProblem(form.email, 'Enter your work email.'),
+      volume: missing(form.volume, 'Enter your estimated annual volume.'),
+      application: missing(form.application, 'Choose an application.'),
+      message: missing(form.message, 'Enter your brief.'),
+    });
+    setErrors(wrong);
     setError(null);
+    if (Object.keys(wrong).length) { focusFirstInvalid(); return; }
+    setSubmitting(true);
     try {
       const res = await fetch(`${API_URL}/api/enquiry`, {
         method: 'POST',
@@ -235,7 +260,7 @@ export const Partnerships = () => {
               <div className="w-20 h-20 rounded-full bg-brand-leaf text-brand-paper flex items-center justify-center mx-auto mb-8">
                 <Check size={36} strokeWidth={1.5} />
               </div>
-              <h2 className="text-5xl mb-6">Brief received.</h2>
+              <h2 className="text-5xl mb-6 text-brand-paper">Brief received.</h2>
               <p className="text-lg text-brand-paper/70 leading-relaxed font-display italic max-w-md mx-auto">
                 {PARTNERSHIPS_AUTO_REPLY}
               </p>
@@ -244,68 +269,34 @@ export const Partnerships = () => {
             <>
               <header className="text-center mb-14">
                 <p className="text-[10px] uppercase tracking-[0.3em] text-brand-leaf font-bold mb-4">Discuss a Project</p>
-                <h2 className="text-4xl md:text-5xl mb-4">Tell us what you're building.</h2>
+                <h2 className="text-4xl md:text-5xl mb-4 text-brand-paper">Tell us what you're building.</h2>
                 <p className="text-lg text-brand-paper/70 font-display italic">
                   Volume, application, timing, the more context, the faster we can match you to the right specialist.
                 </p>
               </header>
 
-              <form onSubmit={handleSubmit} className="space-y-8">
+              <form ref={formRef} onSubmit={handleSubmit} noValidate className="space-y-8">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-8">
-                  {[
-                    { key: 'name',    label: 'Your Name',  type: 'text' },
-                    { key: 'company', label: 'Company',    type: 'text' },
-                    { key: 'email',   label: 'Work Email', type: 'email' },
-                    { key: 'volume',  label: 'Est. Annual Volume', type: 'text', placeholder: 'e.g. 5 tonnes / yr' },
-                  ].map(({ key, label, type, placeholder }) => (
-                    <div key={key} className="space-y-2">
-                      <label className="text-[10px] uppercase tracking-widest font-bold text-brand-paper/60 block">{label}</label>
-                      <input
-                        type={type}
-                        value={form[key as keyof typeof form]}
-                        onChange={(e) => setForm({ ...form, [key]: e.target.value })}
-                        placeholder={placeholder}
-                        required
-                        className="w-full bg-transparent border-b border-brand-paper/20 py-3 focus:outline-none focus:border-brand-leaf text-lg placeholder:text-brand-paper/30"
-                      />
-                    </div>
-                  ))}
+                  <FormField onDark label="Your name (required)" name="name" autoComplete="name" required value={form.name} onChange={set('name')} error={errors.name} />
+                  <FormField onDark label="Company (required)" name="organization" autoComplete="organization" required value={form.company} onChange={set('company')} error={errors.company} />
+                  <FormField onDark label="Work email (required)" name="email" type="email" inputMode="email" autoComplete="email" required value={form.email} onChange={set('email')} error={errors.email} />
+                  <FormField onDark label="Est. annual volume (required)" name="volume" autoComplete="off" required value={form.volume} onChange={set('volume')} placeholder="e.g. 5 tonnes / yr" error={errors.volume} />
                 </div>
 
-                <div className="space-y-2">
-                  <label className="text-[10px] uppercase tracking-widest font-bold text-brand-paper/60 block">Application</label>
-                  <select
-                    value={form.application}
-                    onChange={(e) => setForm({ ...form, application: e.target.value })}
-                    required
-                    className="w-full bg-transparent border-b border-brand-paper/20 py-3 focus:outline-none focus:border-brand-leaf text-lg appearance-none"
-                  >
-                    <option value="" className="bg-brand-ink">Select…</option>
-                    <option className="bg-brand-ink">Confectionery / Chocolate</option>
-                    <option className="bg-brand-ink">Bakery / Pastry</option>
-                    <option className="bg-brand-ink">Frozen Dessert / Ice Cream</option>
-                    <option className="bg-brand-ink">Beverage</option>
-                    <option className="bg-brand-ink">Other</option>
-                  </select>
-                </div>
+                <FormSelect onDark label="Application (required)" name="application" required options={APPLICATIONS} value={form.application} onChange={set('application')} error={errors.application} />
 
-                <div className="space-y-2">
-                  <label className="text-[10px] uppercase tracking-widest font-bold text-brand-paper/60 block">Brief</label>
-                  <textarea
-                    value={form.message}
-                    onChange={(e) => setForm({ ...form, message: e.target.value })}
-                    rows={5}
-                    placeholder="Tell us what you're building, target launch date, sensory profile, anything else relevant…"
-                    required
-                    className="w-full bg-transparent border-b border-brand-paper/20 py-3 focus:outline-none focus:border-brand-leaf text-lg placeholder:text-brand-paper/30 resize-none"
-                  />
-                </div>
+                <FormTextArea
+                  onDark
+                  label="Brief (required)"
+                  name="message"
+                  required
+                  value={form.message}
+                  onChange={set('message')}
+                  placeholder="Tell us what you're building, target launch date, sensory profile, anything else relevant…"
+                  error={errors.message}
+                />
 
-                {error && (
-                  <p className="text-sm text-brand-leaf bg-brand-leaf/10 px-4 py-3 text-center">
-                    {error}
-                  </p>
-                )}
+                {error && <p role="alert" className="text-sm text-red-300 text-center">{error}</p>}
                 <button
                   type="submit"
                   disabled={submitting}
@@ -313,6 +304,7 @@ export const Partnerships = () => {
                 >
                   {submitting ? 'Sending…' : <>Submit brief <Send size={14} /></>}
                 </button>
+                <EnquiryPrivacyLine onDark className="text-center" />
               </form>
             </>
           )}

@@ -224,29 +224,29 @@ export const AuthPage = () => {
           {!isLogin && (
             <>
               <div className="space-y-1.5">
-                <label className="text-[10px] uppercase tracking-widest font-bold text-brand-muted block">Name</label>
-                <input type="text" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" className={inputClass} required />
+                <label htmlFor="auth-name" className="text-[10px] uppercase tracking-widest font-bold text-brand-muted block">Name</label>
+                <input id="auth-name" type="text" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" className={inputClass} required />
               </div>
               <div className="space-y-1.5">
-                <label className="text-[10px] uppercase tracking-widest font-bold text-brand-muted block">Phone (optional)</label>
-                <input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+91 …" autoComplete="tel" className={inputClass} />
+                <label htmlFor="auth-phone" className="text-[10px] uppercase tracking-widest font-bold text-brand-muted block">Phone (optional)</label>
+                <input id="auth-phone" type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+91 …" autoComplete="tel" className={inputClass} />
               </div>
             </>
           )}
 
           <div className="space-y-1.5">
-            <label className="text-[10px] uppercase tracking-widest font-bold text-brand-muted block">Email address</label>
+            <label htmlFor="auth-email" className="text-[10px] uppercase tracking-widest font-bold text-brand-muted block">Email address</label>
             <div className="relative">
               <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 text-brand-muted" size={16} />
-              <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" className={`${inputClass} pl-10`} required />
+              <input id="auth-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" className={`${inputClass} pl-10`} required />
             </div>
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-[10px] uppercase tracking-widest font-bold text-brand-muted block">Password</label>
+            <label htmlFor="auth-password" className="text-[10px] uppercase tracking-widest font-bold text-brand-muted block">Password</label>
             <div className="relative">
               <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 text-brand-muted" size={16} />
-              <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} minLength={8} autoComplete={isLogin ? 'current-password' : 'new-password'} aria-describedby={isLogin ? undefined : 'password-hint'} className={`${inputClass} pl-10`} required />
+              <input id="auth-password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} minLength={8} autoComplete={isLogin ? 'current-password' : 'new-password'} aria-describedby={isLogin ? undefined : 'password-hint'} className={`${inputClass} pl-10`} required />
             </div>
             {!isLogin && <p id="password-hint" className="text-xs text-brand-muted">{PASSWORD_HINT}</p>}
           </div>

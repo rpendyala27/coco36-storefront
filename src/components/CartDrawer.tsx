@@ -8,16 +8,17 @@ import { formatMoney } from '../lib/currency';
 import { productPath } from '../lib/productPath';
 import { useStoreConfig, ORDERING_CLOSED_MESSAGE } from '../lib/storeConfig';
 import { summarizeCart } from '../lib/cartSummary';
-import { CartSummaryBlock, RemovedLinesNotice } from './CartSummary';
+import { CheckoutButton } from './CheckoutButton';
+import { CartSummaryBlock, PriceChangeNotice, RemovedLinesNotice } from './CartSummary';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const isLegacy = (sizeId: string) => !UUID_RE.test(sizeId);
 
 export const CartDrawer: React.FC = () => {
-  const { items, isOpen, closeCart, updateQuantity, removeItem, stock, removedLines, dismissRemovedLines } = useCart();
+  const { items, isOpen, closeCart, updateQuantity, removeItem, stock, maxQty, removedLines, dismissRemovedLines } = useCart();
   const cfg = useStoreConfig();
   // Same summary as /cart and checkout (F17).
-  const summary = summarizeCart(items, stock, cfg);
+  const summary = summarizeCart(items, stock, cfg, { maxQty });
   const { itemCount } = summary;
   const legacyCount = items.filter(it => isLegacy(it.sizeId)).length;
   const removeAllLegacy = () => {
@@ -67,6 +68,7 @@ export const CartDrawer: React.FC = () => {
             {/* Items */}
             <div className="flex-1 overflow-y-auto px-6 py-5">
               <RemovedLinesNotice removed={removedLines} onDismiss={dismissRemovedLines} className="mb-5" />
+              <PriceChangeNotice items={items} className="mb-5" />
               {legacyCount > 0 && (
                 <div className="mb-5 flex items-start gap-3 bg-amber-50 border border-amber-200 rounded-xl px-4 py-3">
                   <AlertTriangle size={16} className="text-amber-600 shrink-0 mt-0.5" />
@@ -182,9 +184,9 @@ export const CartDrawer: React.FC = () => {
                       Checkout <ArrowRight size={14} />
                     </button>
                   ) : (
-                    <Link to="/checkout" onClick={closeCart} className="btn-primary w-full !py-4">
+                    <CheckoutButton onGo={closeCart} className="btn-primary w-full !py-4">
                       Checkout <ArrowRight size={14} />
-                    </Link>
+                    </CheckoutButton>
                   )}
                   <button
                     onClick={closeCart}

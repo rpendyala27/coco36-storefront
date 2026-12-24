@@ -15,6 +15,7 @@ import { buildTree } from '../../src/lib/categoryTree';
 import { recipeMeta } from '../../src/seo/recipeMeta';
 import { recipeSnapshot } from '../../server/snapshot';
 import { DEFAULT_POLICY, SITE_ORIGIN } from '../../src/seo/site';
+import { ownContent } from './ownContent';
 
 /**
  * Recipes batch 1. The Christmas guide is a separate page and is only linked
@@ -32,7 +33,7 @@ const titleOf = (html: string) => decode((html.match(/<title>([^<]*)<\/title>/) 
 const canonicalOf = (html: string) => html.match(/<link rel="canonical" href="([^"]+)"/)?.[1] ?? null;
 const robotsOf = (html: string) => html.match(/<meta name="robots" content="([^"]+)"/)?.[1] ?? null;
 const visible = (html: string) => decode(
-  html.replace(/<script[\s\S]*?<\/script>/g, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '),
+  ownContent(html).replace(/<script[\s\S]*?<\/script>/g, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '),
 );
 const jsonLd = (html: string) => [...html.matchAll(/<script type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g)]
   .map((m) => JSON.parse(m[1]) as Record<string, unknown>);

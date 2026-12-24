@@ -71,7 +71,7 @@ export const Track = () => {
 
         <header className="border-b border-brand-ink/10 pb-6">
           <p className="text-[10px] uppercase tracking-[0.3em] text-brand-leaf font-bold mb-2">Shipment Tracking</p>
-          <h1 className="text-4xl">AWB {awb}</h1>
+          <h1 className="text-4xl break-words">AWB {awb}</h1>
         </header>
 
         {(authLoading || loading) && <p className="text-sm text-brand-muted">Looking up your shipment…</p>}

@@ -59,8 +59,9 @@ export function formatRefundDay(iso: string | null | undefined): string | null {
   }).format(new Date(t));
 }
 
+/** A refund not sent yet. Nothing goes out until COCO36 approves it, so this promises no time. */
 export function refundProcessingMessage(amountLabel: string): string {
-  return `Order cancelled. Your refund of ${amountLabel} is being processed.`;
+  return `Order cancelled. COCO36 will review your refund of ${amountLabel}.`;
 }
 
 export function refundPaidMessage(amountLabel: string, day: string | null): string {

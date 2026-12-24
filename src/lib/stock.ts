@@ -31,9 +31,30 @@ export function availableFor(stock: Stock | null, sizeId: string): number | unde
   return n >= stock!.maxShown ? undefined : n;
 }
 
+/** The highest quantity the + button may reach: stock, or the most of one item per order if that is known. */
+export function lineCap(stock: Stock | null, sizeId: string, maxQty?: number): number | undefined {
+  const n = availableFor(stock, sizeId);
+  return maxQty === undefined ? n : Math.min(n ?? maxQty, maxQty);
+}
+
 /** Quantity the cart may hold. Unknown stock leaves it alone. */
 export function clampQty(qty: number, available: number | undefined): number {
   return available === undefined ? qty : Math.min(qty, available);
+}
+
+/** The per-item limit in force: what the server said at checkout is newer than the config, whenever that loads. */
+export function currentMaxQty(fromServer: number | undefined, fromConfig: number | undefined): number | undefined {
+  return fromServer ?? fromConfig;
+}
+
+/**
+ * What a line holds after adding `qty` to the `inCart` already there. Never
+ * cuts what is there. A new line of a sold-out pack goes in as asked, within
+ * the per-item limit; the stock read that follows flags it.
+ */
+export function qtyAfterAdd(inCart: number, qty: number, cap: number | undefined, maxQty: number | undefined): number {
+  if (inCart > 0) return Math.max(inCart, clampQty(inCart + qty, cap));
+  return clampQty(qty, cap || maxQty);
 }
 
 /**
@@ -77,6 +98,13 @@ export function stockNote(stock: Stock | null, sizeId: string, qty: number): str
   return null;
 }
 
+/** "You can order at most N" when the per-item limit, not stock, is what stops the + button. Else null. */
+export function limitNote(stock: Stock | null, sizeId: string, qty: number, maxQty: number | undefined): string | null {
+  if (maxQty === undefined || qty < maxQty) return null;
+  const n = availableFor(stock, sizeId);
+  return n === undefined || n > maxQty ? `You can order at most ${maxQty}` : null;
+}
+
 /** Ids worth asking about: real variant UUIDs only, de-duplicated, sorted (stable cache key). */
 export function stockIds(items: CartItem[]): string[] {
   return [...new Set(items.map((i) => i.sizeId).filter((id) => UUID_RE.test(id)))].sort();
@@ -94,11 +122,14 @@ export function parseStock(d: unknown): Stock | null {
   return { available: out, maxShown };
 }
 
-/** GET /api/public/availability. Null on any failure: the cart then stays uncapped and the server decides. */
-export async function fetchStock(apiUrl: string, ids: string[]): Promise<Stock | null> {
+/**
+ * GET /api/public/availability. Null on any failure: the cart then stays uncapped and the server decides.
+ * `auth` is the shopper's token when signed in: units their own checkout holds are then counted as theirs.
+ */
+export async function fetchStock(apiUrl: string, ids: string[], auth?: Record<string, string> | null): Promise<Stock | null> {
   if (ids.length === 0) return { available: {}, maxShown: 0 };
   try {
-    const r = await fetch(`${apiUrl}/api/public/availability?variants=${ids.slice(0, 50).join(',')}`);
+    const r = await fetch(`${apiUrl}/api/public/availability?variants=${ids.slice(0, 50).join(',')}`, auth ? { headers: auth } : undefined);
     return r.ok ? parseStock(await r.json()) : null;
   } catch {
     return null;

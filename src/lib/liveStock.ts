@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { authHeader } from './apiAuth';
 import { API_URL } from './supabase';
 import { fetchStock, type Stock } from './stock';
 
@@ -37,6 +38,11 @@ function snapshot(ids: readonly string[], now = Date.now()): Stock | null {
   return any ? { available, maxShown } : null;
 }
 
+/** Signed in: with the token, so the shopper's own checkout hold doesn't make a pack look sold out to them. */
+export async function fetchOwnStock(apiUrl: string, ids: string[]): Promise<Stock | null> {
+  return fetchStock(apiUrl, ids, await authHeader().catch(() => null));
+}
+
 async function flush(fetcher: typeof fetchStock): Promise<void> {
   await Promise.resolve();
   const ids = [...pending];
@@ -53,7 +59,7 @@ async function flush(fetcher: typeof fetchStock): Promise<void> {
 }
 
 /** Queue ids for the next batch. Exported for tests (fetcher is injectable). */
-export function requestLiveStock(ids: readonly string[], fetcher: typeof fetchStock = fetchStock): Promise<void> {
+export function requestLiveStock(ids: readonly string[], fetcher: typeof fetchStock = fetchOwnStock): Promise<void> {
   const now = Date.now();
   for (const id of ids) {
     if (!UUID_RE.test(id)) continue;

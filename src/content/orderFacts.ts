@@ -41,6 +41,11 @@ export function trackingLine(): string {
   return "You'll get a tracking link once your order ships.";
 }
 
+/** Payment modes on /terms (D5). Cash on delivery follows `cod.enabled`, so it is not promised. */
+export function paymentModesLine(): string {
+  return 'Orders are paid online through Razorpay. Cash on delivery is available only where checkout offers it.';
+}
+
 export function supportHoursLine(): string {
   return 'Phone and email support is Monday to Saturday, 10 AM to 6 PM IST. We are closed on Sundays and national holidays.';
 }
@@ -79,5 +84,5 @@ export function refundLine(): string {
 }
 
 export function cancellationLine(): string {
-  return "You can cancel until your order is packed, and you'll get an automatic full refund.";
+  return "You can cancel until your order is packed, and we'll refund you in full.";
 }

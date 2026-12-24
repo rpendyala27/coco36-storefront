@@ -98,9 +98,11 @@ export const Account = () => {
     setEditingProfile(false);
   };
 
+  const uid = user?.id;
   const refreshAddresses = useCallback(async () => {
-    setAddresses(await listAddresses());
-  }, []);
+    if (!uid) return;
+    setAddresses(await listAddresses(uid));
+  }, [uid]);
 
   useEffect(() => {
     if (authLoading) return;
@@ -145,7 +147,7 @@ export const Account = () => {
         }
       }
 
-      // Saved address book — RLS returns only this customer's live rows.
+      // Saved address book: only this customer's live rows.
       await refreshAddresses();
 
       setLoading(false);
@@ -199,8 +201,9 @@ export const Account = () => {
   };
 
   const handleDelete = async (a: BookAddress) => {
+    if (!user) return;
     if (!window.confirm('Remove this address from your book?')) return;
-    await softDeleteAddress(a.id);
+    await softDeleteAddress(user.id, a.id);
     await refreshAddresses();
   };
 
@@ -307,41 +310,46 @@ export const Account = () => {
             ) : (
               <ul className="divide-y divide-brand-ink/5">
                 {orders.map((o) => (
-                  <li key={o.id} className="relative group">
+                  // Two links side by side, never one inside the other. The card
+                  // clips an outside focus ring, so both draw theirs inside.
+                  <li key={o.id} className="flex items-stretch">
                     <Link
                       to={`/account/orders/${o.id}`}
-                      className="flex items-center justify-between px-6 py-4 hover:bg-brand-surface/50 transition-colors"
+                      className={`group flex min-w-0 flex-1 items-center gap-3 sm:gap-6 py-4 pl-6 hover:bg-brand-surface/50 transition-colors focus-visible:!-outline-offset-2 ${
+                        o.has_invoice ? 'pr-3' : 'pr-6 sm:pr-14' /* sm: keeps the totals in line with rows that have an invoice */
+                      }`}
                     >
-                      <div className="flex-1 min-w-0">
-                        <p className="font-mono text-sm font-bold text-brand-ink">{o.order_number}</p>
-                        <p className="text-xs text-brand-muted">
-                          {formatIndiaDate(o.placed_at, 'short')} · {o.item_count} item{o.item_count === 1 ? '' : 's'}
-                        </p>
-                        <OrderStatusNotes
-                          reason={settlement[o.id]?.reason ?? null}
-                          refunds={settlement[o.id]?.refunds ?? []}
-                        />
+                      {/* Phone: number, date, then status and total, stacked. From 640px: one line. */}
+                      <div className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
+                        <div className="min-w-0">
+                          <p className="font-mono text-sm font-bold text-brand-ink whitespace-nowrap">{o.order_number}</p>
+                          <p className="text-xs text-brand-muted">
+                            {formatIndiaDate(o.placed_at, 'short')} · {o.item_count} item{o.item_count === 1 ? '' : 's'}
+                          </p>
+                          <OrderStatusNotes
+                            reason={settlement[o.id]?.reason ?? null}
+                            refunds={settlement[o.id]?.refunds ?? []}
+                          />
+                        </div>
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 sm:shrink-0 sm:flex-nowrap sm:gap-6">
+                          <StatusBadge status={o.status} label={customerStatusLabel(o.status, o.payment_method)} />
+                          <span className="font-bold text-brand-ink">{formatMoney(o.total_paise)}</span>
+                        </div>
                       </div>
-                      <div className="flex items-center gap-6">
-                        <StatusBadge status={o.status} label={customerStatusLabel(o.status, o.payment_method)} />
-                        <span className="font-bold text-brand-ink">{formatMoney(o.total_paise)}</span>
-                        {/* Invoice icon: only when an invoice was issued (at ship), including returned or cancelled orders */}
-                        {o.has_invoice ? (
-                          <Link
-                            to={`/account/orders/${o.id}/invoice`}
-                            onClick={(e) => e.stopPropagation()}
-                            className="text-brand-muted hover:text-brand-leaf transition-colors"
-                            aria-label="View invoice"
-                            title="View invoice"
-                          >
-                            <FileText size={16} />
-                          </Link>
-                        ) : (
-                          <span className="w-4" /> /* spacer to align rows */
-                        )}
-                        <ChevronRight size={16} className="text-brand-muted group-hover:text-brand-leaf transition-colors" />
-                      </div>
+                      <ChevronRight size={16} className="shrink-0 text-brand-muted group-hover:text-brand-leaf transition-colors" />
                     </Link>
+                    {/* Invoice icon: only when an invoice was issued (at ship), including returned or cancelled orders */}
+                    {o.has_invoice ? (
+                      <Link
+                        to={`/account/orders/${o.id}/invoice`}
+                        onClick={(e) => e.stopPropagation()}
+                        className="flex min-h-11 min-w-11 shrink-0 items-center justify-center border-l border-brand-ink/5 text-brand-muted hover:bg-brand-surface/50 hover:text-brand-leaf transition-colors focus-visible:!-outline-offset-2"
+                        aria-label={`View invoice for order ${o.order_number}`}
+                        title="View invoice"
+                      >
+                        <FileText size={16} />
+                      </Link>
+                    ) : null}
                   </li>
                 ))}
               </ul>
@@ -405,17 +413,18 @@ export const Account = () => {
                           <p className="text-xs text-brand-muted mt-0.5">{a.city}, {a.state} {a.pincode}</p>
                           {a.gstin && <p className="text-[11px] text-brand-muted mt-1 font-mono">GSTIN: {a.gstin}</p>}
                         </div>
-                        <div className="flex items-center gap-4 text-[11px] mt-auto pt-2 border-t border-brand-line/60">
+                        {/* 44px tall each. Delete sits at the far end, away from Edit. */}
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm mt-auto pt-1 -mb-2 border-t border-brand-line/60">
                           {!a.is_default && (
-                            <button onClick={() => handleSetDefault(a)} className="inline-flex items-center gap-1 text-brand-muted hover:text-brand-leaf transition-colors">
-                              <Star size={12} /> Set default
+                            <button onClick={() => handleSetDefault(a)} className="inline-flex min-h-11 items-center gap-1.5 text-brand-muted hover:text-brand-leaf transition-colors">
+                              <Star size={14} /> Set default
                             </button>
                           )}
-                          <button onClick={() => setEditing(a)} className="inline-flex items-center gap-1 text-brand-muted hover:text-brand-ink transition-colors">
-                            <Pencil size={12} /> Edit
+                          <button onClick={() => setEditing(a)} className="inline-flex min-h-11 min-w-11 items-center gap-1.5 text-brand-muted hover:text-brand-ink transition-colors">
+                            <Pencil size={14} /> Edit
                           </button>
-                          <button onClick={() => handleDelete(a)} className="inline-flex items-center gap-1 text-brand-muted hover:text-red-600 transition-colors">
-                            <Trash2 size={12} /> Delete
+                          <button onClick={() => handleDelete(a)} className="ml-auto inline-flex min-h-11 min-w-11 items-center justify-end gap-1.5 text-brand-muted hover:text-red-600 transition-colors">
+                            <Trash2 size={14} /> Delete
                           </button>
                         </div>
                       </li>

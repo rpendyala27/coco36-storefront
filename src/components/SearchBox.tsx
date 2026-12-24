@@ -32,13 +32,13 @@ interface Props {
   autoFocus?:     boolean;
   /** hero: parent applies the query (set ?q + scroll). If omitted we navigate. */
   onSubmitQuery?: (q: string) => void;
-  /** overlay: called after we navigate away, so the parent can close. */
+  /** overlay: called after we navigate away (a result, or the link in the no-match form), so the parent can close. */
   onNavigated?:   () => void;
 }
 
 /** What the dropdown shows when the query matches nothing. */
-export function SearchNoMatch({ query, shopEmpty }: { query: string; shopEmpty: boolean }) {
-  return shopEmpty ? <ShopNotOpen compact /> : <RequestProduct query={query} compact />;
+export function SearchNoMatch({ query, shopEmpty, onNavigated }: { query: string; shopEmpty: boolean; onNavigated?: () => void }) {
+  return shopEmpty ? <ShopNotOpen compact /> : <RequestProduct query={query} compact onNavigated={onNavigated} />;
 }
 
 export function SearchBox({
@@ -150,7 +150,7 @@ export function SearchBox({
               </li>
             </ul>
           ) : (
-            <SearchNoMatch query={q.trim()} shopEmpty={shopEmpty} />
+            <SearchNoMatch query={q.trim()} shopEmpty={shopEmpty} onNavigated={onNavigated} />
           )}
         </div>
       )}

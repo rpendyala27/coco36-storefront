@@ -118,7 +118,7 @@ describe('product page wiring', () => {
 describe('Quick order', () => {
   it('uses canBuy, and says coming soon for a coming-soon pack', () => {
     const src = readFileSync(path.resolve(__dirname, '../../src/pages/QuickOrder.tsx'), 'utf8');
-    expect(src).toContain('if (!canBuy(p, size))');
+    expect(src).toContain('if (!canBuy(p, size, stock))');
     expect(src).toContain("isComingSoon(p) ? 'soon' : 'oos'");
   });
 });

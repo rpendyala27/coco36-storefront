@@ -1,8 +1,10 @@
 import type React from 'react';
+import { RichText } from '../components/RichText';
 import { SupportContactLink } from '../components/SupportContact';
 import { useStoreConfig } from '../lib/storeConfig';
-import { REGISTERED_OFFICE_LINE } from '../seo/site';
-import { trackingLine } from '../content/orderFacts';
+import { LEGAL_NAME } from '../seo/site';
+import { paymentModesLine, trackingLine } from '../content/orderFacts';
+import { GRIEVANCE_OFFICER_ID, grievanceOfficerLines, sellerDetailLines } from '../content/statutory';
 
 /**
  * Soft-launch terms of sale. Covers the basics: who is selling, returns,
@@ -10,7 +12,7 @@ import { trackingLine } from '../content/orderFacts';
  * scaling beyond friends-and-family orders.
  */
 export const Terms = () => {
-  const lastUpdated = '12 November 2026';
+  const lastUpdated = '23 December 2026';
   const { returnWindowDays } = useStoreConfig();
   return (
     <div className="pt-24 pb-20 px-6 md:px-12 lg:px-20 max-w-3xl mx-auto text-brand-ink">
@@ -19,12 +21,15 @@ export const Terms = () => {
 
       <Section title="The seller">
         <p>
-          COCO36 is a brand operated by COCO36 Foods Pvt Ltd, India. Our
-          legal name, registered address and, once registered, GSTIN appear
+          COCO36 is a brand operated by {LEGAL_NAME}, India. Our
+          legal name, registered address and GSTIN appear
           on the tax invoice for every order.
           By placing an order you agree to these terms and to our{' '}
           <a href="/privacy" className="text-brand-leaf hover:underline">privacy notice</a>.
         </p>
+        <ul className="space-y-1">
+          {sellerDetailLines().map((line) => <li key={line}>{line}</li>)}
+        </ul>
       </Section>
 
       <Section title="Prices, taxes, and currency">
@@ -37,7 +42,7 @@ export const Terms = () => {
 
       <Section title="Orders and payment">
         <ul className="list-disc pl-6 space-y-1">
-          <li>An order is confirmed only after payment is captured. Every order is paid online at checkout.</li>
+          <li>An order is confirmed only after payment is captured. {paymentModesLine()}</li>
           <li>Payments are processed by Razorpay. We do not store card or UPI credentials.</li>
           <li>We reserve the right to cancel an order before dispatch and refund in full.</li>
         </ul>
@@ -65,8 +70,8 @@ export const Terms = () => {
         <p>
           Certification marks shown on this site, such as organic, fair trade,
           halal or kosher, appear only where a valid certificate is on record.
-          They are held by the partner brands whose products we sell, not by
-          COCO36 Foods Pvt Ltd. Each product page lists the certifications that
+          They are held by the partner brands whose products we sell, not by{' '}
+          {LEGAL_NAME}. Each product page lists the certifications that
           apply to that product. Copies of the relevant certificates are
           available on request.
         </p>
@@ -94,8 +99,11 @@ export const Terms = () => {
         </p>
       </Section>
 
-      <p className="text-xs text-brand-muted mt-10">{REGISTERED_OFFICE_LINE}</p>
-      <p className="text-xs text-brand-muted/70 mt-4 pt-6 border-t border-brand-line">
+      <Section id={GRIEVANCE_OFFICER_ID} title="Grievance Officer">
+        {grievanceOfficerLines().map((line) => <p key={line}><RichText text={line} /></p>)}
+      </Section>
+
+      <p className="text-xs text-brand-muted/70 mt-10 pt-6 border-t border-brand-line">
         These terms are a plain-language summary for our soft launch and are not legal advice;
         they will be replaced with a counsel-reviewed version as we scale.
       </p>

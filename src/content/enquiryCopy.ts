@@ -20,3 +20,12 @@ export const PARTNERSHIPS_AUTO_REPLY =
 
 export const SUPPORT_AUTO_REPLY =
   "Thanks, we've got your message and will reply from support@coco36.com within 1 business day.";
+
+/**
+ * SF-04 · the line under each enquiry button (option 7a, Rohan 20 Dec 2026).
+ * The second sentence is the link to /privacy. Do not add "only": it would be
+ * a promise about every other use.
+ */
+export const ENQUIRY_PRIVACY_TEXT = 'We use these details to reply to you.';
+export const ENQUIRY_PRIVACY_LINK = 'Read our privacy notice';
+export const ENQUIRY_PRIVACY_LINE = `${ENQUIRY_PRIVACY_TEXT} ${ENQUIRY_PRIVACY_LINK}.`;

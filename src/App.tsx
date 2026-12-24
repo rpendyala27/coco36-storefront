@@ -16,8 +16,9 @@ import { useStoreConfig } from './lib/storeConfig';
 import { trackPageView } from './lib/analytics';
 import { browserChunkStorage, clearChunkReloadGuard } from './lib/chunkLoad';
 import { GUIDE_LINKS, guidePath } from './content/guideIndex';
-import { SOCIAL_LINKS } from './seo/site';
+import { LEGAL_NAME, SOCIAL_LINKS } from './seo/site';
 import { SupportContactLink } from './components/SupportContact';
+import { LegalFooter } from './components/LegalFooter';
 import { FooterShopLinks, footerLinkToTop } from './components/FooterShopLinks';
 // The homepage is eagerly imported as the above-the-fold experience.
 import { Home } from './pages/Home';
@@ -302,19 +303,23 @@ export default function App() {
               </div>
             </div>
 
-            <div className="pt-8 border-t border-white/10 flex flex-col sm:flex-row justify-between items-center gap-4 text-xs text-white/50">
-              <div>© 2026 COCO36 Foods Pvt Ltd</div>
-              <div className="flex flex-wrap gap-x-6 gap-y-2 justify-center sm:justify-end font-medium">
-                <a href="/about" className="hover:text-brand-leaf-bright transition-colors">About</a>
-                <a href="/contact" className="hover:text-brand-leaf-bright transition-colors">Contact</a>
-                <a href="/faq" className="hover:text-brand-leaf-bright transition-colors">FAQ</a>
-                <a href="/shipping" className="hover:text-brand-leaf-bright transition-colors">Shipping</a>
-                <a href="/returns" className="hover:text-brand-leaf-bright transition-colors">Returns</a>
-                <a href="/privacy" className="hover:text-brand-leaf-bright transition-colors">Privacy</a>
-                <CookieSettingsButton className="hover:text-brand-leaf-bright transition-colors" />
-                <a href="/terms" className="hover:text-brand-leaf-bright transition-colors">Terms</a>
-                <SupportContactLink className="hover:text-brand-leaf-bright transition-colors" />
+            {/* white/70 on forest is about 6.5:1; the old white/50 was about 4.2:1. */}
+            <div className="pt-8 border-t border-white/10 text-xs text-white/70">
+              <div className="flex flex-col sm:flex-row justify-between items-center gap-4">
+                <div>© {new Date().getFullYear()} {LEGAL_NAME}</div>
+                <div className="flex flex-wrap gap-x-6 gap-y-2 justify-center sm:justify-end font-medium">
+                  <a href="/about" className="hover:text-brand-leaf-bright transition-colors">About</a>
+                  <a href="/contact" className="hover:text-brand-leaf-bright transition-colors">Contact</a>
+                  <a href="/faq" className="hover:text-brand-leaf-bright transition-colors">FAQ</a>
+                  <a href="/shipping" className="hover:text-brand-leaf-bright transition-colors">Shipping</a>
+                  <a href="/returns" className="hover:text-brand-leaf-bright transition-colors">Returns</a>
+                  <a href="/privacy" className="hover:text-brand-leaf-bright transition-colors">Privacy</a>
+                  <CookieSettingsButton className="hover:text-brand-leaf-bright transition-colors" />
+                  <a href="/terms" className="hover:text-brand-leaf-bright transition-colors">Terms</a>
+                  <SupportContactLink className="hover:text-brand-leaf-bright transition-colors" />
+                </div>
               </div>
+              <LegalFooter />
             </div>
           </div>
         </footer>

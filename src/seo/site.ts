@@ -11,16 +11,31 @@ export const SITE_ORIGIN = 'https://coco36.com';
 export const SITE_HOST   = 'coco36.com';
 
 export const BRAND       = 'COCO36';
-export const LEGAL_NAME  = 'COCO36 Foods Pvt Ltd';
+export const LEGAL_NAME  = 'COCO36 Foods Private Limited';
 export const LOGO_URL    = `${SITE_ORIGIN}/coco36-floral.png`;   // 256×250
 export const DEFAULT_OG_IMAGE = `${SITE_ORIGIN}/og.png`;          // 1200×630
 
 /**
- * The only public place the registered city is named. /terms only.
- * Street line stays on invoices. Do not reuse this string elsewhere.
+ * Statutory details (D5, approved by Rohan on 22 Dec 2026). These are the only
+ * copies: pages and the server snapshot read them through
+ * src/content/statutory.ts. Do not repeat a value as a literal.
+ *
+ * The registered office is the seller address on the tax invoice (admin
+ * Settings, seller.*). It appears on /terms, /contact and in the legal footer,
+ * and nowhere in marketing copy. If the address changes, change it here.
  */
 export const REGISTERED_OFFICE_LINE =
-  'Registered office: Visakhapatnam, Andhra Pradesh 530045, India.';
+  'Registered office: Flat 502, Vihar Apartment, Vedika Function Hall Road, Visakhapatnam, Andhra Pradesh 530045, India';
+export const GSTIN = '37AANCC9084G1Z4';
+/** Shown as text only. No FSSAI logo, badge or product tag (src/lib/fssai.ts). */
+export const FSSAI_LICENCE_NO = '10126999000679';
+export const GRIEVANCE_OFFICER = {
+  name: 'Rohan Pendyala',
+  designation: 'Director',
+  email: 'Pendyalarohan27@gmail.com',
+  phoneDisplay: '+91 9944213233',
+  phoneTel: 'tel:+919944213233',
+} as const;
 
 /**
  * Official social profiles: Organization.sameAs + the footer links.

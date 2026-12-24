@@ -3,6 +3,7 @@ import path from 'node:path';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, setTemplate } from '../../server/render';
 import { resetCatalogCache } from '../../server/catalog';
+import { ownContent } from './ownContent';
 
 /**
  * Smoke test of the HTML router (api/render → server/render.ts) against a
@@ -238,7 +239,7 @@ describe('server-rendered pages', () => {
     expect(about.body).toContain('café and bakery owners');
     expect(about.body).toContain('href="https://www.instagram.com/coco36official/"');
     expect(about.body).toContain('href="https://www.linkedin.com/company/coco36-foods/"');
-    expect(about.body).not.toMatch(/Visakhapatnam|Vizag/i);
+    expect(ownContent(about.body)).not.toMatch(/Visakhapatnam|Vizag/i);
     expect(about.body).not.toContain('TODO for the owner');
     expect(about.body).not.toMatch(/Shiprocket/i);
     for (const p of ['/contact', '/shipping', '/returns', '/faq']) {
@@ -253,7 +254,8 @@ describe('server-rendered pages', () => {
     const returns = await render('/returns', '', 'coco36.com');
     expect(returns.body).toContain('original payment method');
     expect(returns.body).toContain('change of mind');
-    expect(returns.body).toContain('automatic full refund');
+    expect(returns.body).toContain('refund you in full');
+    expect(returns.body).not.toContain('automatic full refund');
   });
 
   it('/cart is a real noindex page, not a 404', async () => {
@@ -290,8 +292,11 @@ describe('server-rendered pages', () => {
     const terms = await render('/terms', '', 'coco36.com');
     expect(home.body).toContain('missing');
     expect(terms.body).toContain('missing');
-    // P38 (F24/F65): no cash-on-delivery promise in the policy copy.
-    expect(terms.body).not.toMatch(/cash.on.delivery|\bCOD\b/i);
+    // P38 (F24/F65): no cash-on-delivery promise in the policy copy. The one
+    // mention is the payment-modes line (SF-D5-LEGAL), which promises nothing.
+    const codLine = 'Cash on delivery is available only where checkout offers it.';
+    expect(terms.body.split(codLine).length - 1).toBe(1);
+    expect(terms.body.replace(codLine, '')).not.toMatch(/cash.on.delivery|\bCOD\b/i);
     expect(terms.body).toContain('tracking link once your order ships.');
     expect(home.body).toContain('our courier partners');
     expect(terms.body).toContain('our courier partners');
@@ -372,10 +377,13 @@ describe('traceability on the server', () => {
 });
 
 describe('SF-11b: server snapshots match the approved claims copy', () => {
-  it('/36-steps lists a step with no description without a dangling colon', async () => {
+  it('/36-steps lists every step with its number, title and description, and no dangling colon', async () => {
     const r = await render('/36-steps', '', 'coco36.com');
-    expect(r.body).toContain('<li>Finished form</li>');
-    expect(r.body).toContain('<li>Supplier papers: We check the supplier&#39;s papers for the lot.</li>');
+    // SF-36STEPS (Rohan, 23 Dec 2026): every step has a description now.
+    expect(r.body).toContain('<li value="15">Maker&#39;s lot number: The maker prints its batch/lot number on every pack.</li>');
+    expect(r.body).toContain('<li value="24">Lot approval: Approved lots enter stock; anything else stays in quarantine or is returned.</li>');
+    expect(r.body).not.toContain('Finished form');
+    expect(r.body).not.toMatch(/:\s*<\/li>/);
   });
 
   it('/impact lede matches the page hero', async () => {
