@@ -40,7 +40,13 @@ vi.mock('react', async (original) => {
     useRef: (init: unknown) => (hooks.on ? slot(() => ({ current: init })).v : real.useRef(init)),
     useId: () => (hooks.on ? slot(() => `field-${hooks.at}`).v : real.useId()),
     useEffect: (fn: () => void, deps?: unknown[]) => (hooks.on ? void slot(() => fn).v : real.useEffect(fn, deps)),
+    useMemo: (make: () => unknown, deps: unknown[]) => (hooks.on ? make() : real.useMemo(make, deps)),
   };
+});
+// The search box asks the router for `navigate`. Run by hand it has no router, and no test here navigates.
+vi.mock('react-router-dom', async (original) => {
+  const real = await original<typeof import('react-router-dom')>();
+  return { ...real, useNavigate: () => (hooks.on ? () => {} : real.useNavigate()) };
 });
 vi.mock('../../src/lib/supabase', () => ({ API_URL: 'https://admin.example.test', isSupabaseConfigured: true, supabase: {} }));
 
@@ -50,6 +56,8 @@ vi.mock('../../src/context/CartContext', () => ({ useCart: () => ({ addItem: () 
 const { Trade } = await import('../../src/pages/Trade');
 const { Partnerships } = await import('../../src/pages/Partnerships');
 const { RequestProduct } = await import('../../src/components/RequestProduct');
+const { SearchBox, SearchNoMatch } = await import('../../src/components/SearchBox');
+const { EnquiryPrivacyLine } = await import('../../src/components/EnquiryPrivacyLine');
 const { QuickOrder } = await import('../../src/pages/QuickOrder');
 const { Privacy } = await import('../../src/pages/Privacy');
 const { CheckDelivery } = await import('../../src/components/CheckDelivery');
@@ -194,6 +202,21 @@ describe('Trade: POST /api/enquiry', () => {
       body('City: Pune\\nGSTIN: 29ABCDE1234F1Z5\\n\\nHello.'),
       body('City: Pune\\n\\nBusiness type: bakery\\n\\nHello.'),
       body('\\nBusiness type: bakery\\n\\nHello.'),
+    ]);
+  });
+
+  // main's rule is unchanged: an empty field between two filled ones leaves one
+  // blank line. Business type is now such a field, so this case gains a blank
+  // line that the single "GSTIN / business type" line did not have.
+  it('a GSTIN with no business type leaves a blank line before the next filled line, as any empty field there does', async () => {
+    await trade({ ...ASHA, city: 'Pune', volume: '50 kg', requestType: 'Wholesale account', message: 'Hello.' }, [[TRADE_GSTIN, '29ABCDE1234F1Z5']]);
+    Object.assign(hooks, { at: 0, slots: [] });
+    await trade({ ...ASHA, city: 'Pune', products: 'couverture', requestType: 'Wholesale account', message: 'Hello.' });
+    const body = (message: string) =>
+      `{"source":"trade","name":"Asha Rao","email":"asha@example.test","organisation":"Test Bakery","application":"Wholesale account","message":"${message}"}`;
+    expect(posted().map((r) => r.body)).toEqual([
+      body('City: Pune\\nGSTIN: 29ABCDE1234F1Z5\\n\\nEst. monthly volume: 50 kg\\n\\nHello.'),
+      body('City: Pune\\n\\nProducts of interest: couverture\\n\\nHello.'),
     ]);
   });
 
@@ -505,6 +528,36 @@ describe('the privacy line (option 7a, Rohan 20 Dec 2026)', () => {
     const cls = line[1].match(/class="([^"]*)"/)![1];
     expect(readable(cls)).toBe(true);
     expect(markup.split('href="/privacy"')).toHaveLength(2);
+  });
+
+  // The header search is an overlay that stays up when the page behind it
+  // changes (Navigation sits outside the routes), so a link inside it has to
+  // close it. A click is the link's own onClick here: the suite has no DOM.
+  const privacyLink = (tree: ReactElement | null) => {
+    const line = elements(tree).find((e) => e.type === EnquiryPrivacyLine);
+    if (!line) throw new Error('no privacy line on the form');
+    const link = elements(EnquiryPrivacyLine(props(line) as Parameters<typeof EnquiryPrivacyLine>[0])).find((e) => props(e).to === '/privacy');
+    if (!link) throw new Error('no link to /privacy in the privacy line');
+    return props(link) as { onClick?: () => void };
+  };
+
+  it('in the header search, following the link closes the search overlay', () => {
+    const closed = vi.fn();
+    const box = { products: [], shopEmpty: false, variant: 'overlay' as const, onNavigated: closed };
+    const input = elements(run(SearchBox, box)).find((e) => props(e)['aria-label'] === 'Search the catalogue')!;
+    (props(input).onChange as (e: unknown) => void)({ target: { value: 'tonka beans' } });
+    const noMatch = elements(run(SearchBox, box)).find((e) => e.type === SearchNoMatch)!;
+    const form = SearchNoMatch(props(noMatch) as Parameters<typeof SearchNoMatch>[0]);
+    expect(form.type).toBe(RequestProduct);
+    Object.assign(hooks, { at: 0, slots: [] });
+    const link = privacyLink(run(RequestProduct, props(form) as Parameters<typeof RequestProduct>[0]));
+    expect(closed).not.toHaveBeenCalled();
+    link.onClick?.();
+    expect(closed).toHaveBeenCalledTimes(1);
+  });
+
+  it('on the shop card, which leaves with its page, it is a plain link', () => {
+    expect(privacyLink(run(RequestProduct, { query: 'tonka beans' })).onClick).toBeUndefined();
   });
 
   it('Quick order sends nothing, so it has no privacy line', () => {
