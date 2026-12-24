@@ -43,10 +43,15 @@ vi.mock('react', async (original) => {
     useMemo: (make: () => unknown, deps: unknown[]) => (hooks.on ? make() : real.useMemo(make, deps)),
   };
 });
-// The search box asks the router for `navigate`. Run by hand it has no router, and no test here navigates.
+// The search box asks the router for `navigate`, and the header for the current path (it closes
+// its phone menu on a new page). Run by hand they have no router, and no test here navigates.
 vi.mock('react-router-dom', async (original) => {
   const real = await original<typeof import('react-router-dom')>();
-  return { ...real, useNavigate: () => (hooks.on ? () => {} : real.useNavigate()) };
+  return {
+    ...real,
+    useNavigate: () => (hooks.on ? () => {} : real.useNavigate()),
+    useLocation: () => (hooks.on ? { pathname: '/' } : real.useLocation()),
+  };
 });
 vi.mock('../../src/lib/supabase', () => ({ API_URL: 'https://admin.example.test', isSupabaseConfigured: true, supabase: {} }));
 

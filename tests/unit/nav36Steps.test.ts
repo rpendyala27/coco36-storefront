@@ -8,7 +8,7 @@ const read = (p: string) => readFileSync(resolve(__dirname, '../..', p), 'utf8')
 
 describe('36 Steps: out of the top menu, still linked', () => {
   it('the top menu has no 36 Steps item', () => {
-    const navLinks = read('src/components/Navigation.tsx').match(/const NAV_LINKS = \[[\s\S]*?\];/)?.[0] ?? '';
+    const navLinks = read('src/content/navLinks.ts').match(/const NAV_LINKS = \[[\s\S]*?\];/)?.[0] ?? '';
     expect(navLinks).toContain("'/shop'");
     expect(navLinks).not.toContain('/36-steps');
   });

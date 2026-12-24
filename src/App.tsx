@@ -272,7 +272,7 @@ export default function App() {
               <div>
                 <h4 className="text-xs uppercase tracking-widest font-bold text-brand-leaf-bright mb-5">Guides</h4>
                 <ul className="space-y-3 text-sm text-white/70">
-                  <li><Link to="/guides" className="hover:text-brand-leaf-bright transition-colors">Ingredient notes</Link></li>
+                  <li><Link to="/guides" className="hover:text-brand-leaf-bright transition-colors">Baking notes</Link></li>
                   <li><Link to="/recipes" className="hover:text-brand-leaf-bright transition-colors">Recipes</Link></li>
                   {GUIDE_LINKS.map((g) => (
                     <li key={g.slug}><Link to={guidePath(g)} className="hover:text-brand-leaf-bright transition-colors">{g.name}</Link></li>
@@ -298,7 +298,7 @@ export default function App() {
                   <li><Link to="/partnerships" className="hover:text-brand-leaf-bright transition-colors">Partnerships</Link></li>
                   <li><Link to="/trade" className="hover:text-brand-leaf-bright transition-colors">Trade &amp; Wholesale</Link></li>
                   <li><Link to="/guides/how-to-buy-wholesale-baking-ingredients-india" className="hover:text-brand-leaf-bright transition-colors">Wholesale guide</Link></li>
-                  <li><Link to="/auth" className="hover:text-brand-leaf-bright transition-colors">Partner Portal</Link></li>
+                  <li><Link to="/auth" className="hover:text-brand-leaf-bright transition-colors">Sign in</Link></li>
                 </ul>
               </div>
             </div>
