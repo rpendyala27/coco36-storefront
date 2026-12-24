@@ -156,8 +156,8 @@ describe('archived lines (F18)', () => {
     expect(page()).toContain('Muscovado Cane Sugar (250 g) is no longer sold');
   });
 
-  it('CartContext reads live packs through the P31-safe anon columns only (id, selling_price_paise, deleted_at)', () => {
-    const src = readFileSync(path.resolve(__dirname, '../../src/context/CartContext.tsx'), 'utf8');
+  it('the cart reads live packs through the P31-safe anon columns only (id, selling_price_paise, deleted_at)', () => {
+    const src = readFileSync(path.resolve(__dirname, '../../src/lib/livePrices.ts'), 'utf8');
     expect(src).toContain(".from('product_variants').select('id, selling_price_paise').in('id', ids).is('deleted_at', null)");
   });
 });

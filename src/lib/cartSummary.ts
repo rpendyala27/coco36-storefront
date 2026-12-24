@@ -73,3 +73,8 @@ export function summarizeCart(
     isEmpty: items.length === 0,
   };
 }
+
+/** The shipping inside an amount the server charged (prepaid): what is left after the goods. Paise, never below 0. */
+export function shippingInTotal(totalPaise: number, lines: readonly { unitPricePaise: number; quantity: number }[]): number {
+  return Math.max(0, totalPaise - lines.reduce((sum, l) => sum + l.unitPricePaise * l.quantity, 0));
+}

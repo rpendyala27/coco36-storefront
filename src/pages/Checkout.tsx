@@ -7,7 +7,7 @@ import { formatMoney } from '../lib/currency';
 import { API_URL, RAZORPAY_KEY_ID, supabase } from '../lib/supabase';
 import { authHeader } from '../lib/apiAuth';
 import { newIdempotencyKey } from '../lib/checkout';
-import { useStoreConfig, ORDERING_CLOSED_MESSAGE } from '../lib/storeConfig';
+import { refreshStoreConfig, useStoreConfig, ORDERING_CLOSED_MESSAGE } from '../lib/storeConfig';
 import { reportIssuesLabel } from '../content/policyLabels';
 import { availableFor, sellableQty, soldOutItems, stockNote } from '../lib/stock';
 import { trackBeginCheckout, trackPurchase } from '../lib/analytics';
@@ -18,8 +18,9 @@ import { AddressSaveAlert } from '../components/AddressSaveAlert';
 import { DeliveryAnswer } from '../components/CheckDelivery';
 import { checkDelivery, pinProblem, rememberPincode, type DeliveryCheck } from '../lib/delivery';
 import { fetchCodEnabled, refuseCodOrder, showCodPayment } from '../lib/codGate';
-import { summarizeCart } from '../lib/cartSummary';
-import { agreePrices, applyChanges, refusedChanges, stockChanges, takePaid, type LineChange } from '../lib/cartCheck';
+import { shippingInTotal, summarizeCart } from '../lib/cartSummary';
+import { readLiveVariants } from '../lib/livePrices';
+import { agreePrices, applyChanges, applyLivePrices, refusedChanges, stockChanges, takePaid, type LineChange } from '../lib/cartCheck';
 import { ACCOUNT_CHANGED, lastCheckoutClear, payPrepaid, PAYMENT_START_FAILED_MESSAGE, readCheckoutStatus, readClockOffset, startCheckout, wakingSleep, type PayDeps, type PayEvent } from '../lib/prepaidCheckout';
 import {
   attemptForCart, attemptSignature, classifyPaymentFailure, confirmingTimeoutMs, isCheckoutExpired,
@@ -56,6 +57,11 @@ export const Checkout = () => {
 
   // Fresh stock on arrival: the cart caps lines and flags sold-out packs.
   useEffect(() => { refreshStock(); }, [refreshStock]);
+  /** Changes on every navigation, also from /checkout to /checkout (the cart drawer's button). */
+  const visit = useLocation().key;
+  // Fresh settings too, each visit: fees, COD, the per-item limit, ordering on
+  // or off. The page keeps the values it has until they arrive.
+  useEffect(() => { void refreshStoreConfig(); }, [visit]);
 
   // One begin_checkout per visit. Cleared timeout skips the strict-mode
   // double mount. Sold-out lines are omitted; value is the sellable subtotal.
@@ -201,14 +207,13 @@ export const Checkout = () => {
   const prepaid = usePrepaidCheckout({
     uid,
     submitLock,
-    visit: useLocation().key,
+    visit,
     onConfirmed: (order, paid) => {
       const lines = paid.flatMap((p) => {
         const it = items.find((i) => i.sizeId === p.variantId);
         return it ? [{ sku: it.sku ?? '', name: it.name, variant: it.sizeLabel, unitPricePaise: it.unitPriceInPaise, quantity: p.qty }] : [];
       });
-      const goods = lines.reduce((sum, l) => sum + l.unitPricePaise * l.quantity, 0);
-      trackPurchase({ orderNumber: order.orderNumber, totalPaise: order.totalPaise, shippingPaise: Math.max(0, order.totalPaise - goods), lines });
+      trackPurchase({ orderNumber: order.orderNumber, totalPaise: order.totalPaise, shippingPaise: shippingInTotal(order.totalPaise, lines), lines });
       changeItems((prev) => takePaid(prev, paid));
     },
     onUnpaid: () => { setError(PAYMENT_WINDOW_CLOSED_MESSAGE); setRetryLabel('Pay again'); },
@@ -409,6 +414,17 @@ export const Checkout = () => {
     });
   };
 
+  /** confirmTotal for POST /api/orders/create. Leaving the page or an account change answers no. */
+  const confirmOrderTotal = (total: number, signal: AbortSignal): Promise<boolean> => {
+    if (signal.aborted) return Promise.resolve(false);
+    return Promise.race([
+      confirmTotal(total),
+      new Promise<boolean>((resolve) => {
+        signal.addEventListener('abort', () => { setTotalAsk(null); resolve(false); }, { once: true });
+      }),
+    ]);
+  };
+
   const agreeToChanges = () => {
     if (cartChanges) changeItems((prev) => applyChanges(prev, cartChanges));
     setCartChanges(null);
@@ -502,10 +518,26 @@ export const Checkout = () => {
 
       // Fresh settings read. A COD order is refused unless cod.enabled is JSON true.
       if (paymentMethod === 'cod') {
-        const refusal = refuseCodOrder('cod', await fetchCodEnabled());
+        const [codEnabled, freshCfg, prices] = await Promise.all([
+          fetchCodEnabled(),
+          refreshStoreConfig(),
+          Promise.race([
+            readLiveVariants(items.map((it) => it.sizeId)),
+            new Promise<null>((resolve) => { setTimeout(() => resolve(null), 5_000); }),
+          ]),
+        ]);
+        const refusal = refuseCodOrder('cod', codEnabled);
         if (refusal) {
           setError(refusal.error);
           setForm((f) => ({ ...f, paymentMethod: 'prepaid' }));
+          setSubmitting(false);
+          return;
+        }
+        // This order is placed before the server says its total, so today's
+        // total is worked out here first. What couldn't be read counts as
+        // unchanged: the server still decides. A closed shop shows its own page.
+        const now = summarizeCart(prices ? applyLivePrices(items, prices) : items, stock, freshCfg, { codFeePaise: freshCfg.codSurchargePaise });
+        if (freshCfg.orderingOpen === false || !(await confirmOrderTotal(now.total, last.signal))) {
           setSubmitting(false);
           return;
         }
@@ -653,6 +685,12 @@ export const Checkout = () => {
         // The same key stays until the server returns 409 checkout_expired.
         if (!attempt.current.placedAt) attempt.current.placedAt = Date.now();
         writeCheckoutAttempt(browserStores().local, uid, attempt.current);
+        // An older order is paid at its own amount, which may not be the one on
+        // the button. Asked before the window time is worked out: the question takes time.
+        if (!(await confirmOrderTotal(amount, last.signal))) {
+          setSubmitting(false);
+          return;
+        }
         const windowSeconds = paymentWindowSeconds(attempt.current.placedAt, Date.now(), { unpaidHoldMinutes, holdExpiresAt });
         if (windowSeconds === null) {
           setError(PAYMENT_WINDOW_ENDED_MESSAGE);
@@ -687,7 +725,7 @@ export const Checkout = () => {
             trackPurchase({
               orderNumber,
               totalPaise: amount,
-              shippingPaise: totals.shipping_paise,
+              shippingPaise: shippingInTotal(amount, purchaseLines),
               lines: purchaseLines,
             });
             setConfirmedOrder({
