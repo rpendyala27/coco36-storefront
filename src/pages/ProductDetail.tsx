@@ -1,14 +1,13 @@
-import { useState, useEffect, useMemo, useRef, Fragment } from 'react';
+import { useState, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { CheckDelivery } from '../components/CheckDelivery';
 import type * as React from 'react';
-import { Minus, Plus, ShoppingBag, ChevronDown, Check, Leaf, Truck, HandCoins, FileText, Network, BookOpen, ArrowRight, Star } from 'lucide-react';
+import { Minus, Plus, ShoppingBag, ChevronDown, Check, Leaf, Truck, HandCoins, FileText, Network, BookOpen, ArrowRight } from 'lucide-react';
 import { Link, Navigate, useParams, useNavigate } from 'react-router-dom';
 import { useCart } from '../context/CartContext';
 import { ProductCard } from '../components/ProductCard';
 import { CertStamp } from '../components/CertStamp';
 import { isFssaiClaim } from '../lib/fssai';
 import { formatMoney } from '../lib/currency';
-import { imageUrl, imageSrcSet } from '../lib/img';
 import { useProduct, useProducts } from '../hooks/useProducts';
 import { useCategories } from '../hooks/useCategories';
 import { useStoreConfig } from '../lib/storeConfig';
@@ -22,7 +21,9 @@ import { useSeo } from '../lib/seo';
 import { goneMeta, notFoundMeta, productCrumbs, productMeta } from '../seo/meta';
 import { GUIDE_LINKS, guidePath, productsForGuide } from '../content/guideIndex';
 import { productPage } from '../content/productPages';
-import { parseRich, type RichNode } from '../content/richText';
+import { ProductRichText as Rich } from '../components/ProductRichText';
+import { ProductGallery } from '../components/ProductGallery';
+import { STICKY_BUY_OFFSET } from '../components/CookieBanner';
 import { Breadcrumbs } from '../components/Breadcrumbs';
 import { DesignationBadges } from '../components/DesignationBadges';
 import { GoodForChips } from '../components/GoodForChips';
@@ -45,10 +46,10 @@ export const ProductDetail = () => {
 
   const [selectedSizeId, setSelectedSizeId] = useState('');
   const [quantity, setQuantity] = useState(1);
-  const [activeImage, setActiveImage] = useState(0);
   const [showSticky, setShowSticky] = useState(false);
   const [open, setOpen] = useState({ description: true, details: false, certs: false, dietary: false });
   const primaryAddRef = useRef<HTMLDivElement>(null);
+  const stickyRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (product && !product.sizes.some((s) => s.id === selectedSizeId)) {
@@ -69,6 +70,22 @@ export const ProductDetail = () => {
     io.observe(el);
     return () => io.disconnect();
   }, [product]);
+
+  // The desktop cookie card sits in the corner the sticky button uses. Publish
+  // the bar's height while it shows, so the card moves up above it.
+  useLayoutEffect(() => {
+    const el = stickyRef.current;
+    if (!el) return undefined;
+    const root = document.documentElement;
+    const apply = () => root.style.setProperty(STICKY_BUY_OFFSET, `${el.offsetHeight}px`);
+    apply();
+    const observer = new ResizeObserver(apply);
+    observer.observe(el);
+    return () => {
+      observer.disconnect();
+      root.style.removeProperty(STICKY_BUY_OFFSET);
+    };
+  }, [showSticky, product?.id]);
 
   // Title, description, canonical, OG and Product + BreadcrumbList JSON-LD —
   // the same PageMeta the server rendered for this URL (src/seo/meta.ts).
@@ -161,8 +178,9 @@ export const ProductDetail = () => {
   const certTags        = (product.tags ?? []).filter((t) => t.kind === 'certification' && !isFssaiClaim(t.slug, t.label));
   const dietaryTags     = (product.tags ?? []).filter((t) => t.kind === 'dietary' && !isFssaiClaim(t.slug, t.label));
   const markTags        = [...certTags, ...dietaryTags];
-  const gallery         = [product.image, product.imageHover].filter(Boolean) as string[];
   const designationChips = productBadges(liveProduct);
+  // "Coming soon" is said once, on the photo; the other chips stay under the title too.
+  const titleChips       = designationChips.filter((chip) => chip.slug !== 'coming-soon');
   // One availability answer drives the gallery wash, size buttons, Add to bag,
   // Buy now, the sticky bar and Notify me (F16, R13).
   const soldOut         = allPacksOut(product, liveStock); // image wash, as before
@@ -173,6 +191,40 @@ export const ProductDetail = () => {
   const handleBuyNow    = () => { if (buyable && selectedSize) { addItem(product, selectedSize, shownQty); setTimeout(() => navigate('/checkout'), 150); } };
   const toggle = (k: keyof typeof open) => setOpen((s) => ({ ...s, [k]: !s[k] }));
 
+  // Brand line, "Good for" and the marks, then the intro. A wide screen shows
+  // them above the size buttons, as before. A phone shows them after the PIN
+  // check, so the price and the button sit in the first screen and a half.
+  // Each width renders one copy; the other is display:none, so it is out of
+  // the tab order and the accessibility tree.
+  const info = (
+    <>
+      <p className="mt-3 text-sm text-brand-muted">By <span className="text-brand-forest font-medium">{product.brand}</span></p>
+      <GoodForChips tags={product.tags} />
+
+      {/* Cert + dietary marks — stamp icons, same iconography as cards + trust band */}
+      {markTags.length > 0 && (
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-3 mt-5 text-brand-forest">
+          {markTags.map((t) => (
+            <span key={t.slug} className="inline-flex items-center gap-2">
+              <CertStamp slug={t.slug} label={t.label} size={28} title={false} />
+              <span className="font-display font-bold text-[10px] uppercase tracking-[0.08em] text-brand-forest/80">{t.label}</span>
+            </span>
+          ))}
+        </div>
+      )}
+    </>
+  );
+  // Answer-first intro when this URL has editorial copy; otherwise the catalogue sentence.
+  const intro = page ? (
+    <div className="mt-6 max-w-[65ch] space-y-3">
+      {page.intro.map((para, i) => (
+        <p key={i} className="text-[15px] leading-relaxed text-brand-muted"><Rich text={para} /></p>
+      ))}
+    </div>
+  ) : product.description ? (
+    <p className="text-[15px] leading-relaxed text-brand-muted mt-6 max-w-[60ch]">{product.description}</p>
+  ) : null;
+
   return (
     <div className="bg-brand-paper pt-20 min-h-screen">
       {/* Breadcrumb — same crumbs as the BreadcrumbList JSON-LD */}
@@ -181,76 +233,28 @@ export const ProductDetail = () => {
       </div>
 
       {/* Main */}
-      <div className="max-w-7xl mx-auto px-4 md:px-8 lg:px-12 py-8 grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-16 items-start">
-        {/* Gallery */}
-        <div className="lg:sticky lg:top-28">
-          <div className="relative">
-            <div className="aspect-square rounded-2xl overflow-hidden border border-brand-line bg-brand-surface">
-              {gallery[activeImage]
-                ? <img src={imageUrl(gallery[activeImage], 900)} srcSet={imageSrcSet(gallery[activeImage], [600, 900, 1200])} sizes="(min-width: 1024px) 45vw, 100vw" alt={product.name} className="w-full h-full object-cover" onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }} />
-                // Light "awaiting photo" placeholder — matches the ProductCard treatment.
-                : <div className="w-full h-full flex items-center justify-center"><span className="font-display text-8xl text-brand-forest/15 select-none">{product.name.charAt(0)}</span></div>}
-              {soldOut && <div aria-hidden className="absolute inset-0 bg-white/55" />}
-            </div>
-            <DesignationBadges chips={designationChips} variant="overlay" className="absolute top-3.5 left-3.5 right-3.5 md:right-auto" />
-          </div>
-          {gallery.length > 1 && (
-            <div className="flex gap-3 mt-3">
-              {gallery.map((src, i) => (
-                <button
-                  key={i}
-                  onClick={() => setActiveImage(i)}
-                  aria-label={`Show image ${i + 1} of ${gallery.length}`}
-                  className={`size-20 rounded-xl overflow-hidden border-2 transition-colors ${i === activeImage ? 'border-brand-leaf' : 'border-brand-line'}`}
-                >
-                  <img src={imageUrl(src, 160)} alt="" loading="lazy" className="w-full h-full object-cover" />
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
+      <div className="max-w-7xl mx-auto px-4 md:px-8 lg:px-12 py-5 md:py-8 grid grid-cols-1 lg:grid-cols-2 gap-6 md:gap-10 lg:gap-16 items-start">
+        <ProductGallery product={product} chips={designationChips} soldOut={soldOut} />
 
         {/* Buy panel */}
         <div>
           <p className="eyebrow text-brand-leaf mb-3">{product.category} · {countryOf(product.origin)}</p>
-          <h1 className="font-display text-4xl md:text-5xl leading-[1.02] text-brand-forest">{page?.h1 ?? product.name}</h1>
-          <DesignationBadges chips={designationChips} variant="inline" />
-          <p className="mt-3 text-sm text-brand-muted">By <span className="text-brand-forest font-medium">{product.brand}</span></p>
-          <GoodForChips tags={product.tags} />
-
-          {/* Cert + dietary marks — stamp icons, same iconography as cards + trust band */}
-          {markTags.length > 0 && (
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-3 mt-5 text-brand-forest">
-              {markTags.map((t) => (
-                <span key={t.slug} className="inline-flex items-center gap-2">
-                  <CertStamp slug={t.slug} label={t.label} size={28} title={false} />
-                  <span className="font-display font-bold text-[10px] uppercase tracking-[0.08em] text-brand-forest/80">{t.label}</span>
-                </span>
-              ))}
-            </div>
-          )}
+          <h1 className="font-display text-[2rem] sm:text-4xl md:text-5xl leading-[1.02] text-brand-forest">{page?.h1 ?? product.name}</h1>
+          <DesignationBadges chips={titleChips} variant="inline" />
+          <div className="max-md:hidden">{info}</div>
 
           {/* Price */}
-          <div className="flex items-baseline gap-2 mt-6 pb-6 border-b border-brand-line">
+          <div className="flex items-baseline gap-2 mt-4 pb-4 md:mt-6 md:pb-6 border-b border-brand-line">
             <span className="font-display font-bold text-4xl text-brand-forest">{formatMoney(selectedSize?.priceInPaise ?? 0)}</span>
             {selectedSize && <span className="text-sm text-brand-muted">/ {selectedSize.label}</span>}
           </div>
 
-          {/* Answer-first intro when this URL has editorial copy; otherwise the catalogue sentence. */}
-          {page ? (
-            <div className="mt-6 max-w-[65ch] space-y-3">
-              {page.intro.map((para, i) => (
-                <p key={i} className="text-[15px] leading-relaxed text-brand-muted"><Rich text={para} /></p>
-              ))}
-            </div>
-          ) : product.description ? (
-            <p className="text-[15px] leading-relaxed text-brand-muted mt-6 max-w-[60ch]">{product.description}</p>
-          ) : null}
+          <div className="max-md:hidden">{intro}</div>
 
           {/* Size selector */}
           {product.sizes.length > 1 && (
-            <div className="mt-7">
-              <div className="eyebrow mb-3">Size</div>
+            <div className="mt-5 md:mt-7">
+              <div className="eyebrow mb-2 md:mb-3">Size</div>
               <div className="flex flex-wrap gap-2.5">
                 {product.sizes.map((s) => {
                   const sel = selectedSizeId === s.id;
@@ -275,7 +279,7 @@ export const ProductDetail = () => {
           )}
 
           {/* Qty + add */}
-          <div ref={primaryAddRef} className="flex gap-3 mt-7 flex-wrap">
+          <div ref={primaryAddRef} className="flex gap-3 mt-5 md:mt-7 flex-wrap">
             {selectedSize && !buyable ? (
               <NotifyMe productKey={product.id} productName={product.name} comingSoon={comingSoon} className="!px-6 !py-3.5" />
             ) : (
@@ -285,7 +289,7 @@ export const ProductDetail = () => {
                   <span className="min-w-8 text-center font-semibold tabular-nums">{shownQty}</span>
                   <button type="button" onClick={() => setQuantity(stepQuantity(shownQty, 1, qtyCap))} disabled={atQtyCap} className="size-10 flex items-center justify-center text-brand-forest hover:text-brand-leaf disabled:opacity-30" aria-label="Increase quantity"><Plus size={15} strokeWidth={2.5} /></button>
                 </div>
-                <button onClick={handleAddToCart} className="btn-primary flex-1 min-w-[200px] !py-3.5">
+                <button onClick={handleAddToCart} className="btn-primary flex-1 min-w-[200px] max-sm:!px-4 whitespace-nowrap !py-3.5">
                   <ShoppingBag size={15} /> Add to bag · {formatMoney(totalPricePaise)}
                 </button>
                 <button onClick={handleBuyNow} className="btn-ghost !py-3.5 px-7">Buy now</button>
@@ -298,11 +302,15 @@ export const ProductDetail = () => {
             <CheckDelivery variantIds={selectedSize ? [selectedSize.id] : []} />
           </div>
 
-          {/* Ship note */}
-          <p className="flex items-center gap-2 text-[13px] text-brand-muted mt-5">
-            <Truck size={15} strokeWidth={1.75} className="text-brand-leaf" />
-            <span className="text-brand-forest font-medium">{shipsInLabel(dispatchWindow(cfg))}</span> · {freeShippingOnLabel(cfg)} · {reportIssuesLabel(cfg)}
-          </p>
+          {/* Ship note: only for a pack that can be bought today */}
+          {buyable && (
+            <p className="flex items-center gap-2 text-[13px] text-brand-muted mt-5">
+              <Truck size={15} strokeWidth={1.75} className="text-brand-leaf shrink-0" />
+              <span><span className="text-brand-forest font-medium">{shipsInLabel(dispatchWindow(cfg))}</span> · {freeShippingOnLabel(cfg)} · {reportIssuesLabel(cfg)}</span>
+            </p>
+          )}
+
+          <div className="md:hidden">{info}{intro}</div>
 
           {page && page.sections.length > 0 && (
             <div className="mt-8 space-y-6">
@@ -327,9 +335,9 @@ export const ProductDetail = () => {
 
           {/* Accordions */}
           <div className="mt-9">
-            {!page && (
+            {!page && !product.description && (
               <Acc title="Description" open={open.description} onToggle={() => toggle('description')}>
-                <p>{product.description || 'No description available for this lot yet.'}</p>
+                <p>No description available for this lot yet.</p>
               </Acc>
             )}
             <Acc title="Details" open={open.details} onToggle={() => toggle('details')}>
@@ -411,20 +419,6 @@ export const ProductDetail = () => {
         </section>
       )}
 
-      {/* Reviews — structure present, never fabricated data */}
-      <section className="max-w-7xl mx-auto px-4 md:px-8 lg:px-12 pt-12">
-        <div className="border-t border-brand-line pt-10">
-          <div className="flex items-center justify-between flex-wrap gap-4">
-            <h2 className="font-display text-3xl text-brand-forest">Reviews</h2>
-            <button className="btn-ghost !py-2.5 text-sm"><Star size={15} /> Write a review</button>
-          </div>
-          <div className="mt-6 rounded-xl border border-dashed border-brand-line bg-brand-surface px-6 py-12 text-center">
-            <p className="font-display italic text-xl text-brand-leaf mb-1">No reviews yet</p>
-            <p className="text-sm text-brand-muted">Be the first maker to review this lot.</p>
-          </div>
-        </div>
-      </section>
-
       {/* Pairs well with */}
       {related.length > 0 && (
         <section className="bg-brand-surface border-t border-brand-line mt-16">
@@ -440,17 +434,20 @@ export const ProductDetail = () => {
 
       {/* Sticky add-to-bag — meets the buyer at peak intent on scroll */}
       {showSticky && selectedSize && (
-        <div data-sticky-buy style={{ bottom: 'var(--cookie-banner-offset, 0px)' }} className="fixed left-0 w-full z-30 bg-white/95 backdrop-blur border-t border-brand-line shadow-[0_-4px_20px_rgba(0,0,0,0.08)]">
-          <div className="max-w-7xl mx-auto px-4 md:px-8 lg:px-12 py-3 flex items-center gap-4">
-            <div className="hidden sm:block min-w-0 flex-1">
-              <p className="font-display font-bold text-lg text-brand-forest truncate">{product.name}</p>
-              <p className="text-xs text-brand-muted">{selectedSize.label}</p>
+        <div ref={stickyRef} data-sticky-buy style={{ bottom: 'var(--cookie-banner-offset, 0px)' }} className="fixed left-0 w-full z-30 bg-white/95 backdrop-blur border-t border-brand-line shadow-[0_-4px_20px_rgba(0,0,0,0.08)]">
+          <div className="max-w-7xl mx-auto px-4 md:px-8 lg:px-12 py-3 flex items-center gap-3 sm:gap-4">
+            <div className="min-w-0 max-sm:max-w-[48%] sm:flex-1">
+              <p className="font-display font-bold text-sm sm:text-lg text-brand-forest truncate">{product.name}</p>
+              <p className="text-xs text-brand-muted truncate">
+                {selectedSize.label}
+                <span className="sm:hidden"> · <span className="font-bold text-brand-forest tabular-nums">{formatMoney(totalPricePaise)}</span></span>
+              </p>
             </div>
-            <span className="font-sans font-bold text-xl text-brand-forest tabular-nums">{formatMoney(totalPricePaise)}</span>
+            <span className="max-sm:hidden font-sans font-bold text-xl text-brand-forest tabular-nums">{formatMoney(totalPricePaise)}</span>
             {buyable ? (
-              <button onClick={handleAddToCart} className="btn-primary !py-3 px-8"><ShoppingBag size={15} /> Add to bag</button>
+              <button onClick={handleAddToCart} className="btn-primary !py-3 px-8 flex-1 sm:flex-none"><ShoppingBag size={15} /> Add to bag</button>
             ) : (
-              <NotifyMe productKey={product.id} productName={product.name} comingSoon={comingSoon} className="!py-3 !px-6" />
+              <NotifyMe productKey={product.id} productName={product.name} comingSoon={comingSoon} className="!py-3 !px-6 flex-1 sm:flex-none" />
             )}
           </div>
         </div>
@@ -458,27 +455,6 @@ export const ProductDetail = () => {
     </div>
   );
 };
-
-function Rich({ text }: { text: string }) {
-  return (
-    <>
-      {parseRich(text).map((node, i) => (
-        <Fragment key={i}><RichView node={node} /></Fragment>
-      ))}
-    </>
-  );
-}
-
-function RichView({ node }: { node: RichNode }) {
-  if (node.type === 'text') return <>{node.text}</>;
-  if (node.type === 'bold') {
-    return <strong className="font-semibold text-brand-ink">{node.children.map((child, i) => <Fragment key={i}><RichView node={child} /></Fragment>)}</strong>;
-  }
-  if (/^https?:/i.test(node.href)) {
-    return <a href={node.href} className="text-brand-leaf hover:underline" target="_blank" rel="noopener noreferrer">{node.text}</a>;
-  }
-  return <Link to={node.href} className="text-brand-leaf hover:underline">{node.text}</Link>;
-}
 
 // Accordion row
 const Acc: React.FC<{ title: string; open: boolean; onToggle: () => void; children: React.ReactNode }> = ({ title, open, onToggle, children }) => (

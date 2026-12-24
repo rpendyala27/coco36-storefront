@@ -11,6 +11,12 @@ export const COOKIE_CHOICE_CLASS =
 /** Height of the open banner. Fixed bottom bars sit above this. */
 export const COOKIE_BANNER_OFFSET = '--cookie-banner-offset';
 
+/**
+ * Height of the product page's sticky buy bar while it shows. The desktop card
+ * shares that bar's corner, so it sits this much higher and leaves the button free.
+ */
+export const STICKY_BUY_OFFSET = '--sticky-buy-offset';
+
 /** Clear the stored choice, stop analytics for this page, and reopen the banner. */
 export function openCookieSettings(): void {
   setAnalyticsConsent('rejected');
@@ -62,7 +68,7 @@ export function CookieBannerView({ onDecide }: { onDecide: (choice: 'accepted' |
         animate={{ y: 0, opacity: 1 }}
         exit={{ y: 100, opacity: 0 }}
         transition={{ duration: 0.25 }}
-        className="fixed z-40 inset-x-0 bottom-0 md:inset-x-auto md:left-auto md:right-6 md:bottom-6 md:max-w-md
+        className="fixed z-40 inset-x-0 bottom-0 md:inset-x-auto md:left-auto md:right-6 md:bottom-[calc(1.5rem+var(--sticky-buy-offset,0px))] md:max-w-md
                    bg-white border-t border-black/10 md:border-0 md:ring-1 md:ring-black/5
                    md:rounded-2xl shadow-[0_-2px_12px_rgba(0,0,0,0.10)] md:shadow-2xl
                    px-4 py-3 md:p-5"
