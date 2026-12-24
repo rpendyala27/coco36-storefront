@@ -40,6 +40,7 @@ vi.mock('react', async (original) => {
       return [v, (next: unknown) => { hooks.slots[k] = typeof next === 'function' ? (next as (p: unknown) => unknown)(hooks.slots[k]) : next; }];
     },
     useRef: (init: unknown) => (hooks.on ? slot(() => ({ current: init })).v : real.useRef(init)),
+    useId: () => (hooks.on ? slot(() => `field-${hooks.at}`).v : real.useId()),
     useMemo: (fn: () => unknown, deps: unknown[]) => (hooks.on ? fn() : real.useMemo(fn, deps)),
     useCallback: (fn: () => unknown, deps: unknown[]) => (hooks.on ? fn : real.useCallback(fn, deps)),
     useEffect: (fn: () => void, deps?: unknown[]) => {
@@ -330,6 +331,59 @@ describe('the shared form field', () => {
     expect(markup).toContain(`<span id="${input['aria-describedby']}"`);
     expect(markup).toMatch(new RegExp(`<span id="${input['aria-describedby']}"[^>]*>\\+91</span>`));
     expect(tags(one(), 'input')[0]).not.toHaveProperty('aria-describedby');
+  });
+});
+
+describe('the shared form field keeps the cursor where the shopper was editing', () => {
+  /**
+   * One edit in a browser input. `typed` is what the input holds after the
+   * key or paste, with the cursor after `caret` characters; `shown` is what
+   * the page then shows (the edit refused, or cleaned up). Returns where the
+   * field moved the cursor to, if it did.
+   */
+  async function edit(typed: string, caret: number | null, shown: string, focused = true): Promise<number[][]> {
+    const tree = run(FormField as Component<{ label: string; value: string; onChange: (v: string) => void }>, { label: 'Phone', value: shown, onChange: () => {} });
+    const input = elements(tree).find((e) => e.type === 'input')!;
+    const moved: number[][] = [];
+    const el = {
+      value: typed,
+      selectionStart: caret,
+      setSelectionRange: (from: number, to: number) => { moved.push([from, to]); },
+      ownerDocument: { activeElement: null as unknown },
+    };
+    if (focused) el.ownerDocument.activeElement = el;
+    (props(input).onChange as (e: { target: typeof el }) => void)({ target: el });
+    el.value = shown; // React puts the value it was given back in the input, with the cursor at the end
+    await tick();
+    return moved;
+  }
+
+  it.each([
+    // [in the input after the edit, cursor, shown by the page, cursor wanted]
+    ['98480722338', 6, '9848022338', 5],   // 98480|22338 and a "7" the full field refuses (staging, 24 Dec 2026)
+    ['79848022338', 1, '9848022338', 0],   // refused at the front
+    ['98480223389', 11, '9848022338', 10], // refused at the end
+    ['98480 22338', 6, '9848022338', 5],   // a space, cleaned away
+    ['98480-2233', 6, '984802233', 5],     // a dash in a field that is not full
+    ['5609001', 4, '560001', 3],           // 560|001 and a seventh PIN digit
+    ['919848022338', 12, '9848022338', 10], // the twelfth digit after "91": the 91 comes off
+    ['919848002233', 7, '9848002233', 5],  // 919848|02233 and a "0": twelve digits, so the 91 comes off
+    ['9198480002233', 8, '91984802233', 6], // 919848|02233 and "00" pasted: too many, refused
+    ['+91 98480 22338', 15, '9848022338', 10], // a paste
+  ])('%j with the cursor at %i, shown as %j: the cursor goes to %i', async (typed, caret, shown, wanted) => {
+    expect(await edit(typed, caret, shown)).toEqual([[wanted, wanted]]);
+  });
+
+  it('leaves the cursor to the browser when the input holds what was typed', async () => {
+    expect(await edit('984822338', 4, '984822338')).toEqual([]);
+  });
+
+  it('never moves the cursor in a field the shopper is not in (browser autofill)', async () => {
+    expect(await edit('+919848022338', 13, '9848022338', false)).toEqual([]);
+  });
+
+  it('leaves an input that has no cursor position to read (type="email") alone', async () => {
+    expect(await edit('a b@example.test', null, 'ab@example.test')).toEqual([]);
   });
 });
 
