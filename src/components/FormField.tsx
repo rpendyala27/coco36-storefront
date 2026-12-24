@@ -7,8 +7,11 @@ import { useId, type HTMLAttributes } from 'react';
  *
  * `prefix` is fixed text shown before the input (the "+91" on a phone
  * number). It is not part of the value.
+ *
+ * `error` is what is wrong with the value. It shows under the input and is
+ * read out with it.
  */
-export function FormField({ label, value, onChange, name, type = 'text', required, placeholder, autoComplete, inputMode, readOnly, prefix }: {
+export function FormField({ label, value, onChange, name, type = 'text', required, placeholder, autoComplete, inputMode, readOnly, prefix, error }: {
   label: string;
   value: string;
   onChange: (v: string) => void;
@@ -20,9 +23,12 @@ export function FormField({ label, value, onChange, name, type = 'text', require
   inputMode?: HTMLAttributes<HTMLInputElement>['inputMode'];
   readOnly?: boolean;
   prefix?: string;
+  error?: string | null;
 }) {
   const id = useId();
   const prefixId = `${id}-prefix`;
+  const errorId = `${id}-error`;
+  const describedBy = [prefix && prefixId, error && errorId].filter(Boolean).join(' ');
   return (
     <div className="space-y-1">
       <label htmlFor={id} className="block text-[13px] font-medium text-brand-muted">{label}</label>
@@ -54,10 +60,12 @@ export function FormField({ label, value, onChange, name, type = 'text', require
           autoComplete={autoComplete}
           inputMode={inputMode}
           readOnly={readOnly}
-          aria-describedby={prefix ? prefixId : undefined}
+          aria-describedby={describedBy || undefined}
+          aria-invalid={error ? true : undefined}
           className={`w-full min-w-0 bg-transparent py-3 text-base focus:outline-none placeholder:text-brand-muted placeholder:not-italic ${readOnly ? 'opacity-60 cursor-not-allowed' : ''}`}
         />
       </div>
+      {error ? <p id={errorId} role="alert" className="text-sm text-red-700">{error}</p> : null}
     </div>
   );
 }
