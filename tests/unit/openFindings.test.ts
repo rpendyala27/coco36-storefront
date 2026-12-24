@@ -163,6 +163,7 @@ describe('F124 and F125 narrow layout', () => {
     expect(read('src/index.css')).toContain('padding-bottom: var(--cookie-banner-offset, 0px)');
     const band = read('src/components/TrustBand.tsx');
     expect(band).toContain('flex-wrap');
-    expect(band).toContain('whitespace-normal md:whitespace-nowrap');
+    // SF-06: the lines wrap at every width, not only on a phone.
+    expect(band).not.toContain('whitespace-nowrap');
   });
 });
