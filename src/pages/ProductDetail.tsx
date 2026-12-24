@@ -438,9 +438,10 @@ export const ProductDetail = () => {
           <div className="max-w-7xl mx-auto px-4 md:px-8 lg:px-12 py-3 flex items-center gap-3 sm:gap-4">
             <div className="min-w-0 max-sm:max-w-[48%] sm:flex-1">
               <p className="font-display font-bold text-sm sm:text-lg text-brand-forest truncate">{product.name}</p>
-              <p className="text-xs text-brand-muted truncate">
-                {selectedSize.label}
-                <span className="sm:hidden"> · <span className="font-bold text-brand-forest tabular-nums">{formatMoney(totalPricePaise)}</span></span>
+              {/* A long pack label is cut short, never the price. */}
+              <p className="flex text-xs text-brand-muted">
+                <span className="truncate">{selectedSize.label}</span>
+                <span className="sm:hidden shrink-0 whitespace-pre"> · <span className="font-bold text-brand-forest tabular-nums">{formatMoney(totalPricePaise)}</span></span>
               </p>
             </div>
             <span className="max-sm:hidden font-sans font-bold text-xl text-brand-forest tabular-nums">{formatMoney(totalPricePaise)}</span>

@@ -7,17 +7,15 @@ import type { Product } from '../types';
 /** The most images the product page shows (Rohan, 22 Dec 2026). */
 export const GALLERY_MAX = 5;
 
-type Shot = { url: string; alt: string | null };
-
 /**
  * The product's saved images in the order the catalogue gives them (primary
  * first, then the admin's sort order), capped at GALLERY_MAX. A product with
  * no image list (the static warm-start catalogue) falls back to the card pair.
  */
-function galleryShots(product: Product): Shot[] {
+function galleryShots(product: Product): { url: string }[] {
   const saved = product.images?.length
     ? product.images
-    : [product.image, product.imageHover].filter(Boolean).map((url) => ({ url: url as string, alt: null }));
+    : [product.image, product.imageHover].filter(Boolean).map((url) => ({ url: url as string }));
   return saved.slice(0, GALLERY_MAX);
 }
 
@@ -36,7 +34,8 @@ export function ProductGallery({ product, chips, soldOut }: { product: Product; 
       <div className="relative">
         <div className="aspect-square rounded-2xl overflow-hidden border border-brand-line bg-brand-surface">
           {shown
-            ? <img key={shown.url} src={imageUrl(shown.url, 900)} srcSet={imageSrcSet(shown.url, [600, 900, 1200])} sizes="(min-width: 1024px) 45vw, 100vw" alt={shown.alt ?? product.name} className="w-full h-full object-contain" onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }} />
+            // The saved alt text is the uploaded file's name (admin ImageUploadZone), so the product name is read out.
+            ? <img key={shown.url} src={imageUrl(shown.url, 900)} srcSet={imageSrcSet(shown.url, [600, 900, 1200])} sizes="(min-width: 1024px) 45vw, 100vw" alt={product.name} className="w-full h-full object-contain" onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }} />
             // Light "awaiting photo" placeholder — matches the ProductCard treatment.
             : <div className="w-full h-full flex items-center justify-center"><span className="font-display text-8xl text-brand-forest/15 select-none">{product.name.charAt(0)}</span></div>}
           {soldOut && <div aria-hidden className="absolute inset-0 bg-white/55" />}
