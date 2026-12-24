@@ -72,8 +72,8 @@ function ScrollToTop() {
     prevPath.current = pathname;
     if (withinShop && !hash) return;
 
-    // Honor a #hash anchor (e.g. /36-steps#quality from the homepage journey
-    // tiles). Routes are lazy-loaded, so poll briefly for the target to exist,
+    // Honor a #hash anchor (e.g. /36-steps#quality).
+    // Routes are lazy-loaded, so poll briefly for the target to exist,
     // then smooth-scroll to it; otherwise fall back to top.
     if (hash) {
       const id = hash.slice(1);

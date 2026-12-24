@@ -9,8 +9,8 @@ import { ThirtySixSteps } from '../../src/pages/ThirtySixSteps';
 import { render, setTemplate } from '../../server/render';
 
 // SF-36STEPS: the 36 Steps copy Rohan locked on 23 Dec 2026. Every character
-// below is approved: do not "tidy" it. The page, the server snapshot, the
-// homepage hero tiles and the lot passport all read src/data/thirtySixSteps.ts.
+// below is approved: do not "tidy" it. The page, the server snapshot and
+// the lot passport all read src/data/thirtySixSteps.ts.
 
 type Approved = { id: string; numeral: string; title: string; range: string; steps: Array<[number, string, string]> };
 

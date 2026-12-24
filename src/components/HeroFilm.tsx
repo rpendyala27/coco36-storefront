@@ -31,11 +31,7 @@ const FILM_CSS = `
 .film-press{transition:transform 160ms var(--ease-out-strong),background-color 200ms ease}
 .film-press:active{transform:scale(.96)}
 /* Unlayered, so it beats the global leaf-green focus ring, which is too dark over the film. */
-.film-hero a:focus-visible,.film-hero button:focus-visible{outline:2px solid #fff;outline-offset:3px}
-@media (prefers-reduced-motion:reduce){
-  .film-cap{animation:film-fade 200ms ease both}
-  @keyframes film-fade{from{opacity:0}}
-}`;
+.film-hero a:focus-visible,.film-hero button:focus-visible{outline:2px solid #fff;outline-offset:3px}`;
 
 // Reduced motion or Save-Data: the poster only, and the film is never fetched.
 const wantsStill = () =>
@@ -111,7 +107,7 @@ export function HeroFilm() {
   const stage = FILM_STAGES[active];
 
   return (
-    <section className="film-hero relative z-20 isolate overflow-hidden bg-brand-forest-deep text-white">
+    <section className="film-hero relative isolate overflow-hidden bg-brand-forest-deep text-white">
       <style>{FILM_CSS}</style>
       <video
         ref={vid} src={armed && !still ? FILM_SRC : undefined} poster={FILM_POSTER}

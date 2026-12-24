@@ -12,8 +12,8 @@ import './ThirtySixSteps.css';
  * picture, its approved words and who does it. Every step is on the page and
  * in view; nothing plays by itself and there is nothing to operate.
  *
- * The section ids (#origin … #kitchen) are deep-link targets from the homepage
- * hero tiles: do not rename them.
+ * The section ids (#origin … #kitchen) are deep-link targets (links already
+ * shared and indexed): do not rename them.
  *
  * Spacing is one scale, in px: 4, 8, 12 inside a step; 16 or 24 between a
  * step's picture and its words and between a phase's header and its steps;

@@ -56,11 +56,6 @@
 }
 
 @layer components {
-  /* Editorial display accent (Archivo italic) */
-  .display-italic {
-    @apply font-display italic font-semibold;
-  }
-
   /* Eyebrow — bold uppercase label (12px floor: mobile legibility) */
   .eyebrow {
     @apply font-display font-bold text-xs uppercase tracking-[0.1em] text-brand-muted;
@@ -107,29 +102,12 @@
 .no-scrollbar::-webkit-scrollbar { display: none; }
 .no-scrollbar { scrollbar-width: none; }
 
-/* Chocolate paint — the accent word starts leaf green and couverture brown
-   sweeps across it left→right, once per load. GPU-only (clip-path). The slow,
-   delightful reveal is the marketing/explanatory exception to the sub-300ms UI
-   rule. Reduced motion: finished brown word, no sweep. */
+/* Shared strong ease-out (hero film, 36 Steps). */
 :root {
   --ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1);
 }
-@keyframes co-paint-sweep {
-  0%   { clip-path: inset(0 100% 0 0); }
-  100% { clip-path: inset(0 0 0 0); }
-}
-.choc-paint {
-  clip-path: inset(0 0 0 0);
-  animation: co-paint-sweep 1100ms var(--ease-out-strong) 400ms backwards;
-}
-/* The paint layer's glyphs come from CSS, not DOM text (see ScraperReveal). */
-.choc-paint-copy::before { content: attr(data-text); }
 
-@media (prefers-reduced-motion: reduce) {
-  .choc-paint { animation: none; }
-}
-
-/* Hero search — rotating glow border. Padded-box method (no masks, so it
+/* Shop search — rotating glow border. Padded-box method (no masks, so it
    renders identically in Chrome / Safari / Firefox): .co-glow is a thin padded
    pill whose background is a conic gradient (teal → greens); the white <form>
    fills the middle, leaving the gradient showing only as a ring. Rotating the
@@ -174,12 +152,6 @@
   .co-glow, .co-glow::before { animation: none; }
 }
 
-/* Marquee — live sourcing ticker */
-@keyframes co-marquee {
-  from { transform: translateX(0); }
-  to   { transform: translateX(-50%); }
-}
-
 /* Skeleton shimmer */
 @keyframes shimmer {
   0%   { background-position: -800px 0; }
@@ -218,7 +190,7 @@ select:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
   }
 }
 
-/* Respect prefers-reduced-motion: stop the sourcing ticker, shimmer,
+/* Respect prefers-reduced-motion: stop the shimmer,
    card reveals, and long transitions for motion-sensitive users. */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
