@@ -116,8 +116,11 @@ export function HeroFilm() {
       />
       {/* Scrims keep white text at 4.5:1 over the brightest frames (white coats, marble):
           phones darken the top, where the headline sits; wider screens darken the left.
+          From md the text column is about three quarters of the width, so the scrim
+          holds that far; from lg it is half to three fifths, and the right side is left clear.
+          1024 is the tightest width: measure there again if the film is recut.
           The bottom one carries the stage name and the 36 Steps link. */}
-      <div className="absolute inset-0 -z-10 bg-linear-to-b from-black/80 via-black/65 via-45% to-black/15 to-80% md:bg-linear-to-r md:from-black/85 md:via-black/65 md:via-40% md:to-black/5 md:to-85%" aria-hidden="true" />
+      <div className="absolute inset-0 -z-10 bg-linear-to-b from-black/80 via-black/65 via-45% to-black/15 to-80% md:bg-linear-to-r md:from-black/70 md:via-black/60 md:via-70% md:to-black/10 md:to-100% lg:from-black/65 lg:via-black/55 lg:via-50% lg:to-black/0 lg:to-90%" aria-hidden="true" />
       <div className="absolute inset-x-0 bottom-0 -z-10 h-48 bg-linear-to-t from-black/85 via-black/65 via-55% to-transparent" aria-hidden="true" />
 
       <div className="max-w-7xl mx-auto px-5 md:px-12 lg:px-20 min-h-[560px] md:min-h-[620px] lg:min-h-[min(80vh,740px)] flex flex-col justify-between pt-9 md:pt-20 pb-3 md:pb-5">
