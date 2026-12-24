@@ -152,8 +152,8 @@ const deliveryLine = (policy: StorePolicy) => policyBlurb(policy);
 
 export function homeSnapshot(ctx: SnapshotCtx): string {
   return layout(ctx, [
-    '<h1>Find your secret ingredient</h1>',
-    '<p>Origin ingredients for bakers, pastry chefs and chocolatiers across India: vanilla, cane sugars, speciality flours, finishing salt and kits. Ships across India.</p>',
+    '<h1>Baking ingredients, from the source.</h1>',
+    '<p>Vanilla, cocoa, cane sugars, flours and sea salt for bakers, cafés and pâtissiers across India.</p>',
     '<h2>Featured ingredients</h2>',
     productList(featuredProducts(ctx.products)) || '<p>New lots are on their way.</p>',
     trustLineList(ctx),

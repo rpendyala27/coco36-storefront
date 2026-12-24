@@ -30,31 +30,43 @@ const FILM_CSS = `
 @keyframes film-cap{from{opacity:0;transform:translateY(8px)}}
 .film-press{transition:transform 160ms var(--ease-out-strong),background-color 200ms ease}
 .film-press:active{transform:scale(.96)}
+/* Unlayered, so it beats the global leaf-green focus ring, which is too dark over the film. */
+.film-hero a:focus-visible,.film-hero button:focus-visible{outline:2px solid #fff;outline-offset:3px}
 @media (prefers-reduced-motion:reduce){
   .film-cap{animation:film-fade 200ms ease both}
   @keyframes film-fade{from{opacity:0}}
 }`;
 
+// Reduced motion or Save-Data: the poster only, and the film is never fetched.
+const wantsStill = () =>
+  typeof window !== 'undefined' &&
+  (window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  || !!(navigator as { connection?: { saveData?: boolean } }).connection?.saveData);
+
 export function HeroFilm() {
   const [playing, setPlaying] = useState(true);
   const [active, setActive] = useState(0);
   const [armed, setArmed] = useState(false); // the film downloads only after window load
-  const [still, setStill] = useState(false); // reduced motion or Save-Data: poster only
+  const [still, setStill] = useState(wantsStill); // read before the first paint, so the src is never set
   const vid = useRef<HTMLVideoElement | null>(null);
   const fills = useRef<(HTMLSpanElement | null)[]>([]);
   const at = useRef(0);
 
   useEffect(() => {
     const m = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const saveData = !!(navigator as { connection?: { saveData?: boolean } }).connection?.saveData;
-    const apply = () => setStill(m.matches || saveData);
-    apply();
+    const apply = () => setStill(wantsStill());
     m.addEventListener('change', apply);
     return () => m.removeEventListener('change', apply);
   }, []);
 
   useEffect(() => {
-    if (still) { setArmed(false); return; }
+    if (still) {
+      // Taking the src away does not stop a film that is already playing.
+      const v = vid.current;
+      if (v) { v.pause(); v.removeAttribute('src'); v.load(); }
+      setArmed(false); at.current = 0; setActive(0);
+      return;
+    }
     const arm = () => setArmed(true);
     if (document.readyState === 'complete') arm();
     else window.addEventListener('load', arm, { once: true });
@@ -64,7 +76,7 @@ export function HeroFilm() {
   useEffect(() => {
     const v = vid.current;
     if (!v || !armed) return;
-    if (playing) { v.muted = true; v.play().catch(() => { /* poster stays */ }); } else v.pause();
+    if (playing) { v.muted = true; v.play().catch(() => setPlaying(false)); } else v.pause(); // autoplay refused: show Play
   }, [playing, armed]);
 
   useEffect(() => {
@@ -99,10 +111,10 @@ export function HeroFilm() {
   const stage = FILM_STAGES[active];
 
   return (
-    <section className="relative z-20 isolate overflow-hidden bg-brand-forest-deep text-white">
+    <section className="film-hero relative z-20 isolate overflow-hidden bg-brand-forest-deep text-white">
       <style>{FILM_CSS}</style>
       <video
-        ref={vid} src={armed ? FILM_SRC : undefined} poster={FILM_POSTER}
+        ref={vid} src={armed && !still ? FILM_SRC : undefined} poster={FILM_POSTER}
         muted playsInline loop preload="auto" aria-hidden="true" tabIndex={-1}
         className="absolute inset-0 -z-10 size-full object-cover object-[68%_50%]"
       />
@@ -129,7 +141,7 @@ export function HeroFilm() {
             {!still && (
               <button
                 type="button" onClick={() => setPlaying((p) => !p)} aria-label={playing ? 'Pause the film' : 'Play the film'}
-                className="film-press grid size-11 shrink-0 cursor-pointer place-items-center rounded-full bg-white/15 text-white backdrop-blur-sm hover:bg-white/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                className="film-press grid size-11 shrink-0 cursor-pointer place-items-center rounded-full bg-white/15 text-white backdrop-blur-sm hover:bg-white/25"
               >
                 <svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true">
                   {playing ? <path d="M4 2.5h3v11H4zM9 2.5h3v11H9z" /> : <path d="M4.5 2.2v11.6L13.5 8z" />}
