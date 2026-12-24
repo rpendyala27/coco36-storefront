@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
 import type { AddressInput } from '../lib/addresses';
 import { pinProblem } from '../lib/delivery';
+import { cleanGstin, gstinProblem } from '../lib/gstin';
 import { FormField } from './FormField';
 
 export const PIN_LOOKUP_SLOW = 'Looking up that PIN…';
@@ -34,6 +35,7 @@ export function AddressForm({
 }: Props) {
   const [pinHint, setPinHint] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
+  const [gstinError, setGstinError] = useState<string | null>(null);
   const pinReq = useRef(0);
   const [f, setF] = useState({
     label:   initial?.label   ?? '',
@@ -73,11 +75,17 @@ export function AddressForm({
     }
   };
 
-  const submit = (e: React.FormEvent) => {
+  const submit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const pinErr = pinProblem(f.pincode.trim());
-    if (pinErr) { setFormError(pinErr); return; }
-    setFormError(null);
+    const gstinErr = gstinProblem(f.gstin);
+    setFormError(pinErr);
+    setGstinError(gstinErr);
+    if (gstinErr) {
+      // The first wrong field in form order. This form's own: checkout can show two.
+      e.currentTarget.querySelector<HTMLInputElement>(`input[name="${pinErr ? 'pincode' : 'gstin'}"]`)?.focus();
+    }
+    if (pinErr || gstinErr) return;
     onSubmit({
       label:   f.label.trim() || null,
       name:    f.name.trim(),
@@ -86,7 +94,7 @@ export function AddressForm({
       city:    f.city.trim(),
       state:   f.state.trim(),
       pincode: f.pincode.trim(),
-      gstin:   f.gstin.trim() || null,
+      gstin:   cleanGstin(f.gstin),
       is_default: f.is_default,
     });
   };
@@ -121,7 +129,16 @@ export function AddressForm({
         <FormField label="City" name="city" value={f.city} onChange={(v) => set('city', v)} required autoComplete="address-level2" />
         <FormField label="State" name="state" value={f.state} onChange={(v) => set('state', v)} required autoComplete="address-level1" />
       </div>
-      <FormField label="GSTIN (optional — for a GST invoice)" name="gstin" value={f.gstin} onChange={(v) => set('gstin', v.toUpperCase().slice(0, 15))} placeholder="22AAAAA0000A1Z5" autoComplete="off" />
+      <FormField
+        label="GSTIN (optional — for a GST invoice)"
+        name="gstin"
+        value={f.gstin}
+        // Never cut to 15: a longer paste would then look valid.
+        onChange={(v) => { set('gstin', v.toUpperCase()); setGstinError(null); }}
+        placeholder="22AAAAA0000A1Z5"
+        autoComplete="off"
+        error={gstinError}
+      />
 
       {showDefaultToggle && (
         <label className="flex items-center gap-2 text-sm text-brand-ink cursor-pointer select-none">
