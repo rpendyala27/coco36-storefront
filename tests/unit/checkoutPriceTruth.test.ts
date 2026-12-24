@@ -39,13 +39,14 @@ vi.mock('react', async (original) => {
 vi.mock('react-router-dom', async (original) => ({
   ...(await original<typeof import('react-router-dom')>()),
   useNavigate: () => () => {},
-  useLocation: () => ({ key: 'visit-1' }),
+  useLocation: () => ({ key: shop.visit }),
 }));
 
 const VARIANT = '22222222-2222-4222-8222-222222222222';
 const ITEM = { productId: 'p1', sizeId: VARIANT, quantity: 2, name: 'Vanilla Beans', sizeLabel: '5 beans', unitPriceInPaise: 40_000, image: '', sku: 'VAN-5' };
 const HOME = { id: 'addr-1', label: 'Home', name: 'Asha Rao', line1: '1 Test Lane', line2: null, city: 'Test City', state: 'Test State', pincode: '500001', gstin: null, is_default: true, created_at: '2026-12-01T06:00:00Z' };
 const shop = vi.hoisted(() => ({
+  visit: 'visit-1',
   items: [] as unknown[],
   prices: null as Map<string, number> | null,
   stored: null as Record<string, unknown> | null,
@@ -148,7 +149,7 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 
 beforeEach(() => {
   Object.assign(hooks, { on: false, at: 0, slots: [] });
-  Object.assign(shop, { items: [ITEM], prices: new Map([[VARIANT, 40_000]]), stored: null, here: { current: new AbortController() }, purchases: [] });
+  Object.assign(shop, { visit: 'visit-1', items: [ITEM], prices: new Map([[VARIANT, 40_000]]), stored: null, here: { current: new AbortController() }, purchases: [] });
   resetStoreConfigCache();
   admin = () => json(ADMIN);
   codOn = true;
@@ -186,6 +187,14 @@ describe('opening checkout reads the settings again', () => {
     await loadStoreConfig();
     admin = () => json({ ...ADMIN, flatShippingPaise: 14_900 });
     expect(text(button(render()))).toContain('899');
+    expect(text(button(await settle()))).toContain('949');
+  });
+
+  it('the drawer\'s Checkout button, tapped on checkout itself, reads them again too', async () => {
+    expect(text(button(await settle()))).toContain('899');
+    admin = () => json({ ...ADMIN, flatShippingPaise: 14_900 });
+    expect(text(button(await settle()))).toContain('899'); // the same visit reads once
+    shop.visit = 'visit-2'; // the page stays up: only the location key changes
     expect(text(button(await settle()))).toContain('949');
   });
 });

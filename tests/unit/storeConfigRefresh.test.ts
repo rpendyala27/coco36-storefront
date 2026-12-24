@@ -118,6 +118,16 @@ describe('a bad answer', () => {
     serve(() => json({}, 500));
     expect(await refreshStoreConfig()).toMatchObject({ codEnabled: true, flatShippingPaise: 14900 });
   });
+
+  it.each([null, 0, 1.5, '2'])('dispatch days of %s on a refresh keep the last good number; COD still follows that read', async (handlingDays) => {
+    serve(() => json(ADMIN));
+    await loadStoreConfig();
+    // What /api/public/config answers when its zone read fails: 200 with null.
+    serve(() => json(ADMIN), () => json({ handlingDays, codEnabled: false }));
+    expect(await refreshStoreConfig()).toMatchObject({ handlingDays: 2, codEnabled: false, sourced: { handlingDays: true } });
+    serve(() => json(ADMIN), () => json({ handlingDays: 3, codEnabled: true }));
+    expect(await refreshStoreConfig()).toMatchObject({ handlingDays: 3, codEnabled: true });
+  });
 });
 
 describe('answers out of order', () => {
