@@ -57,9 +57,11 @@ export const Checkout = () => {
 
   // Fresh stock on arrival: the cart caps lines and flags sold-out packs.
   useEffect(() => { refreshStock(); }, [refreshStock]);
-  // Fresh settings too: fees, COD, the per-item limit, ordering on or off. The
-  // page keeps the values it has until they arrive.
-  useEffect(() => { void refreshStoreConfig(); }, []);
+  /** Changes on every navigation, also from /checkout to /checkout (the cart drawer's button). */
+  const visit = useLocation().key;
+  // Fresh settings too, each visit: fees, COD, the per-item limit, ordering on
+  // or off. The page keeps the values it has until they arrive.
+  useEffect(() => { void refreshStoreConfig(); }, [visit]);
 
   // One begin_checkout per visit. Cleared timeout skips the strict-mode
   // double mount. Sold-out lines are omitted; value is the sellable subtotal.
@@ -205,7 +207,7 @@ export const Checkout = () => {
   const prepaid = usePrepaidCheckout({
     uid,
     submitLock,
-    visit: useLocation().key,
+    visit,
     onConfirmed: (order, paid) => {
       const lines = paid.flatMap((p) => {
         const it = items.find((i) => i.sizeId === p.variantId);

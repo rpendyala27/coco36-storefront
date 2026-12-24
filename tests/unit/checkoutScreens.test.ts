@@ -120,7 +120,8 @@ describe('checkout page wiring', () => {
     expect(finishedOnReturn('confirmed')).toBe(true);
     expect(finishedOnReturn('paid_cancelled')).toBe(true);
     for (const p of ['confirming', 'checking', 'probing', 'paid_under_review'] as const) expect(finishedOnReturn(p)).toBe(false);
-    expect(src).toContain('visit: useLocation().key,');
+    expect(src).toContain('const visit = useLocation().key;');
+    expect(src).toMatch(/usePrepaidCheckout\(\{\s*uid,\s*submitLock,\s*visit,/);
   });
 
   it('a signed-out shopper is sent to sign in and back to checkout', () => {

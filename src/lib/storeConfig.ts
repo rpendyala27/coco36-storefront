@@ -46,7 +46,8 @@ let refreshing: Promise<StoreConfig> | null = null;
 let reads = 0;
 /** The admin answer in use. A bad answer never replaces it, so a refresh can't change fees or reopen a closed shop by failing. */
 let admin: { read: number; whole: boolean; value: Partial<StoreConfig> } | null = null;
-let zone: { read: number; value: Partial<StoreConfig> } | null = null;
+/** The dispatch days in use. The route answers 200 with null when it can't read them, so only a real number replaces this. */
+let zone: { read: number; days: number } | null = null;
 /** The newest finished same-origin read, failed or not: cash on delivery follows that one only. */
 let cod = { read: 0, on: false };
 /** Everything on screen that shows the config. */
@@ -114,7 +115,9 @@ async function read(init?: RequestInit): Promise<StoreConfig> {
     // An incomplete answer is used only while there is nothing better.
     if (!admin || (whole && (!admin.whole || n > admin.read))) admin = { read: n, whole, value: adminRaw };
   }
-  if (zoneRaw && (!zone || n > zone.read)) zone = { read: n, value: zoneRaw };
+  // Only a real zone read. null, a missing field, or a non-integer is not sourced.
+  const days = zoneRaw?.handlingDays;
+  if (typeof days === 'number' && Number.isInteger(days) && days >= 1 && (!zone || n > zone.read)) zone = { read: n, days };
   if (n > cod.read) cod = { read: n, on: codEnabledFromConfig(zoneRaw) };
   cache = build();
   listeners.forEach((show) => show(cache));
@@ -123,7 +126,6 @@ async function read(init?: RequestInit): Promise<StoreConfig> {
 
 function build(): StoreConfig {
   const a = admin?.value;
-  const days = zone?.value.handlingDays;
   const next: StoreConfig = { ...DEFAULT_CONFIG };
   const sourced = { handlingDays: false, freeShippingPaise: false, returnWindowDays: false };
   if (a && typeof a.freeShippingPaise === 'number') Object.assign(next, a);
@@ -131,9 +133,8 @@ function build(): StoreConfig {
   if (typeof a?.returnWindowDays === 'number' && Number.isInteger(a.returnWindowDays) && a.returnWindowDays >= 1) {
     sourced.returnWindowDays = true;
   }
-  // Only a real zone read. null, a missing field, or a non-integer is not sourced.
-  if (typeof days === 'number' && Number.isInteger(days) && days >= 1) {
-    next.handlingDays = days;
+  if (zone) {
+    next.handlingDays = zone.days;
     sourced.handlingDays = true;
   }
   next.sourced = sourced;
