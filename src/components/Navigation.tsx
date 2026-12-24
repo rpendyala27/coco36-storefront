@@ -13,11 +13,12 @@ import { TradeBulkLink } from './TradeBulkLink';
 
 // /recipes is a published index. It stays out of this bar so the existing
 // destinations keep their places; the footer and the recipe pages link it.
+// /36-steps is out of this bar too: the home hero, the footer, Impact, the
+// product pages and the lot passport link it.
 const NAV_LINKS = [
   { to: '/shop',         label: 'Shop' },
   { to: '/guides',       label: 'Notes' },
   { to: '/ingredients',  label: 'Guides' },
-  { to: '/36-steps',     label: '36 Steps' },
   { to: '/partnerships', label: 'Partnerships' },
   { to: '/impact',       label: 'Impact' },
 ];
