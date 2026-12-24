@@ -106,7 +106,7 @@ const PAGES: CategoryPageCopy[] = [
     intro: [
       'Spices and pantry staples are the small amounts that finish a bake: salt on a caramel, pepper in a shortbread, a pod or a piece of bark infused into cream. Salt sharpens sweetness, keeps bread from tasting flat, and makes chocolate taste more like itself. Flaky sea salt is a finishing salt. The crystals stay visible and crunchy if you add them after baking. Stirred into a batter, they dissolve.',
       'Whole spices keep their aroma longer than ground ones, because less surface meets the air. Buy them whole when the recipe allows, and grind what you need. True cinnamon and cassia are both sold as cinnamon. They come from related trees and do not taste the same. Nothing here is offered as a health effect. These ingredients are for flavour and, with flaky salt, for texture.',
-      'Keep jars closed, dry and out of the sun, and off the stove, where heat and steam fade them. When a ground spice has lost its smell, replace it. This is the COCO36 pantry category: specialty baking ingredients from select origins, bought direct from the maker, including finishing salt and whole spices. The spices and salt guide explains how finishing salt is made and how to tell cinnamon from cassia.',
+      'Keep jars closed, dry and out of the sun, and off the stove, where heat and steam fade them. When a ground spice has lost its smell, replace it. This is the COCO36 pantry category: specialty baking ingredients, including finishing salt and whole spices, from select origins, bought direct from the maker. The spices and salt guide explains how finishing salt is made and how to tell cinnamon from cassia.',
     ],
     faqs: [
       {

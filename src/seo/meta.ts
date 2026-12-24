@@ -168,7 +168,7 @@ export function homeMeta(policy: StorePolicy = DEFAULT_POLICY): PageMeta {
 export function shopMeta(): PageMeta {
   return {
     title: 'Shop Baking & Pastry Ingredients in India | COCO36',
-    description: 'The full COCO36 catalogue: specialty baking ingredients bought direct from the maker, from vanilla and cane sugars to flours, salt and kits.',
+    description: 'The full COCO36 catalogue: specialty baking ingredients we buy direct from the maker. Vanilla, cane sugars, flours, salt and kits.',
     path: '/shop',
     jsonLd: [crumbsLd([HOME, SHOP])],
   };
