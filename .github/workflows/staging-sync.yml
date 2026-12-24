@@ -1,0 +1,43 @@
+name: Staging sync
+# Keeps the `staging` branch, and so its Vercel Preview, on the same code as
+# main. Fast-forward only: it never forces and never touches main.
+#
+# There is no database step here. Migrations live in coco36-next, whose own
+# "Staging sync" checks the staging schema.
+#
+# Red run "staging has its own commits": someone merged or pushed to `staging`
+# directly. Rohan resets it to main by hand. Never merge main into staging: the
+# merge commit blocks every later run.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: {}
+
+# One run at a time. Each run takes the newest main when it starts, so a queued
+# run that GitHub replaces with a newer one loses nothing.
+concurrency:
+  group: staging-sync
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  promote:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Fast-forward staging to main
+        run: |
+          git fetch --no-tags origin "+refs/heads/staging:refs/remotes/origin/staging"
+          if ! git merge-base --is-ancestor origin/staging HEAD; then
+            echo "::error::staging has its own commits, so it was not moved. Rohan resets staging to main by hand."
+            exit 1
+          fi
+          git push origin HEAD:refs/heads/staging
+          echo "staging is now at $(git rev-parse HEAD)."
