@@ -463,9 +463,6 @@ export const Shop = () => {
         </div>
       </section>
 
-      {/* ── Trust stamps — same five approved claims, stamp-style band ── */}
-      <TrustBand />
-
       {/* ── Browse strip — the category nav. Frozen (sticky) under the header so
           it's reachable without scrolling up. "All" resets; active tile gets a
           ring; clicking the active tile deselects (show-all). The subcategory
@@ -575,7 +572,7 @@ export const Shop = () => {
       )}
 
       {/* ── Catalog ── */}
-      <section id="catalog" className="scroll-mt-36 px-4 md:px-12 lg:px-20 py-10">
+      <section id="catalog" className="scroll-mt-36 px-4 md:px-12 lg:px-20 pt-5 pb-10 md:py-10">
         <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-12">
           {/* Filters */}
           <aside className={`lg:col-span-3 ${filtersOpen ? 'fixed inset-0 z-50 bg-brand-paper overflow-y-auto px-5 pt-5 pb-28 lg:static lg:z-auto lg:bg-transparent lg:overflow-visible lg:p-0' : 'hidden lg:block'}`}>
@@ -638,7 +635,7 @@ export const Shop = () => {
 
           {/* Listing */}
           <div className="lg:col-span-9">
-            <div className="flex justify-between items-center gap-4 mb-6 flex-wrap min-h-9">
+            <div className="flex justify-between items-center gap-4 mb-4 md:mb-6 flex-wrap min-h-9">
               <div className="flex gap-2 flex-wrap items-center">
                 <button onClick={() => setFiltersOpen(!filtersOpen)} className="lg:hidden flex items-center gap-2 px-3 py-1.5 border border-brand-line rounded-full text-[12px] font-medium">
                   <Filter size={12} /> Filters {activeCount > 0 && `(${activeCount})`}
@@ -710,6 +707,9 @@ export const Shop = () => {
         </div>
       </section>
 
+      {/* ── Trust band: under the products, so the first card shows sooner on a phone (SF-06). ── */}
+      <TrustBand />
+
       {editorial && activeCategory && (
         <section aria-labelledby="category-faq" className="max-w-3xl mx-auto px-6 pb-4">
           <h2 id="category-faq" className="font-display text-3xl text-brand-forest mb-6">Frequently asked questions</h2>
@@ -767,7 +767,7 @@ const FacetGroup: React.FC<{ title: string; children: React.ReactNode }> = ({ ti
 );
 
 const FacetRow: React.FC<{ label: string; count: number; checked: boolean; onToggle: () => void }> = ({ label, count, checked, onToggle }) => (
-  <button onClick={onToggle} className="w-full flex items-center gap-2.5 py-1 text-left group">
+  <button onClick={onToggle} className="w-full flex items-center gap-2.5 py-1 max-lg:min-h-11 pointer-coarse:min-h-11 text-left group">
     <span className={`size-4 rounded flex items-center justify-center flex-shrink-0 transition-colors ${checked ? 'bg-brand-forest' : 'border-[1.5px] border-brand-line'}`}>
       {checked && (<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5" /></svg>)}
     </span>
@@ -777,10 +777,10 @@ const FacetRow: React.FC<{ label: string; count: number; checked: boolean; onTog
 );
 
 const Chip: React.FC<{ label: string; onRemove: () => void }> = ({ label, onRemove }) => (
-  <span className="inline-flex items-center gap-1.5 pl-3 pr-2 py-1.5 bg-brand-forest text-white rounded-full text-[12px]">
+  <span className="inline-flex items-center gap-1 pl-3 pr-1 py-1 bg-brand-forest text-white rounded-full text-[12px]">
     {label}
-    <button onClick={onRemove} className="size-3.5 rounded-full bg-white/20 flex items-center justify-center hover:bg-white/35 transition-colors">
-      <X size={9} />
+    <button onClick={onRemove} aria-label={`Remove ${label}`} className="size-6 rounded-full bg-white/20 flex items-center justify-center hover:bg-white/35 transition-colors">
+      <X size={11} aria-hidden="true" />
     </button>
   </span>
 );

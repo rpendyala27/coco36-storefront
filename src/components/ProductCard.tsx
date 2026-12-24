@@ -20,6 +20,29 @@ interface Props {
   index?: number;
 }
 
+// Card buttons are 44px targets; full width when the price row stacks.
+const CARD_BUTTON = '!px-3 md:!px-4 !py-2 min-h-11 w-full @[13rem]:w-auto text-[13px] whitespace-nowrap';
+
+/** The rows of the card's size popover: one 44px row per pack in stock, then the product page. */
+export function CardSizePicker({ sizes, href, onPick }: {
+  sizes: readonly ProductSize[];
+  href: string;
+  onPick: (size: ProductSize, e?: React.MouseEvent) => void;
+}) {
+  return (
+    <>
+      <div className="font-display font-bold text-xs uppercase tracking-wide text-brand-muted px-2 py-1.5">Pick a size</div>
+      {sizes.map((s) => (
+        <button key={s.id} onClick={(e) => onPick(s, e)} className="w-full min-h-11 flex justify-between items-center gap-3 px-2 py-2 rounded hover:bg-brand-surface text-left">
+          <span className="text-sm text-brand-forest">{s.label}</span>
+          <span className="text-sm font-semibold text-brand-forest tabular-nums">{formatMoney(s.priceInPaise)}</span>
+        </button>
+      ))}
+      <Link to={href} className="flex min-h-11 items-center justify-center text-xs text-brand-leaf mt-1 border-t border-brand-line">View full details →</Link>
+    </>
+  );
+}
+
 export const ProductCard: React.FC<Props> = ({ product, index = 0 }) => {
   const { addItem } = useCart();
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -115,8 +138,8 @@ export const ProductCard: React.FC<Props> = ({ product, index = 0 }) => {
         <DesignationBadges chips={badgeItems} variant="card" className="absolute top-2.5 left-2.5 right-2.5 md:right-auto md:top-3.5 md:left-3.5" />
       </div>
 
-      {/* Body */}
-      <div className="p-3.5 md:p-5 flex flex-col flex-1 relative">
+      {/* Body. It is a size container: the price row stacks when the card is narrow. */}
+      <div className="@container p-3.5 md:p-5 flex flex-col flex-1 relative">
         <span className="eyebrow leading-tight mb-2">{product.origin || product.brand}</span>
 
         <Link to={productPath(product)} className="font-display font-bold text-[18px] md:text-[22px] leading-[1.15] tracking-[-0.005em] text-brand-forest hover:text-brand-leaf transition-colors">
@@ -131,20 +154,24 @@ export const ProductCard: React.FC<Props> = ({ product, index = 0 }) => {
           </div>
         )}
 
-        {/* Price + quick-add */}
-        <div className="mt-auto pt-4 border-t border-brand-line flex items-end justify-between gap-2 md:gap-3">
+        {/* Price, then the button. Side by side when the card has room for
+            both (about 208px of body); otherwise the button takes its own
+            full-width row under the price, as on a phone. */}
+        <div className="mt-auto pt-4 border-t border-brand-line flex flex-col gap-2.5 @[13rem]:flex-row @[13rem]:items-end @[13rem]:justify-between @[13rem]:gap-3">
           <div className="leading-none min-w-0">
-            <span className="font-sans font-bold text-lg md:text-xl text-brand-forest tabular-nums">{formatMoney(minPricePaise)}</span>
-            {unitLabel && <span className="block truncate text-xs text-brand-muted">/ {unitLabel}</span>}
-            {hasOptions && <div className="text-xs text-brand-muted mt-1">From</div>}
+            <p data-card-price className="font-sans text-brand-forest">
+              {hasOptions && <span className="text-xs text-brand-muted">From </span>}
+              <span className="font-bold text-lg md:text-xl tabular-nums whitespace-nowrap">{formatMoney(minPricePaise)}</span>
+            </p>
+            {unitLabel && <span className="block truncate text-xs text-brand-muted mt-1">/ {unitLabel}</span>}
           </div>
           {isOutOfStock ? (
-            <NotifyMe productKey={product.id} productName={product.name} comingSoon={comingSoon} className="!px-3 md:!px-4 !py-2 text-[13px] whitespace-nowrap" />
+            <NotifyMe productKey={product.id} productName={product.name} comingSoon={comingSoon} className={CARD_BUTTON} />
           ) : (
             <button
               ref={addBtnRef}
               onClick={onAddClick}
-              className="btn-primary !px-3 md:!px-4 !py-2 text-[13px] whitespace-nowrap"
+              className={`btn-primary ${CARD_BUTTON}`}
             >
               {added
                 ? <><Check size={14} strokeWidth={3} /> Added</>
@@ -155,15 +182,8 @@ export const ProductCard: React.FC<Props> = ({ product, index = 0 }) => {
 
         {/* Quick-add size popover — adds without a PDP detour */}
         {pickerOpen && hasOptions && (
-          <div ref={pickerRef} className="absolute left-4 right-4 bottom-16 z-20 bg-white border border-brand-line rounded-xl shadow-[0_8px_24px_rgba(0,0,0,0.18)] p-2">
-            <div className="font-display font-bold text-[11px] uppercase tracking-wide text-brand-muted px-2 py-1.5">Pick a size</div>
-            {inStockSizes.map((s) => (
-              <button key={s.id} onClick={(e) => add(s, e)} className="w-full flex justify-between items-center px-2 py-2 rounded hover:bg-brand-surface text-left">
-                <span className="text-sm text-brand-forest">{s.label}</span>
-                <span className="text-sm font-semibold text-brand-forest tabular-nums">{formatMoney(s.priceInPaise)}</span>
-              </button>
-            ))}
-            <Link to={productPath(product)} className="block text-center text-[12px] text-brand-leaf py-1.5 mt-1 border-t border-brand-line">View full details →</Link>
+          <div ref={pickerRef} className="absolute left-3.5 right-3.5 md:left-4 md:right-4 bottom-[4.5rem] z-20 bg-white border border-brand-line rounded-xl shadow-[0_8px_24px_rgba(0,0,0,0.18)] p-2">
+            <CardSizePicker sizes={inStockSizes} href={productPath(product)} onPick={add} />
           </div>
         )}
       </div>
