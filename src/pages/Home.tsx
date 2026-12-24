@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
-import { HomeHero } from '../components/HomeHero';
+import { HeroFilm } from '../components/HeroFilm';
 import { TrustBand } from '../components/TrustBand';
 import { ProductCard } from '../components/ProductCard';
 import { ValueProps } from '../components/ValueProps';
@@ -35,7 +35,7 @@ export const Home = () => {
 
   return (
     <div className="pt-20 bg-brand-paper min-h-screen">
-      <HomeHero products={products} shopEmpty={shopEmpty} />
+      <HeroFilm />
       <TrustBand />
 
       {/* ── Featured ingredients — every live product, linked. Hidden when
