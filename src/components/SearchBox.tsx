@@ -106,9 +106,9 @@ export function SearchBox({
           onChange={(e) => { setQ(e.target.value); setOpen(true); }}
           onFocus={() => setOpen(true)}
           autoFocus={autoFocus}
-          placeholder="Search ingredients, origins, certifications…"
+          placeholder="Search ingredients"
           aria-label="Search the catalogue"
-          className="flex-1 bg-transparent text-[15px] placeholder:text-brand-muted/70 focus:outline-none text-brand-forest min-w-0"
+          className="flex-1 bg-transparent text-base md:text-[15px] placeholder:text-brand-muted/70 focus:outline-none text-brand-forest min-w-0"
         />
         {q && (
           <button type="button" onClick={() => { setQ(''); setOpen(false); }} className="text-brand-muted hover:text-brand-forest p-1.5 shrink-0" aria-label="Clear search">
