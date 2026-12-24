@@ -126,7 +126,7 @@ export function HeroFilm() {
       <div className="max-w-7xl mx-auto px-5 md:px-12 lg:px-20 min-h-[560px] md:min-h-[620px] lg:min-h-[min(80vh,740px)] flex flex-col justify-between pt-9 md:pt-20 pb-3 md:pb-5">
         <div className="max-w-[34rem]">
           <h1 className="font-bold !text-white text-[clamp(2.1rem,8.4vw,4rem)] leading-[1.06] tracking-[-0.025em] text-balance">
-            Baking ingredients, from the source.
+            Baking ingredients from select origins.
           </h1>
           <p className="mt-4 md:mt-5 text-[17px] md:text-xl leading-[1.5] text-white/85 max-w-[36ch] text-pretty">Vanilla, cocoa, cane sugars, flours and sea salt for bakers, cafés and pâtissiers across India.</p>
           <div className="mt-6 md:mt-8 flex flex-wrap items-center gap-x-6 gap-y-3">

@@ -14,7 +14,7 @@ import { HeroFilm } from '../../src/components/HeroFilm';
 
 const read = (file: string) => readFileSync(path.join(process.cwd(), file), 'utf8');
 const html = renderToStaticMarkup(createElement(MemoryRouter, null, createElement(HeroFilm)));
-const H1 = 'Baking ingredients, from the source.';
+const H1 = 'Baking ingredients from select origins.';
 
 describe('SF-02 home hero', () => {
   it('has the page\'s one H1, a line of subcopy and a primary Shop ingredients button', () => {
