@@ -543,7 +543,7 @@ describe('the privacy line (option 7a, Rohan 20 Dec 2026)', () => {
     if (!line) throw new Error('no privacy line on the form');
     const link = elements(EnquiryPrivacyLine(props(line) as Parameters<typeof EnquiryPrivacyLine>[0])).find((e) => props(e).to === '/privacy');
     if (!link) throw new Error('no link to /privacy in the privacy line');
-    return props(link) as { onClick?: () => void };
+    return props(link) as { onClick?: (e: { ctrlKey?: boolean; metaKey?: boolean; shiftKey?: boolean; altKey?: boolean }) => void };
   };
 
   it('in the header search, following the link closes the search overlay', () => {
@@ -557,7 +557,11 @@ describe('the privacy line (option 7a, Rohan 20 Dec 2026)', () => {
     Object.assign(hooks, { at: 0, slots: [] });
     const link = privacyLink(run(RequestProduct, props(form) as Parameters<typeof RequestProduct>[0]));
     expect(closed).not.toHaveBeenCalled();
-    link.onClick?.();
+    // Ctrl, Cmd, Shift or Alt with the click opens the notice somewhere else:
+    // this page stays, so the overlay and what was typed in it stay too.
+    for (const held of [{ ctrlKey: true }, { metaKey: true }, { shiftKey: true }, { altKey: true }]) link.onClick!(held);
+    expect(closed).not.toHaveBeenCalled();
+    link.onClick!({});
     expect(closed).toHaveBeenCalledTimes(1);
   });
 
