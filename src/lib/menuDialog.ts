@@ -15,3 +15,11 @@ export function nextTabStop(count: number, active: number, shift: boolean): numb
 export function rotationAllowed({ hidden, reducedMotion }: { hidden: boolean; reducedMotion: boolean }): boolean {
   return !hidden && !reducedMotion;
 }
+
+/**
+ * The header stays clickable above the open menu. A press there closes the
+ * menu, except on the menu button, which toggles it itself.
+ */
+export function pressClosesMenu({ inHeader, onMenuButton }: { inHeader: boolean; onMenuButton: boolean }): boolean {
+  return inHeader && !onMenuButton;
+}

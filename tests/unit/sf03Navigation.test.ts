@@ -8,7 +8,7 @@ import { BAKING_NOTES } from '../../src/content/bakingNotes';
 import { bakingNoteCrumbs } from '../../src/seo/bakingNoteMeta';
 import { MobileMenu } from '../../src/components/MobileMenu';
 import { NAV_LINKS } from '../../src/content/navLinks';
-import { nextTabStop, rotationAllowed } from '../../src/lib/menuDialog';
+import { nextTabStop, pressClosesMenu, rotationAllowed } from '../../src/lib/menuDialog';
 import { lockBodyScroll } from '../../src/lib/scrollLock';
 import { lockBodyScroll as lockFromNotifyMe } from '../../src/components/NotifyMe';
 import { bakingNoteSnapshot } from '../../server/snapshot';
@@ -177,6 +177,21 @@ describe('SF-03 phone menu keyboard and scroll', () => {
     expect(nav).toContain('nextTabStop(');
     expect(nav).toMatch(/menuButton\.current\?\.focus\(\)/);
     expect(nav).toMatch(/\[pathname\]/);
+  });
+});
+
+describe('SF-03 phone menu and the header above it', () => {
+  // The header stays clickable above the open menu. Anything pressed there
+  // (logo, Shop, Trade & bulk, the signed-in account button, search, cart)
+  // closes the menu first, so nothing opens under it or fights its Tab trap.
+  it('a press in the header, other than on the menu button, closes the menu', () => {
+    expect(pressClosesMenu({ inHeader: true, onMenuButton: false })).toBe(true);
+    expect(pressClosesMenu({ inHeader: true, onMenuButton: true })).toBe(false);
+    expect(pressClosesMenu({ inHeader: false, onMenuButton: false })).toBe(false);
+    const nav = read('src/components/Navigation.tsx');
+    expect(nav).toContain('pressClosesMenu(');
+    expect(nav).toContain("'pointerdown'");
+    expect(nav).toMatch(/<header ref=\{header\}/);
   });
 });
 

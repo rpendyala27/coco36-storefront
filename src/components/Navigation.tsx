@@ -13,7 +13,7 @@ import { TradeBulkLink } from './TradeBulkLink';
 import { MobileMenu } from './MobileMenu';
 import { NAV_LINKS } from '../content/navLinks';
 import { lockBodyScroll } from '../lib/scrollLock';
-import { nextTabStop, rotationAllowed } from '../lib/menuDialog';
+import { nextTabStop, pressClosesMenu, rotationAllowed } from '../lib/menuDialog';
 
 // Rotating audience line — lived in the Shop hero, promoted to the topbar.
 const AUDIENCES = ['chocolatiers', 'pâtissiers', 'bakers', 'cafés', 'home cooks'];
@@ -27,9 +27,10 @@ export const Navigation: React.FC = () => {
   const [searchOpen, setSearchOpen] = useState(false);
   const [audienceIdx, setAudienceIdx] = useState(0);
 
+  const header = useRef<HTMLElement>(null);
   const menuButton = useRef<HTMLButtonElement>(null);
   const menuPanel = useRef<HTMLDivElement>(null);
-  // False when the menu closes to hand focus to the search box.
+  // False when the menu closes because something else was pressed: focus stays there.
   const returnFocus = useRef(true);
   const { pathname } = useLocation();
 
@@ -77,17 +78,27 @@ export const Navigation: React.FC = () => {
     // The menu does not exist from lg up; a rotated tablet must not stay locked.
     const wide = window.matchMedia('(min-width: 1024px)');
     const onWide = () => { if (wide.matches) setMobileOpen(false); };
+    // The header stays clickable above the menu. A press there closes the menu
+    // first, so the account dropdown never opens under it or fights the Tab trap.
+    const onPress = (e: PointerEvent) => {
+      const target = e.target as Node;
+      const inHeader = Boolean(header.current?.contains(target));
+      const onMenuButton = Boolean(menuButton.current?.contains(target));
+      if (pressClosesMenu({ inHeader, onMenuButton })) { returnFocus.current = false; setMobileOpen(false); }
+    };
     document.addEventListener('keydown', onKey);
+    document.addEventListener('pointerdown', onPress);
     wide.addEventListener('change', onWide);
     return () => {
       release();
       document.removeEventListener('keydown', onKey);
+      document.removeEventListener('pointerdown', onPress);
       wide.removeEventListener('change', onWide);
       if (returnFocus.current) menuButton.current?.focus();
     };
   }, [mobileOpen]);
 
-  // Search and the cart open above the menu and take focus with them.
+  // Search and the cart open above the menu; focus must not jump back to the menu button.
   const leaveMenu = () => { returnFocus.current = false; setMobileOpen(false); };
 
   const linkClass = ({ isActive }: { isActive: boolean }) =>
@@ -97,7 +108,7 @@ export const Navigation: React.FC = () => {
 
   return (
     <>
-      <header className="fixed top-0 left-0 w-full z-40">
+      <header ref={header} className="fixed top-0 left-0 w-full z-40">
         {/* Topbar */}
         <div className="h-[30px] bg-brand-forest text-white flex items-center">
           <div className="max-w-7xl w-full mx-auto px-4 md:px-8 lg:px-12 flex items-center justify-between gap-6 font-display font-semibold text-[11px] md:text-xs uppercase tracking-[0.09em] leading-none">
