@@ -75,6 +75,13 @@ describe('SF-03 menu labels', () => {
     expect(app).not.toMatch(/<Link to="\/guides"[^>]*>Ingredient notes<\/Link>/);
   });
 
+  it('the wholesale guide links /guides as Baking notes', () => {
+    const src = read('src/content/wholesaleGuide.ts');
+    expect(src).toContain("{ href: '/guides', label: 'Baking notes' }");
+    expect(src).toContain('[Baking notes](/guides)');
+    expect(src).not.toContain('[Guides](/guides)');
+  });
+
   it('desktop labels stay on one line', () => {
     expect(read('src/components/Navigation.tsx')).toMatch(/const linkClass[\s\S]{0,160}whitespace-nowrap/);
   });

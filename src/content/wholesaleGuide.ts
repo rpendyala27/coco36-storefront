@@ -127,13 +127,13 @@ export const WHOLESALE_GUIDE: BakingNote = {
   closing: [
     {
       blocks: [
-        { type: 'p', text: 'To start, send a [Trade enquiry](/trade#enquire). For the wider baking guides, see [Guides](/guides).' },
+        { type: 'p', text: 'To start, send a [Trade enquiry](/trade#enquire). For the wider baking guides, see [Baking notes](/guides).' },
       ],
     },
   ],
   related: [
     { href: '/trade#enquire', label: 'Trade enquiry' },
-    { href: '/guides', label: 'Guides' },
+    { href: '/guides', label: 'Baking notes' },
     { href: '/shipping', label: 'Shipping' },
     { href: '/returns', label: 'Returns' },
   ],
