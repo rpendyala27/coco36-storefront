@@ -77,6 +77,12 @@ describe('SF-06 card controls are 44px targets', () => {
     expect(text(html)).toContain('₹3,154');
   });
 
+  it('the size popover scrolls inside the card when there are many packs, instead of being clipped', () => {
+    const popover = read('src/components/ProductCard.tsx').match(/ref=\{pickerRef\} className="([^"]*)"/)?.[1] ?? '';
+    expect(popover).toContain('max-h-52');
+    expect(popover).toContain('overflow-y-auto');
+  });
+
   it('no card button is named like the product page\'s "Add to bag · ₹…" (admin end-to-end tests find that one by name)', () => {
     for (const sizes of [onePack, twoPacks, soldOut]) {
       for (const button of card(sizes).match(/<button[\s\S]*?<\/button>/g) ?? []) {

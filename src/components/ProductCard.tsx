@@ -182,7 +182,7 @@ export const ProductCard: React.FC<Props> = ({ product, index = 0 }) => {
 
         {/* Quick-add size popover — adds without a PDP detour */}
         {pickerOpen && hasOptions && (
-          <div ref={pickerRef} className="absolute left-3.5 right-3.5 md:left-4 md:right-4 bottom-[4.5rem] z-20 bg-white border border-brand-line rounded-xl shadow-[0_8px_24px_rgba(0,0,0,0.18)] p-2">
+          <div ref={pickerRef} className="absolute left-3.5 right-3.5 md:left-4 md:right-4 bottom-[4.5rem] z-20 max-h-52 overflow-y-auto bg-white border border-brand-line rounded-xl shadow-[0_8px_24px_rgba(0,0,0,0.18)] p-2">
             <CardSizePicker sizes={inStockSizes} href={productPath(product)} onPick={add} />
           </div>
         )}
