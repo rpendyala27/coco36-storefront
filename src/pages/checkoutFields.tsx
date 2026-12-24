@@ -38,33 +38,6 @@ export function AddNewCard({ onClick }: { onClick: () => void }) {
   );
 }
 
-export function Field({ label, value, onChange, type = 'text', required, placeholder, autoComplete, readOnly }: {
-  label: string;
-  value: string;
-  onChange: (v: string) => void;
-  type?: string;
-  required?: boolean;
-  placeholder?: string;
-  autoComplete?: string;
-  readOnly?: boolean;
-}) {
-  return (
-    <div className="space-y-1">
-      <label className="text-[10px] uppercase tracking-widest font-bold opacity-50 block">{label}</label>
-      <input
-        type={type}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        required={required}
-        placeholder={placeholder}
-        autoComplete={autoComplete}
-        readOnly={readOnly}
-        className={`w-full bg-transparent border-b border-brand-line py-3 focus:outline-none focus:border-brand-leaf text-lg placeholder:text-brand-muted/50 placeholder:not-italic ${readOnly ? 'opacity-60 cursor-not-allowed' : ''}`}
-      />
-    </div>
-  );
-}
-
 export function PaymentOption({ selected, onSelect, title, hint, icon, testId }: {
   selected: boolean;
   onSelect: () => void;

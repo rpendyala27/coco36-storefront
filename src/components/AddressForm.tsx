@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
 import type { AddressInput } from '../lib/addresses';
 import { pinProblem } from '../lib/delivery';
+import { FormField } from './FormField';
 
 export const PIN_LOOKUP_SLOW = 'Looking up that PIN…';
 export const PIN_LOOKUP_FAILED = "We couldn't fill the city and state from that PIN. You can type them.";
@@ -93,19 +94,34 @@ export function AddressForm({
   return (
     <form onSubmit={submit} className="grid grid-cols-1 gap-4">
       {showNickname && (
-        <Field label="Nickname (optional)" value={f.label} onChange={(v) => set('label', v)} placeholder="Home, Office, Warehouse…" autoComplete="off" />
+        <FormField label="Nickname (optional)" name="label" value={f.label} onChange={(v) => set('label', v)} placeholder="Home, Office, Warehouse…" autoComplete="off" />
       )}
-      <Field label="Full Name" value={f.name} onChange={(v) => set('name', v)} required autoComplete="name" />
-      <Field label="Pincode" value={f.pincode} onChange={(v) => { set('pincode', v); setFormError(null); lookupPincode(v); }} required autoComplete="postal-code" placeholder="6-digit PIN — city & state auto-fill" />
+      <FormField label="Full Name" name="name" value={f.name} onChange={(v) => set('name', v)} required autoComplete="name" />
+      <FormField
+        label="Pincode"
+        name="pincode"
+        value={f.pincode}
+        // Six digits only; a seventh is refused, as maxLength does. Not maxLength itself:
+        // the browser cuts a pasted "560 001" to "560 00" before this runs.
+        onChange={(v) => {
+          const pin = v.replace(/\D/g, '');
+          if (pin.length > 6) return;
+          set('pincode', pin); setFormError(null); lookupPincode(pin);
+        }}
+        required
+        autoComplete="postal-code"
+        inputMode="numeric"
+        placeholder="6-digit PIN — city & state auto-fill"
+      />
       {pinHint && <p role="status" className="text-xs text-brand-muted -mt-2">{pinHint}</p>}
       {formError && <p role="alert" className="text-sm text-red-700">{formError}</p>}
-      <Field label="Address Line 1" value={f.line1} onChange={(v) => set('line1', v)} required autoComplete="address-line1" />
-      <Field label="Address Line 2 (optional)" value={f.line2} onChange={(v) => set('line2', v)} autoComplete="address-line2" />
+      <FormField label="Address Line 1" name="line1" value={f.line1} onChange={(v) => set('line1', v)} required autoComplete="address-line1" />
+      <FormField label="Address Line 2 (optional)" name="line2" value={f.line2} onChange={(v) => set('line2', v)} autoComplete="address-line2" />
       <div className="grid grid-cols-2 gap-4">
-        <Field label="City" value={f.city} onChange={(v) => set('city', v)} required autoComplete="address-level2" />
-        <Field label="State" value={f.state} onChange={(v) => set('state', v)} required autoComplete="address-level1" />
+        <FormField label="City" name="city" value={f.city} onChange={(v) => set('city', v)} required autoComplete="address-level2" />
+        <FormField label="State" name="state" value={f.state} onChange={(v) => set('state', v)} required autoComplete="address-level1" />
       </div>
-      <Field label="GSTIN (optional — for a GST invoice)" value={f.gstin} onChange={(v) => set('gstin', v.toUpperCase().slice(0, 15))} placeholder="22AAAAA0000A1Z5" autoComplete="off" />
+      <FormField label="GSTIN (optional — for a GST invoice)" name="gstin" value={f.gstin} onChange={(v) => set('gstin', v.toUpperCase().slice(0, 15))} placeholder="22AAAAA0000A1Z5" autoComplete="off" />
 
       {showDefaultToggle && (
         <label className="flex items-center gap-2 text-sm text-brand-ink cursor-pointer select-none">
@@ -123,26 +139,5 @@ export function AddressForm({
         )}
       </div>
     </form>
-  );
-}
-
-interface FieldProps {
-  label: string; value: string; onChange: (v: string) => void;
-  type?: string; required?: boolean; placeholder?: string; autoComplete?: string;
-}
-function Field({ label, value, onChange, type = 'text', required, placeholder, autoComplete }: FieldProps) {
-  return (
-    <div className="space-y-1">
-      <label className="text-[10px] uppercase tracking-widest font-bold opacity-50 block">{label}</label>
-      <input
-        type={type}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        required={required}
-        placeholder={placeholder}
-        autoComplete={autoComplete}
-        className="w-full bg-transparent border-b border-brand-line py-2.5 focus:outline-none focus:border-brand-leaf text-base placeholder:text-brand-muted/50 placeholder:not-italic"
-      />
-    </div>
   );
 }

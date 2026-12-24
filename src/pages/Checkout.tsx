@@ -8,10 +8,12 @@ import { API_URL, RAZORPAY_KEY_ID, supabase } from '../lib/supabase';
 import { authHeader } from '../lib/apiAuth';
 import { newIdempotencyKey } from '../lib/checkout';
 import { useStoreConfig, ORDERING_CLOSED_MESSAGE } from '../lib/storeConfig';
+import { reportIssuesLabel } from '../content/policyLabels';
 import { availableFor, sellableQty, soldOutItems, stockNote } from '../lib/stock';
 import { trackBeginCheckout, trackPurchase } from '../lib/analytics';
 import { listAddresses, addAddress, ADDRESS_SAVE_FAILED_MESSAGE, type BookAddress, type AddressInput } from '../lib/addresses';
 import { AddressForm } from '../components/AddressForm';
+import { FormField } from '../components/FormField';
 import { AddressSaveAlert } from '../components/AddressSaveAlert';
 import { DeliveryAnswer } from '../components/CheckDelivery';
 import { checkDelivery, pinProblem, rememberPincode, type DeliveryCheck } from '../lib/delivery';
@@ -25,7 +27,7 @@ import {
   paymentWindowSeconds, placedOrderMethod, pollUntilPaymentConfirmed, razorpayDisplayConfig,
   readOwnOrderCheckout, tryBeginSubmit, withCreatedOrder, type CheckoutAttempt, type PaymentConfirmPhase, type RazorpayFailure,
 } from '../lib/checkout';
-import { normaliseIndianMobile, PHONE_INVALID_MESSAGE, PHONE_REQUIRED_MESSAGE } from '../lib/phone';
+import { mobileDigits, mobileFieldEdit, normaliseIndianMobile, PHONE_INVALID_MESSAGE, PHONE_REQUIRED_MESSAGE } from '../lib/phone';
 import { customerNameError } from '../lib/profile';
 import { PriceChangeNotice, RemovedLinesNotice } from '../components/CartSummary';
 import { CartChangeDialog, TotalChangedDialog } from '../components/ConfirmDialog';
@@ -35,7 +37,7 @@ import {
 } from '../lib/userStorage';
 import { useCheckoutResume } from './useCheckoutResume';
 import { usePrepaidCheckout } from './usePrepaidCheckout';
-import { AddNewCard, AddressPickCard, Field, PaymentOption } from './checkoutFields';
+import { AddNewCard, AddressPickCard, PaymentOption } from './checkoutFields';
 
 
 declare global {
@@ -852,9 +854,9 @@ export const Checkout = () => {
                 Signed in as <span className="font-medium text-brand-forest">{accountEmail}</span>.
               </p>
               <div className="grid grid-cols-1 gap-5 mt-4">
-                <Field label="Full Name" value={form.name} onChange={(v) => setForm({ ...form, name: v })} required autoComplete="name" />
-                <Field label="Email" type="email" value={accountEmail} onChange={() => {}} required readOnly autoComplete="email" />
-                <Field label="Phone" type="tel" value={form.phone} onChange={(v) => setForm({ ...form, phone: v })} required placeholder="+91 …" autoComplete="tel" />
+                <FormField label="Full Name" name="name" value={form.name} onChange={(v) => setForm({ ...form, name: v })} required autoComplete="name" />
+                <FormField label="Email" name="email" type="email" value={accountEmail} onChange={() => {}} required readOnly autoComplete="email" />
+                <FormField label="Phone" name="phone" type="tel" prefix="+91" inputMode="numeric" value={mobileDigits(form.phone)} onChange={(v) => setForm({ ...form, phone: mobileFieldEdit(v, mobileDigits(form.phone)) })} required autoComplete="tel" />
               </div>
             </section>
 
@@ -964,7 +966,7 @@ export const Checkout = () => {
                   selected={paymentMethod === 'prepaid'}
                   onSelect={() => setForm({ ...form, paymentMethod: 'prepaid' })}
                   title="Online — UPI, Cards, Netbanking, Wallets"
-                  hint="Powered by Razorpay · 256-bit TLS"
+                  hint="Powered by Razorpay"
                   icon={<IndianRupee size={18} />}
                   testId="payment-prepaid"
                 />
@@ -978,9 +980,9 @@ export const Checkout = () => {
                     testId="payment-cod"
                   />
                 )}
-                <div className="flex items-center gap-2 text-[10px] uppercase tracking-widest text-brand-muted font-bold pt-2">
-                  <Lock size={11} /> All payments encrypted via TLS 1.3
-                </div>
+                <p className="flex items-center gap-2 text-xs text-brand-muted pt-2">
+                  <Lock size={12} className="shrink-0" /> Payments are processed by Razorpay over an encrypted connection.
+                </p>
               </div>
             </section>
           </div>
@@ -1079,7 +1081,7 @@ export const Checkout = () => {
               {/* Trust cluster — reduces amygdala-driven suspicion at the decision point */}
               <div className="flex items-center justify-center gap-4 text-[10px] uppercase tracking-wide text-brand-muted font-medium">
                 <span className="inline-flex items-center gap-1"><Lock size={11} /> Secure</span>
-                <span className="inline-flex items-center gap-1"><RotateCcw size={11} /> {cfg.returnWindowDays}-day returns</span>
+                <span className="inline-flex items-center gap-1"><RotateCcw size={11} /> {reportIssuesLabel(cfg)}</span>
               </div>
 
               <p className="text-[11px] text-brand-muted text-center opacity-70">
