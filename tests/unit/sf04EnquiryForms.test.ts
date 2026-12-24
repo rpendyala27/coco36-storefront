@@ -549,7 +549,7 @@ describe('the shared field on a black background', () => {
   const classes = (markup: string, tag: string) => tags(markup, tag)[0].class.split(/\s+/);
 
   it('looks as it did on a light page unless it is told the background is dark', () => {
-    // The HTML of the field after SF-S3's commit (79bd131), byte for byte.
+    // The HTML of the field as SF-S3 left it on main (99a475c), byte for byte.
     expect(one({ name: 'city', prefix: '+91', placeholder: 'e.g. Pune', error: 'Enter a city.' }).replace(/_R_\w*_|:r\w*:/g, 'ID')).toBe(
       '<div class="space-y-1"><label for="ID" class="block text-[13px] font-medium text-brand-muted">City</label>'
       + '<div class="flex items-baseline gap-2 border-b border-brand-ink/50 focus-within:border-brand-leaf"><span id="ID-prefix" class="text-base text-brand-muted">+91</span>'
