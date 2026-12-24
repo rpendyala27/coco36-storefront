@@ -4,7 +4,7 @@
  * sections on /trade and /partnerships. The text field, the select and the
  * textarea all read from here, so they cannot drift apart.
  */
-export const FIELD_TONE = {
+const FIELD_TONE = {
   light: {
     label: 'text-brand-muted',
     line: 'border-brand-ink/50 focus-within:border-brand-leaf',

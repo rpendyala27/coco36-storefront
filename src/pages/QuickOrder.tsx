@@ -73,7 +73,7 @@ export const QuickOrder = () => {
           <div className="space-y-2">
             {/* The headings sighted visitors read. Each input has its own label for a screen reader. */}
             <div aria-hidden className="grid grid-cols-[minmax(0,1fr)_90px_40px] gap-3 text-[13px] font-medium text-brand-muted px-1">
-              <span>SKU</span><span>Qty</span><span />
+              <span>SKU</span><span>Quantity</span><span />
             </div>
             {rows.map((r, i) => (
               <div key={i} className="grid grid-cols-[minmax(0,1fr)_90px_40px] gap-3 items-center">

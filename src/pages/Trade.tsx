@@ -230,7 +230,7 @@ export const Trade = () => {
               <div className="w-20 h-20 rounded-full bg-brand-leaf text-brand-paper flex items-center justify-center mx-auto mb-8">
                 <Check size={36} strokeWidth={1.5} />
               </div>
-              <h2 className="text-5xl mb-6">Enquiry received.</h2>
+              <h2 className="text-5xl mb-6 text-brand-paper">Enquiry received.</h2>
               <p className="text-lg text-brand-paper/70 leading-relaxed font-display italic max-w-md mx-auto">
                 {SALES_AUTO_REPLY}
               </p>
@@ -239,7 +239,7 @@ export const Trade = () => {
             <>
               <header className="text-center mb-14">
                 <p className="text-[10px] uppercase tracking-[0.3em] text-brand-leaf font-bold mb-4">Trade enquiry</p>
-                <h2 className="text-4xl md:text-5xl mb-4">Tell us what you need.</h2>
+                <h2 className="text-4xl md:text-5xl mb-4 text-brand-paper">Tell us what you need.</h2>
                 <p className="text-lg text-brand-paper/70 font-display italic">
                   The more detail you share, the faster we can quote.
                 </p>

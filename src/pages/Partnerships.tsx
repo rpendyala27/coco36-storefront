@@ -260,7 +260,7 @@ export const Partnerships = () => {
               <div className="w-20 h-20 rounded-full bg-brand-leaf text-brand-paper flex items-center justify-center mx-auto mb-8">
                 <Check size={36} strokeWidth={1.5} />
               </div>
-              <h2 className="text-5xl mb-6">Brief received.</h2>
+              <h2 className="text-5xl mb-6 text-brand-paper">Brief received.</h2>
               <p className="text-lg text-brand-paper/70 leading-relaxed font-display italic max-w-md mx-auto">
                 {PARTNERSHIPS_AUTO_REPLY}
               </p>
@@ -269,7 +269,7 @@ export const Partnerships = () => {
             <>
               <header className="text-center mb-14">
                 <p className="text-[10px] uppercase tracking-[0.3em] text-brand-leaf font-bold mb-4">Discuss a Project</p>
-                <h2 className="text-4xl md:text-5xl mb-4">Tell us what you're building.</h2>
+                <h2 className="text-4xl md:text-5xl mb-4 text-brand-paper">Tell us what you're building.</h2>
                 <p className="text-lg text-brand-paper/70 font-display italic">
                   Volume, application, timing, the more context, the faster we can match you to the right specialist.
                 </p>

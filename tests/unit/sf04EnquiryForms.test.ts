@@ -1,6 +1,8 @@
 import { createElement, isValidElement, type ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 
 /**
@@ -592,5 +594,34 @@ describe('the shared field on a black background', () => {
     const markup = renderToStaticMarkup(createElement(FormSelect, { label: 'Application', value: 'Two', onChange: () => {}, options: ['One', 'Two'] }));
     expect(tags(markup, 'option').map((o) => o.value)).toEqual(['', 'One', 'Two']);
     expect(markup).toMatch(/<option[^>]*value="Two"[^>]*selected=""[^>]*>Two<\/option>/);
+  });
+});
+
+describe('the black enquiry sections', () => {
+  const section = (markup: string, id: string) => markup.match(new RegExp(`<section id="${id}"[\\s\\S]*?</section>`))![0];
+  const css = readFileSync(path.resolve(__dirname, '../../src/index.css'), 'utf8');
+
+  // Headings are near-black by default (index.css). On the black section that was black on black.
+  it.each([
+    ['Trade', Trade, 'enquire', 'Tell us what you need.', 'Enquiry received.'],
+    ['Partnerships', Partnerships, 'discuss', "Tell us what you're building.", 'Brief received.'],
+  ])('%s: the heading over the form, and the one after it is sent, are white', async (_name, component, id, before, after) => {
+    const heading = (markup: string) => section(markup, id).match(/<h2 class="([^"]*)">([^<]*)<\/h2>/)!;
+    const [, cls, words] = heading(page(component));
+    expect(words).toBe(before);
+    expect(cls.split(/\s+/)).toContain('text-brand-paper');
+    sent.ok = true;
+    const done = component === Trade
+      ? await trade({ ...ASHA, requestType: 'Other', message: 'Hello.' })
+      : await partnerships({ ...ASHA, volume: '5 t', application: 'Other', message: 'A brief.' });
+    const [, doneCls, doneWords] = heading(html(done));
+    expect(doneWords).toBe(after);
+    expect(doneCls.split(/\s+/)).toContain('text-brand-paper');
+  });
+
+  it('keyboard focus is ringed in lime there, as in the footer', () => {
+    expect(css).toMatch(/#enquire :focus-visible, #discuss :focus-visible \{\s*outline-color: var\(--color-brand-lime\);\s*\}/);
+    expect(page(Trade)).toContain('<section id="enquire"');
+    expect(page(Partnerships)).toContain('<section id="discuss"');
   });
 });
