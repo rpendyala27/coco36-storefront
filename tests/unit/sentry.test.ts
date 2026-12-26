@@ -130,6 +130,13 @@ describe('sentry scrub: named values inside an address', () => {
     expect(crumb.data.url.endsWith('&n=1')).toBe(true);
   });
 
+  it.each(NAMES)('redacts %s in an address encoded twice', (name) => {
+    const inner = encodeURIComponent(encodeURIComponent(`/auth?${name}=made-up-value&error_code=otp_expired`));
+    const crumb = { data: { url: `/hit?page=${inner}&n=1` } };
+    scrubSentryEvent(crumb);
+    expect(crumb.data.url).toBe(`/hit?page=%252Fauth%253F${name}%253D[Redacted]%2526error_code%253Dotp_expired&n=1`);
+  });
+
   it('keeps error_code and other names that only end the same way', () => {
     const crumb = { message: 'error_code=otp_expired', data: { to: '/auth#error=access_denied&error_code=otp_expired', from: '/shop?pincode=x' } };
     scrubSentryEvent(crumb);

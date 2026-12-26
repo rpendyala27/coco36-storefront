@@ -28,7 +28,7 @@ function isSensitiveKey(key: string): boolean {
  * another one (%3F, %26, %23, %3D). The name must start the text or follow ?, &
  * or #, so `error_code=` stays readable.
  */
-const SIGN_IN_VALUE = /(^|[?&#]|%3F|%26|%23)(access_token|refresh_token|provider_token|provider_refresh_token|token_hash|code)(=|%3D)(?:(?!%26|%23)[^&#\s"'<>])+/gi;
+const SIGN_IN_VALUE = /(^|[?&#]|%(?:25)*(?:3F|26|23))(access_token|refresh_token|provider_token|provider_refresh_token|token_hash|code)(=|%(?:25)*3D)(?:(?!%(?:25)*(?:26|23))[^&#\s"'<>])+/gi;
 
 /**
  * Order, credit-note and tracking pages, in plain text or percent-encoded (also
