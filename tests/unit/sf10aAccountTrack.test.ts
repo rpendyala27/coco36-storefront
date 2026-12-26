@@ -1,3 +1,4 @@
+import { htmlTreeAsString } from '@sentry/browser-utils';
 import { createElement, isValidElement, type ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
@@ -14,6 +15,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const hooks = vi.hoisted(() => ({ on: false, at: 0, state: [] as unknown[], effects: [] as (() => unknown)[] }));
 const db = vi.hoisted(() => ({ orders: [] as Record<string, unknown>[], shipment: null as Record<string, unknown> | null }));
+const route = vi.hoisted(() => ({ params: {} as Record<string, string> }));
 const book = vi.hoisted(() => ({ rows: [] as Record<string, unknown>[], setDefault: [] as unknown[][], removed: [] as unknown[][] }));
 
 vi.mock('react', async (original) => {
@@ -34,7 +36,7 @@ vi.mock('react', async (original) => {
 vi.mock('react-router-dom', async (original) => ({
   ...(await original<typeof import('react-router-dom')>()),
   useNavigate: () => () => {},
-  useParams: () => ({ id: ORDER_ID, awb: AWB }),
+  useParams: () => route.params,
 }));
 
 vi.mock('../../src/context/AuthContext', () => ({
@@ -162,8 +164,32 @@ function deepestLink(markup: string): number {
   return deepest;
 }
 
+/** Just enough of a browser element for Sentry's own naming function. */
+class FakeElement {
+  constructor(readonly tagName: string, readonly attrs: Record<string, string>, readonly parentNode: FakeElement | null) {}
+  get id() { return this.attrs.id ?? ''; }
+  get className() { return this.attrs.class ?? ''; }
+  get dataset() { return { sentryComponent: this.attrs['data-sentry-component'], sentryElement: this.attrs['data-sentry-element'] }; }
+  getAttribute(name: string) { return this.attrs[name] ?? null; }
+}
+
+/** The name Sentry gives each element of this HTML, in page order. */
+function sentryNames(markup: string): string[] {
+  vi.stubGlobal('HTMLElement', FakeElement);
+  const names: string[] = [];
+  let parent: FakeElement | null = null;
+  for (const [, close, tag, attrs, selfClosed] of markup.matchAll(/<(\/?)([\w-]+)([^>]*?)(\/?)>/g)) {
+    if (close) { parent = parent?.parentNode ?? null; continue; }
+    const el: FakeElement = new FakeElement(tag.toUpperCase(), Object.fromEntries([...attrs.matchAll(/([\w-]+)="([^"]*)"/g)].map((a) => [a[1], a[2]])), parent);
+    names.push(htmlTreeAsString(el));
+    if (!selfClosed) parent = el;
+  }
+  return names;
+}
+
 beforeEach(() => {
   setOrder();
+  route.params = { id: ORDER_ID, awb: AWB };
   db.shipment = null;
   Object.assign(book, { rows: [HOME, SHOP], setDefault: [], removed: [] });
   Object.assign(admin, { payload: null, down: false });
@@ -313,5 +339,30 @@ describe('/track timeline (T2)', () => {
     expect(steps.map((s) => s.icon.includes('bg-brand-surface') && s.icon.includes('text-brand-muted'))).toEqual([false, false, true, true]);
     expect(steps.map((s) => s.words.includes('text-brand-muted'))).toEqual([false, false, true, true]);
     expect(page.match(/Current Status/g)).toHaveLength(1);
+  });
+});
+
+describe('element names', () => {
+  const OTHER = { id: '22222222-2222-4222-8222-222222222222', number: 'SO-W-261209-002', awb: 'AWB456' };
+  const showOrder = (id: string, number: string, awb: string) => {
+    route.params = { id, awb };
+    db.shipment = { awb, courier: 'Test Courier', status: 'in_transit', order_id: id, shiprocket_shipment_id: 42, order: { status: 'shipped' } };
+    setOrder({ id, order_number: number, shipment: [{ awb, courier: 'Test Courier', status: 'delivered' }] });
+  };
+
+  it.each<[string, Page]>([['account', Account], ['order', AccountOrderDetail], ['track', Track]])('the %s page names its elements the same for every order', async (_name, page) => {
+    showOrder(ORDER_ID, ORDER_NUMBER, AWB);
+    const first = await open(page);
+    showOrder(OTHER.id, OTHER.number, OTHER.awb);
+    const second = await open(page);
+    expect(second).not.toBe(first);
+    expect(sentryNames(first).length).toBeGreaterThan(10);
+    expect(sentryNames(second)).toEqual(sentryNames(first));
+  });
+
+  it('the invoice link has a fixed name, also for the icon inside it', async () => {
+    const names = sentryNames(await open(Account));
+    expect(names.filter((n) => n.endsWith('order-invoice-link'))).toHaveLength(1);
+    expect(names.some((n) => n.includes('order-invoice-link > svg'))).toBe(true);
   });
 });
