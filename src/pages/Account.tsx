@@ -345,6 +345,7 @@ export const Account = () => {
                         onClick={(e) => e.stopPropagation()}
                         className="flex min-h-11 min-w-11 shrink-0 items-center justify-center border-l border-brand-ink/5 text-brand-muted hover:bg-brand-surface/50 hover:text-brand-leaf transition-colors focus-visible:!-outline-offset-2"
                         aria-label={`View invoice for order ${o.order_number}`}
+                        data-sentry-element="order-invoice-link" /* the name Sentry uses for this link */
                         title="View invoice"
                       >
                         <FileText size={16} />
