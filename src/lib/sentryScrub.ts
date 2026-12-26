@@ -23,9 +23,17 @@ function isSensitiveKey(key: string): boolean {
   return /(^|[^a-z])(tel|token|pin|zip|city|line[-_]?[12])([^a-z0-9]|$)/i.test(split);
 }
 
+/**
+ * Sign-in values in an address, also when that address is percent-encoded inside
+ * another one (%3F, %26, %23, %3D). The name must start the text or follow ?, &
+ * or #, so `error_code=` stays readable.
+ */
+const SIGN_IN_VALUE = /(^|[?&#]|%3F|%26|%23)(access_token|refresh_token|provider_token|provider_refresh_token|token_hash|code)(=|%3D)(?:(?!%26|%23)[^&#\s"'<>])+/gi;
+
 function redactString(value: string): string {
   return redactPhones(
     stripSentryTestQuery(value)
+      .replace(SIGN_IN_VALUE, `$1$2$3${REDACTED}`)
       .replace(/\b(?:sb_secret_|sntrys_|sntryu_|re_)[A-Za-z0-9_-]{8,}/g, REDACTED)
       .replace(/\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g, REDACTED)
       .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, REDACTED),

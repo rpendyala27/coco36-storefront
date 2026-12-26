@@ -16,6 +16,10 @@
  *    "browser history" in the GA4 property is a separate switch in the GA
  *    admin and is not turned on by this code.
  *
+ * 3. CLEAN ADDRESSES ONLY. This module never passes the raw page address.
+ *    page_view carries the cleaned one, and gtag('set') holds it for events
+ *    that name no page of their own (cleanAddress.ts).
+ *
  * Quiet in local dev — same philosophy as lib/sentry.ts — so localhost traffic
  * never lands in the production property. Set VITE_GA_DEV=true to override.
  * An explicit empty VITE_GA_ID disables the tag. The dev server does not run
@@ -32,9 +36,16 @@ import {
   viewItemParams,
 } from './gaCommerce';
 import { readGaIdEnv } from './gaId';
+import { cleanAddress, type CleanAddress } from './cleanAddress';
+import { staticPageMeta } from '../seo/meta';
+import { BRAND } from '../seo/site';
 
-function clientGaEnv(): { VITE_GA_ID?: string; VITE_GA_MEASUREMENT_ID?: string } {
-  const env: { VITE_GA_ID?: string; VITE_GA_MEASUREMENT_ID?: string } = {};
+/** VERCEL_ENV, baked in at build time (vite.config.ts). Empty outside Vercel. */
+declare const __SENTRY_ENVIRONMENT__: string | undefined;
+
+function clientGaEnv(): { VITE_GA_ID?: string; VITE_GA_MEASUREMENT_ID?: string; VERCEL_ENV?: string } {
+  const env: { VITE_GA_ID?: string; VITE_GA_MEASUREMENT_ID?: string; VERCEL_ENV?: string } = {};
+  if (typeof __SENTRY_ENVIRONMENT__ === 'string') env.VERCEL_ENV = __SENTRY_ENVIRONMENT__;
   const id = import.meta.env.VITE_GA_ID as string | undefined;
   const legacy = import.meta.env.VITE_GA_MEASUREMENT_ID as string | undefined;
   if (id !== undefined) env.VITE_GA_ID = id;
@@ -146,6 +157,7 @@ function load(): void {
       analytics_storage:  'granted',
     });
     sendGtagJsCommand();
+    setPageAddress(window.location.pathname + window.location.search);
     window.gtag('config', MEASUREMENT_ID, {
       send_page_view: false,
       anonymize_ip:   true,
@@ -160,6 +172,7 @@ function load(): void {
       functionality_storage: 'granted',
       security_storage:      'granted',
     });
+    setPageAddress(window.location.pathname + window.location.search);
     gtag('config', MEASUREMENT_ID, {
       send_page_view: false,
       anonymize_ip:   true,
@@ -203,13 +216,41 @@ export function setAnalyticsConsent(choice: 'accepted' | 'rejected'): void {
   trackPageView(window.location.pathname + window.location.search);
 }
 
+/** `path` is this site's pathname plus query. */
+function cleanPage(path: string): CleanAddress {
+  return cleanAddress(cleanAddress(window.location.href).origin + path);
+}
+
+/** Account and tracking pages: the tab title can name one order, so it is never sent. */
+function fixedTitle(path: string): string | undefined {
+  const pathname = path.split(/[?#]/, 1)[0].toLowerCase();
+  if (!/^\/(account|track)(\/|$)/.test(pathname)) return undefined;
+  return staticPageMeta(pathname)?.title ?? BRAND;
+}
+
+/**
+ * The address (and, on private pages, the title) for events that carry none of
+ * their own: our shop events and Google's automatic ones. It sends nothing by
+ * itself. It keeps working after consent is withdrawn, because gtag.js is then
+ * still on the page. `page_title: undefined` hands the title back to the tab.
+ */
+export function setPageAddress(path: string): void {
+  if (!gtagJsCommandSent) return;
+  gtag('set', {
+    page_location: cleanPage(path).href,
+    page_referrer: document.referrer ? cleanAddress(document.referrer).href : '',
+    page_title:    fixedTitle(path),
+  });
+}
+
 /** Record a pageview. No-ops until consent has loaded GA. */
 export function trackPageView(path: string, title?: string): void {
   if (!loaded) return;
+  const page = cleanPage(path);
   gtag('event', 'page_view', {
-    page_path:     path,
-    page_title:    title ?? document.title,
-    page_location: window.location.href,
+    page_path:     page.path,
+    page_title:    fixedTitle(path) ?? title ?? document.title,
+    page_location: page.href,
   });
 }
 

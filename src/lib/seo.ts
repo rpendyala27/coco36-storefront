@@ -1,6 +1,8 @@
 import { useEffect } from 'react';
+import { useLocation } from 'react-router-dom';
 import { ogImageFor, serializeJsonLd, type PageMeta } from '../seo/meta';
 import { DEFAULT_OG_IMAGE, SITE_ORIGIN } from '../seo/site';
+import { markPageTitled } from './pageTitle';
 
 /**
  * Client-side <head> manager. The server (api/render.ts) already sends the
@@ -33,7 +35,8 @@ function upsertCanonical(href: string | null): void {
   el.href = href;
 }
 
-export function applyMeta(m: PageMeta): void {
+/** `pathname` is the page this head belongs to, which m.path (the canonical) may not be. */
+export function applyMeta(m: PageMeta, pathname: string): void {
   const url = m.path ? SITE_ORIGIN + m.path : null;
   const image = ogImageFor(m);
 
@@ -72,6 +75,7 @@ export function applyMeta(m: PageMeta): void {
     const text = serializeJsonLd(block.data);
     if (el.textContent !== text) el.textContent = text;
   }
+  markPageTitled(pathname);
 }
 
 /**
@@ -79,10 +83,11 @@ export function applyMeta(m: PageMeta): void {
  * to leave the current head alone (avoids flashing a placeholder title).
  */
 export function useSeo(meta: PageMeta | null): void {
+  const { pathname } = useLocation();
   const key = meta ? JSON.stringify(meta) : '';
   useEffect(() => {
-    if (meta) applyMeta(meta);
+    if (meta) applyMeta(meta, pathname);
     // `key` captures every field of meta; the object identity doesn't matter.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key]);
+  }, [key, pathname]);
 }

@@ -83,6 +83,50 @@ describe('sentry scrub', () => {
   });
 });
 
+describe('sentry scrub: named values inside an address', () => {
+  const NAMES = ['access_token', 'refresh_token', 'provider_token', 'provider_refresh_token', 'token_hash', 'code'];
+
+  it.each(NAMES)('redacts the value after %s= in a breadcrumb', (name) => {
+    const crumb = {
+      category: 'navigation',
+      message: `${name}=made-up-value`,
+      data: {
+        from: `/auth?${name}=made-up-value&mode=forgot`,
+        to: `https://coco36.com/auth#type=x&${name}=made-up-value`,
+        url: `https://coco36.com/auth#${name}=made-up-value`,
+      },
+    };
+    scrubSentryEvent(crumb);
+    expect(JSON.stringify(crumb)).not.toContain('made-up-value');
+    expect(crumb.message).toBe(`${name}=[Redacted]`);
+    expect(crumb.data.from).toBe(`/auth?${name}=[Redacted]&mode=forgot`);
+    expect(crumb.data.to).toBe(`https://coco36.com/auth#type=x&${name}=[Redacted]`);
+  });
+
+  it.each(NAMES)('redacts %s in an address carried inside another address', (name) => {
+    const inner = encodeURIComponent(`https://coco36.com/auth?mode=forgot&${name}=made-up-value&error_code=otp_expired`);
+    const crumb = { category: 'fetch', data: { url: `https://collect.example.test/hit?page=${inner}&n=1` } };
+    scrubSentryEvent(crumb);
+    expect(crumb.data.url).not.toContain('made-up-value');
+    expect(crumb.data.url).toContain('error_code%3Dotp_expired');
+    expect(crumb.data.url.endsWith('&n=1')).toBe(true);
+  });
+
+  it('keeps error_code and other names that only end the same way', () => {
+    const crumb = { message: 'error_code=otp_expired', data: { to: '/auth#error=access_denied&error_code=otp_expired', from: '/shop?pincode=x' } };
+    scrubSentryEvent(crumb);
+    expect(crumb.message).toBe('error_code=otp_expired');
+    expect(crumb.data.to).toBe('/auth#error=access_denied&error_code=otp_expired');
+    expect(crumb.data.from).toBe('/shop?pincode=x');
+  });
+
+  it('leaves a plain `code` field readable', () => {
+    const event = { extra: { code: 'ordering_closed' } };
+    scrubSentryEvent(event);
+    expect(event.extra.code).toBe('ordering_closed');
+  });
+});
+
 describe('sentry scrub: address and PIN keys', () => {
   const ADDRESS_KEYS = [
     'address', 'address_line', 'address1', 'address2', 'line1', 'line2', 'street', 'city',

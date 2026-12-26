@@ -4,6 +4,7 @@ import {
   initAnalytics,
   resetAnalyticsForTests,
   setAnalyticsConsent,
+  setPageAddress,
   trackPageView,
 } from '../../src/lib/analytics';
 
@@ -210,5 +211,94 @@ describe('GA loader after Allow analytics', () => {
 
     expect(commands(dataLayer)).toEqual(['js', 'consent', 'config', 'page_view']);
     expect(scripts).toHaveLength(1);
+  });
+
+  describe('clean page addresses', () => {
+    const ORDER = '6f1b6c1e-0c55-4c7e-9a43-8f3f6f1c0a01';
+
+    function visit(address: string, referrer = '', title = 'COCO36') {
+      const url = new URL(address, 'https://coco36.com');
+      const g = globalThis as unknown as { location: unknown; document: { title: string; referrer: string } };
+      g.location = { href: url.href, pathname: url.pathname, search: url.search };
+      g.document.referrer = referrer;
+      g.document.title = title;
+    }
+    const sets = () => dataLayer.map(argsOf).filter((args) => args[0] === 'set').map((args) => args[1] as Record<string, unknown>);
+    const views = () => dataLayer
+      .map(argsOf)
+      .filter((args) => args[0] === 'event' && args[1] === 'page_view')
+      .map((args) => args[2] as Record<string, unknown>);
+
+    it('sets the cleaned address and referrer before config', () => {
+      visit('/auth?mode=forgot&code=made-up-a#access_token=made-up-b', 'https://coco36.com/track/SR123456789?redirect=made-up-c');
+      setAnalyticsConsent('accepted');
+
+      const names = dataLayer.map(argsOf).map((args) => args[0]);
+      expect(names.indexOf('set')).toBeGreaterThan(-1);
+      expect(names.indexOf('set')).toBeLessThan(names.indexOf('config'));
+      expect(sets()[0]).toMatchObject({
+        page_location: 'https://coco36.com/auth?mode=forgot',
+        page_referrer: 'https://coco36.com/track/:awb',
+      });
+      expect(views()[0]).toMatchObject({
+        page_path: '/auth?mode=forgot',
+        page_location: 'https://coco36.com/auth?mode=forgot',
+      });
+      expect(JSON.stringify(dataLayer)).not.toMatch(/made-up|SR123456789/);
+    });
+
+    it('keeps an empty referrer empty', () => {
+      visit('/shop');
+      setAnalyticsConsent('accepted');
+      expect(sets()[0]).toMatchObject({ page_referrer: '' });
+    });
+
+    it('sets the address again on a route change', () => {
+      visit('/shop');
+      setAnalyticsConsent('accepted');
+      setPageAddress(`/account/orders/${ORDER}/invoice?next=made-up`);
+      expect(sets().at(-1)).toMatchObject({ page_location: 'https://coco36.com/account/orders/:id/invoice' });
+      setPageAddress('/shop?q=vanilla');
+      expect(sets().at(-1)).toMatchObject({ page_location: 'https://coco36.com/shop?q=vanilla' });
+    });
+
+    it('sets nothing before consent, and keeps the address clean after it is withdrawn', () => {
+      visit('/shop');
+      setPageAddress('/shop');
+      expect(sets()).toEqual([]);
+      setAnalyticsConsent('accepted');
+      setAnalyticsConsent('rejected');
+      setPageAddress(`/account/orders/${ORDER}`);
+      expect(sets().at(-1)).toMatchObject({ page_location: 'https://coco36.com/account/orders/:id' });
+    });
+
+    it('sends the tab title on a shop page and the fixed title on account and tracking pages', () => {
+      visit('/shop', '', 'Shop title');
+      setAnalyticsConsent('accepted');
+      expect(views().at(-1)).toMatchObject({ page_title: 'Shop title' });
+      expect(sets().at(-1)).toHaveProperty('page_title', undefined);
+
+      visit('/shop', '', 'Made-up document number');
+      const fixed = [
+        ['/account', 'Your Account | COCO36'],
+        [`/account/orders/${ORDER}/invoice`, 'Your Order | COCO36'],
+        [`/Account/Orders/${ORDER}`, 'Your Order | COCO36'],
+        ['/track/SR123456789?src=email', 'Track Your Shipment | COCO36'],
+      ] as const;
+      for (const [path, title] of fixed) {
+        setPageAddress(path);
+        expect(sets().at(-1), path).toMatchObject({ page_title: title });
+        trackPageView(path);
+        expect(views().at(-1), path).toMatchObject({ page_title: title });
+        trackPageView(path, 'Made-up document number');
+        expect(views().at(-1), path).toMatchObject({ page_title: title });
+      }
+    });
+
+    it('sends the title it is given on any other page', () => {
+      setAnalyticsConsent('accepted');
+      trackPageView('/shop/made-up', 'COCO36');
+      expect(views().at(-1)).toMatchObject({ page_path: '/shop/made-up', page_title: 'COCO36' });
+    });
   });
 });

@@ -13,10 +13,11 @@ import { safeRedirectPath } from './lib/apiAuth';
 import { applyMeta, useSeo } from './lib/seo';
 import { notFoundMeta, staticPageMeta } from './seo/meta';
 import { useStoreConfig } from './lib/storeConfig';
-import { trackPageView } from './lib/analytics';
+import { setPageAddress, trackPageView } from './lib/analytics';
+import { onPageTitle } from './lib/pageTitle';
 import { browserChunkStorage, clearChunkReloadGuard } from './lib/chunkLoad';
 import { GUIDE_LINKS, guidePath } from './content/guideIndex';
-import { LEGAL_NAME, SOCIAL_LINKS } from './seo/site';
+import { BRAND, LEGAL_NAME, SOCIAL_LINKS } from './seo/site';
 import { SupportContactLink } from './components/SupportContact';
 import { LegalFooter } from './components/LegalFooter';
 import { FooterShopLinks, footerLinkToTop } from './components/FooterShopLinks';
@@ -59,7 +60,7 @@ function ScrollToTop() {
   // data (home, shop, category, product, guides, 404) call useSeo themselves.
   useEffect(() => {
     const meta = staticPageMeta(pathname, cfg);
-    if (meta) applyMeta(meta);
+    if (meta) applyMeta(meta, pathname);
   }, [pathname, cfg]);
 
   // Moving between shop listings (/shop ⇄ /shop/category/…) is a filter
@@ -90,16 +91,17 @@ function ScrollToTop() {
     }
   }, [pathname, hash]);
 
-  // GA pageview per client-side navigation. Pages set their own title in their
-  // own effects (useSeo), which run AFTER this sibling's effects in the same
-  // commit, so defer one task to read the new document.title rather than the
-  // previous page's. (Clearing the timer also dedupes StrictMode's dev re-run.)
+  // GA pageview per client-side navigation, sent once the page has set its own
+  // title (lib/pageTitle.ts). A page that sets none in time is counted under
+  // the brand name, not the previous page's title. The address for other events
+  // changes at once. (Cancelling also dedupes StrictMode's dev re-run.)
   // Its deps are deliberately different from the scroll effect: a query change
   // such as /shop?q=… is a new pageview for analytics, but must NOT re-trigger
   // the scroll-to-top that would yank the page out from under a filter change.
   useEffect(() => {
-    const t = setTimeout(() => trackPageView(pathname + search), 0);
-    return () => clearTimeout(t);
+    const path = pathname + search;
+    setPageAddress(path);
+    return onPageTitle(pathname, (titled) => trackPageView(path, titled ? undefined : BRAND));
   }, [pathname, search]);
 
   return null;

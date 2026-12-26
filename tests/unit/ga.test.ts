@@ -32,6 +32,32 @@ describe('GA measurement id', () => {
   });
 });
 
+describe('GA measurement id by Vercel environment', () => {
+  it('has no fallback id on a build that is not production', () => {
+    expect(readGaIdEnv({ VERCEL_ENV: 'preview' })).toBeNull();
+    expect(readGaIdEnv({ VERCEL_ENV: 'development' })).toBeNull();
+    expect(readGaIdEnv({ VERCEL_ENV: ' preview ' })).toBeNull();
+  });
+
+  it('keeps the fallback id on production, and when the name is unset or empty', () => {
+    expect(readGaIdEnv({ VERCEL_ENV: 'production' })).toBe('G-H2E318VXJX');
+    expect(readGaIdEnv({ VERCEL_ENV: '' })).toBe('G-H2E318VXJX');
+    expect(readGaIdEnv({ VERCEL_ENV: undefined })).toBe('G-H2E318VXJX');
+  });
+
+  it('lets an explicit id win on a preview build', () => {
+    expect(readGaIdEnv({ VERCEL_ENV: 'preview', VITE_GA_ID: 'G-NEW123' })).toBe('G-NEW123');
+    expect(readGaIdEnv({ VERCEL_ENV: 'preview', VITE_GA_MEASUREMENT_ID: 'G-OLD123' })).toBe('G-OLD123');
+    expect(readGaIdEnv({ VERCEL_ENV: 'production', VITE_GA_ID: '' })).toBeNull();
+  });
+
+  it('sends no consent stub from a preview server, and the usual one from production', () => {
+    expect(gaHeadForEnv({ NODE_ENV: 'production', VERCEL_ENV: 'preview' })).toBe('');
+    expect(gaHeadForEnv({ NODE_ENV: 'production', VERCEL_ENV: 'preview', VITE_GA_ID: 'G-NEW123' })).toContain("analytics_storage: 'denied'");
+    expect(gaHeadForEnv({ NODE_ENV: 'production', VERCEL_ENV: 'production' })).toBe(gaHeadForEnv({ NODE_ENV: 'production' }));
+  });
+});
+
 describe('GA head snippet', () => {
   it('is omitted outside production and when the id is empty', () => {
     expect(gaHeadForEnv({ NODE_ENV: 'test' })).toBe('');
