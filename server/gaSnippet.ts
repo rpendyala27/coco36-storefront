@@ -6,8 +6,9 @@
  * The inline stub records Consent Mode as denied so a later load cannot
  * treat the first hit as already granted. Ad storage stays denied.
  *
- * Omitted outside production, and when the measurement id is explicitly
- * empty or not a GA4 id, so dev, tests, and a disabled property stay quiet.
+ * Omitted outside production, on a Vercel Preview with no id of its own, and
+ * when the measurement id is explicitly empty or not a GA4 id, so dev, tests,
+ * and a disabled property stay quiet.
  */
 
 import { readGaIdEnv } from '../src/lib/gaId.js';

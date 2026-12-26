@@ -1,12 +1,8 @@
-/**
- * Strip order ids and airway bills from Vercel Web Analytics page URLs.
- * The rest of the path, query, and hash stay. No other identifiers are read.
- */
+import { cleanAddress } from './cleanAddress';
 
+/** Vercel Web Analytics gets the same cleaned page address as Google (cleanAddress.ts). */
 export function scrubAnalyticsUrl(url: string): string {
-  return url
-    .replace(/\/account\/orders\/[^/?#]+/g, '/account/orders/:id')
-    .replace(/\/track\/[^/?#]+/g, '/track/:awb');
+  return cleanAddress(url).href;
 }
 
 export function scrubVercelPageView<E extends { url: string }>(event: E): E {

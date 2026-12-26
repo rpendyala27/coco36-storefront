@@ -56,6 +56,10 @@ export function initSentry(): void {
     beforeSendTransaction(event) {
       return scrubSentryEvent(event);
     },
+    // Interaction timings leave as single spans, outside any event or transaction.
+    beforeSendSpan(span) {
+      return scrubSentryEvent(span);
+    },
     beforeBreadcrumb(breadcrumb) {
       return scrubSentryEvent(breadcrumb);
     },
