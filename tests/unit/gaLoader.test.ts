@@ -7,6 +7,7 @@ import {
   setPageAddress,
   trackPageView,
 } from '../../src/lib/analytics';
+import { markPageTitled, onPageTitle } from '../../src/lib/pageTitle';
 
 /**
  * The production head defines window.gtag and a denied consent default, and
@@ -284,6 +285,7 @@ describe('GA loader after Allow analytics', () => {
         [`/account/orders/${ORDER}/invoice`, 'Your Order | COCO36'],
         [`/Account/Orders/${ORDER}`, 'Your Order | COCO36'],
         ['/track/SR123456789?src=email', 'Track Your Shipment | COCO36'],
+        ['/%74rack/SR123456789', 'Track Your Shipment | COCO36'],
       ] as const;
       for (const [path, title] of fixed) {
         setPageAddress(path);
@@ -293,6 +295,22 @@ describe('GA loader after Allow analytics', () => {
         trackPageView(path, 'Made-up document number');
         expect(views().at(-1), path).toMatchObject({ page_title: title });
       }
+    });
+
+    it('counts a page once when analytics is allowed before that page has its title', () => {
+      vi.useFakeTimers();
+      markPageTitled('/');
+      visit('/shop/made-up', '', 'Previous title');
+      onPageTitle('/shop/made-up', () => trackPageView('/shop/made-up'));
+      setAnalyticsConsent('accepted');
+      expect(views()).toEqual([]);
+
+      document.title = 'Product title';
+      markPageTitled('/shop/made-up');
+      vi.runAllTimers();
+      vi.useRealTimers();
+      expect(views()).toHaveLength(1);
+      expect(views()[0]).toMatchObject({ page_path: '/shop/made-up', page_title: 'Product title' });
     });
 
     it('sends the title it is given on any other page', () => {

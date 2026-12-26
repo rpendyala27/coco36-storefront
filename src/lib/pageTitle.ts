@@ -18,6 +18,11 @@ export function markPageTitled(pathname: string): void {
   waiting?.(pathname);
 }
 
+/** True while a page view is waiting to be reported. */
+export function isPageTitlePending(): boolean {
+  return waiting !== null;
+}
+
 /**
  * Calls `report` once: `true` when `pathname` has its title, `false` when the
  * wait ran out. One page waits at a time. Returns a cancel function.

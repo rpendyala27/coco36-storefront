@@ -37,6 +37,7 @@ import {
 } from './gaCommerce';
 import { readGaIdEnv } from './gaId';
 import { cleanAddress, type CleanAddress } from './cleanAddress';
+import { isPageTitlePending } from './pageTitle';
 import { staticPageMeta } from '../seo/meta';
 import { BRAND } from '../seo/site';
 
@@ -195,7 +196,8 @@ export function initAnalytics(consent: 'accepted' | 'rejected' | null): void {
 /**
  * Called by the cookie banner when the visitor chooses. On acceptance we load
  * and immediately record the page they accepted on — otherwise their first
- * pageview is lost until they navigate.
+ * pageview is lost until they navigate. A page still waiting for its title is
+ * left to App.tsx, which records it once the title is set.
  */
 export function setAnalyticsConsent(choice: 'accepted' | 'rejected'): void {
   if (choice === 'rejected') {
@@ -213,7 +215,7 @@ export function setAnalyticsConsent(choice: 'accepted' | 'rejected'): void {
     return;
   }
   load();
-  trackPageView(window.location.pathname + window.location.search);
+  if (!isPageTitlePending()) trackPageView(window.location.pathname + window.location.search);
 }
 
 /** `path` is this site's pathname plus query. */
@@ -223,7 +225,7 @@ function cleanPage(path: string): CleanAddress {
 
 /** Account and tracking pages: the tab title can name one order, so it is never sent. */
 function fixedTitle(path: string): string | undefined {
-  const pathname = path.split(/[?#]/, 1)[0].toLowerCase();
+  const pathname = cleanPage(path).path.split('?', 1)[0].toLowerCase();
   if (!/^\/(account|track)(\/|$)/.test(pathname)) return undefined;
   return staticPageMeta(pathname)?.title ?? BRAND;
 }
