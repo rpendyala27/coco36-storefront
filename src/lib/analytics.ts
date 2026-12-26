@@ -234,14 +234,15 @@ function fixedTitle(path: string): string | undefined {
  * The address (and, on private pages, the title) for events that carry none of
  * their own: our shop events and Google's automatic ones. It sends nothing by
  * itself. It keeps working after consent is withdrawn, because gtag.js is then
- * still on the page. `page_title: undefined` hands the title back to the tab.
+ * still on the page. `page_title: undefined` hands the title back to the tab,
+ * once the page on screen has set its own.
  */
 export function setPageAddress(path: string): void {
   if (!gtagJsCommandSent) return;
   gtag('set', {
     page_location: cleanPage(path).href,
     page_referrer: document.referrer ? cleanAddress(document.referrer).href : '',
-    page_title:    fixedTitle(path),
+    page_title:    fixedTitle(path) ?? (isPageTitlePending() ? BRAND : undefined),
   });
 }
 

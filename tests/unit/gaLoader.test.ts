@@ -313,6 +313,21 @@ describe('GA loader after Allow analytics', () => {
       expect(views()[0]).toMatchObject({ page_path: '/shop/made-up', page_title: 'Product title' });
     });
 
+    it('holds the brand name for other events until the next page has its title', () => {
+      vi.useFakeTimers();
+      visit(`/account/orders/${ORDER}/invoice`, '', 'Made-up document number');
+      markPageTitled(`/account/orders/${ORDER}/invoice`);
+      setAnalyticsConsent('accepted');
+      onPageTitle('/shop/made-up', () => setPageAddress('/shop/made-up'));
+      setPageAddress('/shop/made-up');
+      expect(sets().at(-1)).toMatchObject({ page_title: 'COCO36' });
+
+      markPageTitled('/shop/made-up');
+      vi.runAllTimers();
+      vi.useRealTimers();
+      expect(sets().at(-1)).toHaveProperty('page_title', undefined);
+    });
+
     it('sends the title it is given on any other page', () => {
       setAnalyticsConsent('accepted');
       trackPageView('/shop/made-up', 'COCO36');

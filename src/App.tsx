@@ -100,8 +100,12 @@ function ScrollToTop() {
   // the scroll-to-top that would yank the page out from under a filter change.
   useEffect(() => {
     const path = pathname + search;
+    const cancel = onPageTitle(pathname, (titled) => {
+      if (titled) setPageAddress(path);
+      trackPageView(path, titled ? undefined : BRAND);
+    });
     setPageAddress(path);
-    return onPageTitle(pathname, (titled) => trackPageView(path, titled ? undefined : BRAND));
+    return cancel;
   }, [pathname, search]);
 
   return null;
