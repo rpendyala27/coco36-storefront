@@ -30,10 +30,25 @@ function isSensitiveKey(key: string): boolean {
  */
 const SIGN_IN_VALUE = /(^|[?&#]|%3F|%26|%23)(access_token|refresh_token|provider_token|provider_refresh_token|token_hash|code)(=|%3D)(?:(?!%26|%23)[^&#\s"'<>])+/gi;
 
+/**
+ * Order, credit-note and tracking pages, in plain text or percent-encoded (also
+ * twice). The page stays readable: /account/orders/:id/credit-notes/:id.
+ */
+const SLASH = '(?:/|%(?:25)*2F)+';
+const PART = '(?:(?!%(?:25)*(?:2F|3F|23|26))[^/?#&\\s"\'<>])+';
+const ORDER_PAGE = new RegExp(`(account${SLASH}orders${SLASH})${PART}(?:(${SLASH}credit-notes${SLASH})${PART})?`, 'gi');
+const TRACK_PAGE = new RegExp(`((?:\\b|%(?:25)*2F)track(?:ing)?${SLASH})${PART}`, 'gi');
+
+/** The same documents in our own requests: database filters and /api/account/… */
+const DOCUMENT_QUERY = /(^|[?&#]|%3F|%26|%23)((?:id|order_id|credit_note_id|awb)(?:=|%3D)(?:eq|in)\.|orderIds?(?:=|%3D))(?:(?!%26|%23)[^&#\s"'<>])+/gi;
+
 function redactString(value: string): string {
   return redactPhones(
     stripSentryTestQuery(value)
       .replace(SIGN_IN_VALUE, `$1$2$3${REDACTED}`)
+      .replace(ORDER_PAGE, (_match, page: string, note?: string) => `${page}:id${note ? `${note}:id` : ''}`)
+      .replace(TRACK_PAGE, '$1:awb')
+      .replace(DOCUMENT_QUERY, `$1$2${REDACTED}`)
       .replace(/\b(?:sb_secret_|sntrys_|sntryu_|re_)[A-Za-z0-9_-]{8,}/g, REDACTED)
       .replace(/\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g, REDACTED)
       .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, REDACTED),

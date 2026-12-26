@@ -19,6 +19,24 @@ vi.mock('@sentry/node', () => ({
   nativeNodeFetchIntegration: vi.fn((opts: unknown) => ({ name: 'NodeFetch', opts })),
 }));
 
+vi.mock('@sentry/react', () => ({
+  init: vi.fn(),
+  browserTracingIntegration: vi.fn(() => ({ name: 'BrowserTracing' })),
+}));
+
+describe('sentry browser init', () => {
+  it('scrubs events, transactions, single spans and breadcrumbs', async () => {
+    vi.stubEnv('VITE_SENTRY_DSN', 'https://made-up@o1.ingest.example.test/1');
+    initSentry();
+    vi.unstubAllEnvs();
+    const { init } = await import('@sentry/react');
+    const options = vi.mocked(init).mock.calls[0][0] as unknown as Record<string, (item: object) => object>;
+    for (const hook of ['beforeSend', 'beforeSendTransaction', 'beforeSendSpan', 'beforeBreadcrumb']) {
+      expect(options[hook]({ data: { transaction: '/track/SR123456789' } }), hook).toEqual({ data: { transaction: '/track/:awb' } });
+    }
+  });
+});
+
 describe('sentry scrub', () => {
   it('redacts notify emails and phones and leaves the product name', () => {
     // Built at runtime so the source file does not contain a token-shaped literal.
@@ -124,6 +142,46 @@ describe('sentry scrub: named values inside an address', () => {
     const event = { extra: { code: 'ordering_closed' } };
     scrubSentryEvent(event);
     expect(event.extra.code).toBe('ordering_closed');
+  });
+});
+
+describe('sentry scrub: page and request addresses', () => {
+  const ORDER = '6f1b6c1e-0c55-4c7e-9a43-8f3f6f1c0a01';
+  const NOTE = '0d9b7c1a-2f44-4b1e-8c55-1a2b3c4d5e6f';
+  const AWB = 'SR123456789';
+  const twice = (value: string) => encodeURIComponent(encodeURIComponent(value));
+
+  it.each([
+    [`https://coco36.com/account/orders/${ORDER}`, 'https://coco36.com/account/orders/:id'],
+    [`/Account/Orders/${ORDER}/invoice?tab=a`, '/Account/Orders/:id/invoice?tab=a'],
+    [`/account/orders/${ORDER}/credit-notes/${NOTE}#top`, '/account/orders/:id/credit-notes/:id#top'],
+    [`/track/${AWB}?src=email`, '/track/:awb?src=email'],
+    [`https://courier.example.test/tracking/${AWB}`, 'https://courier.example.test/tracking/:awb'],
+    [`GET /account/orders/${ORDER} failed, then /track/${AWB} loaded`, 'GET /account/orders/:id failed, then /track/:awb loaded'],
+    [`/auth?redirect=%2Faccount%2Forders%2F${ORDER}%2Fcredit-notes%2F${NOTE}&mode=forgot`, '/auth?redirect=%2Faccount%2Forders%2F:id%2Fcredit-notes%2F:id&mode=forgot'],
+    [`/auth?redirect=%2Ftrack%2F${AWB}`, '/auth?redirect=%2Ftrack%2F:awb'],
+    [`/hit?dl=${twice(`/track/${AWB}`)}&n=1`, '/hit?dl=%252Ftrack%252F:awb&n=1'],
+    [`/api/render?__path=account/orders/${ORDER}`, '/api/render?__path=account/orders/:id'],
+    [`/api/render?__path=track/${AWB}`, '/api/render?__path=track/:awb'],
+    [`https://db.example.test/rest/v1/orders?select=id%2Cstatus&id=eq.${ORDER}&limit=1`, 'https://db.example.test/rest/v1/orders?select=id%2Cstatus&id=eq.[Redacted]&limit=1'],
+    [`/rest/v1/credit_note_lines?credit_note_id=eq.${NOTE}&order=line_no.asc`, '/rest/v1/credit_note_lines?credit_note_id=eq.[Redacted]&order=line_no.asc'],
+    [`/rest/v1/documents?order_id=in.%28${ORDER}%2C${NOTE}%29&type=eq.x`, '/rest/v1/documents?order_id=in.[Redacted]&type=eq.x'],
+    [`?awb=eq.${AWB}`, '?awb=eq.[Redacted]'],
+    [`/api/account/invoice-payment?orderId=${ORDER}`, '/api/account/invoice-payment?orderId=[Redacted]'],
+    [`/api/account/refunds?orderIds=${ORDER}%2C${NOTE}`, '/api/account/refunds?orderIds=[Redacted]'],
+  ])('hides the document in %s', (address, expected) => {
+    const event = { transaction: address, request: { url: address }, breadcrumbs: [{ data: { from: address } }], spans: [{ description: address }] };
+    scrubSentryEvent(event);
+    scrubSentryEvent(event);
+    expect(event).toEqual({ transaction: expected, request: { url: expected }, breadcrumbs: [{ data: { from: expected } }], spans: [{ description: expected }] });
+  });
+
+  it.each([
+    '/account', '/account/orders', '/shop/made-up-vanilla-beans', '/soundtrack/side-a',
+    'https://db.example.test/rest/v1/orders?select=id%2Cstatus&order=created_at.desc',
+    'https://tag.example.test/js?id=G-MADEUP1', '/api/orders/create', 'on track / on time',
+  ])('leaves %s alone', (address) => {
+    expect(scrubSentryEvent({ message: address }).message).toBe(address);
   });
 });
 
