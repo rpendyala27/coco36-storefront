@@ -22,12 +22,15 @@ export type CleanAddress = {
 /** Words that stay readable after /account/orders/. Anything else there is an id. */
 const ORDER_PAGE_WORD = /^(invoice|credit-notes)$/i;
 
+/** The router matches the decoded path, so `/%61ccount/…` is an account page too. */
 function cleanPath(pathname: string): string {
-  return pathname
+  const plain = pathname.replace(/%([2-7][0-9a-f])/gi, (_match, hex: string) => String.fromCharCode(parseInt(hex, 16)));
+  const cleaned = plain
     .replace(/(\/account\/+orders\/+)(.+)/i, (_match, head: string, rest: string) =>
       head + rest.replace(/[^/]+/g, (part) => (ORDER_PAGE_WORD.test(part) ? part : ':id')))
     .replace(/(\/track\/+)(.+)/i, (_match, head: string, rest: string) =>
       head + rest.replace(/[^/]+/g, ':awb'));
+  return cleaned === plain ? pathname : cleaned;
 }
 
 /** Kept pairs stay exactly as written, so a clean address comes back unchanged. */

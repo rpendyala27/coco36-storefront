@@ -24,7 +24,7 @@ function isSensitiveKey(key: string): boolean {
 }
 
 /**
- * Sign-in values in an address, also when that address is percent-encoded inside
+ * Named values in an address, also when that address is percent-encoded inside
  * another one (%3F, %26, %23, %3D). The name must start the text or follow ?, &
  * or #, so `error_code=` stays readable.
  */
