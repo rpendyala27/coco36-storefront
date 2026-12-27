@@ -205,6 +205,13 @@ describe.each([
     expect(box).toContain(' print:*:min-w-0');
   });
 
+  it('shows the focus ring inside the box, where the screen edges and the bar cannot hide it, and not on paper', async () => {
+    const box = tag(await open(Page), /<div[^>]*overflow-x-auto[^>]*>/);
+    // Important, because the ring in index.css is outside the layers.
+    expect(box).toContain(' -outline-offset-2! ');
+    expect(box).toContain(' print:outline-none!');
+  });
+
   it('scrolls the document sideways in its own box, reachable by keyboard and named by the heading', async () => {
     const page = await open(Page);
     const box = tag(page, /<div[^>]*overflow-x-auto[^>]*>/);
