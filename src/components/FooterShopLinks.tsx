@@ -23,11 +23,11 @@ export function footerLinkToTop(e: MouseEvent, scrollTo: (x: number, y: number) 
  * Footer "Shop" column: All Ingredients, then the root categories that have a
  * live product (the same rule as the shop's pill bar). A category with nothing
  * in it is a 404, so it gets no link. Reads the header's lean search index and
- * a one-shot category fetch, so the footer adds no realtime connection.
+ * the shared category tree, so the footer adds no read of its own.
  */
 export function FooterShopLinks() {
   const { products } = useSearchIndex();
-  const { tree, error, retry } = useCategories({ live: false });
+  const { tree, error, retry } = useCategories();
   // The search list is read again after an outage; the categories come with it (SA-04).
   useEffect(() => { if (error && products.length > 0) retry?.(); }, [products]);
   const categories = useMemo(() => stockedRootCategories(tree, products), [tree, products]);

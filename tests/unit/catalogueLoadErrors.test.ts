@@ -23,8 +23,9 @@ const db = vi.hoisted(() => ({
   configured: true,
   read: (() => {}) as unknown as (table: string) => unknown,
   reads: [] as string[],
-  changed: [] as { table: string; run: () => void }[],
 }));
+/** The clock, and what the page runs when its tab is shown again (SA-07). */
+const tab = vi.hoisted(() => ({ now: 0, shown: [] as (() => void)[] }));
 
 vi.mock('react', async (original) => {
   const real = await original<typeof import('react')>();
@@ -86,14 +87,11 @@ vi.mock('../../src/lib/supabase', () => {
     for (const m of ['eq', 'is', 'order', 'maybeSingle']) b[m] = () => b;
     return b;
   };
-  const channel = () => {
-    const c = { on: (_e: string, f: { table: string }, run: () => void) => { db.changed.push({ table: f.table, run }); return c; }, subscribe: () => c };
-    return c;
-  };
+  const channel = () => { throw new Error('the catalogue opens no live connection (SA-07)'); };
   return {
     API_URL: '',
     get isSupabaseConfigured() { return db.configured; },
-    supabase: { from, channel, removeChannel: async () => {} },
+    supabase: { from, channel },
   };
 });
 
@@ -115,6 +113,8 @@ const { Home } = await import('../../src/pages/Home');
 const { Guide } = await import('../../src/pages/Guide');
 const { LoadFailed } = await import('../../src/components/LoadFailed');
 const { SearchBox, SearchNoMatch } = await import('../../src/components/SearchBox');
+const { productStore } = await import('../../src/hooks/useProducts');
+const { categoryStore } = await import('../../src/hooks/useCategories');
 const { PRODUCTS: DEMO } = await import('../../src/data/products');
 
 const FAILED = "We couldn't load this. Try again.";
@@ -141,9 +141,12 @@ function elements(node: unknown, out: ReactElement[] = []): ReactElement[] {
   return out;
 }
 
-/** Put a page on screen. */
+/** Load a page: the shared products and categories start empty, as on a new visit. */
 async function open(page: () => ReactElement | null) {
   Object.assign(rt, { slots: [], at: 0, due: [] });
+  tab.shown = [];
+  productStore.reset();
+  categoryStore.reset();
   let tree: ReactElement | null = null;
   const settle = async () => {
     for (let i = 0; i < 8; i++) {
@@ -164,10 +167,10 @@ async function open(page: () => ReactElement | null) {
       (props(find(LoadFailed)[0]).onRetry as () => void)();
       await settle();
     },
-    /** An admin edit reaches the open page (the refetch waits 200 ms). */
-    async adminEdit(table: string) {
-      for (const c of db.changed.filter((x) => x.table === table)) c.run();
-      await new Promise((r) => setTimeout(r, 230));
+    /** The visitor comes back to the tab more than a minute later: it reads again. */
+    async comeBack() {
+      tab.now += 61_000;
+      for (const run of tab.shown) run();
       await settle();
     },
   };
@@ -186,9 +189,13 @@ const lastHead = () => heads[heads.length - 1];
 beforeEach(() => {
   at('/shop');
   heads.length = 0;
-  Object.assign(db, { configured: true, reads: [], changed: [], read: (t: keyof typeof tables) => tables[t] });
+  Object.assign(db, { configured: true, reads: [], read: (t: keyof typeof tables) => tables[t] });
   tables = { products: ok([VANILLA]), search: ok([VANILLA]), categories: ok(CATS) };
-  vi.stubGlobal('document', { getElementById: () => null, querySelector: () => null, addEventListener: () => {}, removeEventListener: () => {} });
+  vi.stubGlobal('document', {
+    visibilityState: 'visible', getElementById: () => null, querySelector: () => null, removeEventListener: () => {},
+    addEventListener: (type: string, run: () => void) => { if (type === 'visibilitychange') tab.shown.push(run); },
+  });
+  vi.spyOn(Date, 'now').mockImplementation(() => tab.now);
   vi.stubGlobal('window', { addEventListener: () => {}, removeEventListener: () => {}, matchMedia: () => ({ matches: true, addEventListener: () => {}, removeEventListener: () => {} }) });
   vi.spyOn(console, 'error').mockImplementation(() => {});
 });
@@ -242,12 +249,12 @@ describe('/shop', () => {
   it('a failed refetch keeps the products on screen; a good empty one empties the shop', async () => {
     const page = await open(Shop);
     tables.products = fail;
-    await page.adminEdit('products');
+    await page.comeBack();
     expect(db.reads.filter((t) => t === 'products')).toHaveLength(2);
     expect(page.html()).toContain('Test Vanilla Beans');
     expect(page.html()).not.toContain(FAILED);
     tables.products = ok([]);
-    await page.adminEdit('products');
+    await page.comeBack();
     expect(page.html()).toContain(OPENS_SOON);
   });
 
@@ -255,7 +262,7 @@ describe('/shop', () => {
     tables.products = fail;
     const page = await open(Shop);
     tables.products = ok([VANILLA]);
-    await page.adminEdit('products');
+    await page.comeBack();
     expect(page.html()).toContain('Test Vanilla Beans');
     expect(page.html()).not.toContain(FAILED);
   });
@@ -265,7 +272,7 @@ describe('/shop', () => {
     tables.products = first.promise;
     const page = await open(Shop);
     tables.products = ok([]);
-    await page.adminEdit('products');
+    await page.comeBack();
     first.answer(fail);
     await page.settle();
     expect(page.html()).toContain(OPENS_SOON);
@@ -278,7 +285,7 @@ describe('/shop', () => {
     tables.products = first.promise;
     const page = await open(Shop);
     tables.products = second.promise;
-    await page.adminEdit('products');
+    await page.comeBack();
     first.answer(ok([VANILLA]));
     await page.settle();
     expect(page.html()).toContain('Test Vanilla Beans');
@@ -293,7 +300,7 @@ describe('/shop', () => {
     tables.products = first.promise;
     const page = await open(Shop);
     tables.products = fail;
-    await page.adminEdit('products');
+    await page.comeBack();
     expect(page.html()).toContain(FAILED);
     first.answer(ok([VANILLA]));
     await page.settle();
@@ -408,7 +415,7 @@ describe('/shop/category/<slug>', () => {
     tables.categories = first.promise;
     const page = await open(Shop);
     tables.categories = second.promise;
-    await page.adminEdit('categories');
+    await page.comeBack();
     first.answer(ok(CATS));
     await page.settle();
     expect(page.html()).toContain('Test Vanilla Beans');
@@ -422,7 +429,7 @@ describe('/shop/category/<slug>', () => {
     category('extracts-flavors');
     const page = await open(Shop);
     tables.categories = fail;
-    await page.adminEdit('categories');
+    await page.comeBack();
     expect(page.html()).toContain('Test Vanilla Beans');
     expect(page.html()).not.toContain(FAILED);
   });
@@ -464,7 +471,6 @@ describe('product page', () => {
     tables.products = ok([VANILLA, other]);
     await page.retry();
     expect(page.html()).toContain('Test Vanilla Beans');
-    // The "you may also like" cards come from a second read of the same list.
     expect(page.html()).toContain('Test Vanilla Powder');
     expect(page.html()).not.toContain(FAILED);
   });
@@ -473,7 +479,7 @@ describe('product page', () => {
     product('test-vanilla-beans');
     const page = await open(ProductDetail);
     tables.products = fail;
-    await page.adminEdit('products');
+    await page.comeBack();
     expect(page.html()).toContain('Test Vanilla Beans');
     expect(page.html()).not.toContain(FAILED);
   });

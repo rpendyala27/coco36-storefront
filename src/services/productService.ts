@@ -59,70 +59,7 @@ const SEARCH_SELECT = `
 `;
 
 export const productService = {
-  /**
-   * Subscribes to active products with realtime updates.
-   * Returns an unsubscribe function. `onError` runs when a read fails; the
-   * next good one goes to `callback` as usual.
-   */
-  subscribe(callback: (products: Product[]) => void, onError: () => void): () => void {
-    // No credentials: report "empty catalogue" once so useProducts drops to the
-    // static demo data, and skip the realtime channel — an unconfigured client
-    // would otherwise sit in a websocket reconnect loop against a dead host.
-    if (!isSupabaseConfigured) {
-      callback([]);
-      return () => {};
-    }
-
-    // A good answer counts unless a newer one is already shown; a failure
-    // counts only for the newest read. Reads can answer out of order.
-    let newest = 0;
-    let shown = 0;
-    async function read() {
-      const mine = ++newest;
-      try {
-        const list = await productService.list();
-        if (mine > shown) { shown = mine; callback(list); }
-      } catch {
-        if (mine === newest) onError();
-      }
-    }
-
-    // Initial fetch
-    void read();
-
-    let refetchTimer: ReturnType<typeof setTimeout> | null = null;
-    function refetch() {
-      // Debounce — coalesces multi-row updates into one refetch
-      if (refetchTimer) clearTimeout(refetchTimer);
-      refetchTimer = setTimeout(() => void read(), 200);
-    }
-
-    // Realtime channel — refetches on any product/variant/image OR taxonomy
-    // change (categories / tags / product_tags) so admin edits reflect live.
-    // Unique topic per subscription. supabase.channel() returns the existing
-    // channel for a reused topic and removeChannel() is async, so a re-run
-    // (React 19 StrictMode double-invoke, or multiple subscribers) could get
-    // back an already-subscribed channel and throw when .on() is chained onto
-    // it. A fresh topic each time guarantees a new channel, .on() stays pre-subscribe.
-    const channel = supabase
-      .channel(`public:products:${crypto.randomUUID()}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'products' },         () => refetch())
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'product_variants' },  () => refetch())
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'product_images' },     () => refetch())
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'categories' },         () => refetch())
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'tags' },               () => refetch())
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'product_tags' },       () => refetch())
-      .subscribe();
-
-    return () => {
-      newest = -1; // a read still on its way is dropped
-      shown = Infinity;
-      if (refetchTimer) clearTimeout(refetchTimer);
-      void supabase.removeChannel(channel);
-    };
-  },
-
-  /** One-shot fetch — used by SSR-like flows or manual refresh. */
+  /** The whole live catalogue. Pages share one copy: hooks/useProducts.ts. */
   async list(): Promise<Product[]> {
     if (!isSupabaseConfigured) return [];
     const [{ data, error }, claims] = await Promise.all([
@@ -146,41 +83,18 @@ export const productService = {
   },
 
   /** Lean one-shot fetch for the header search index (see SearchProduct).
-   *  Also pulls the (tiny) categories table to roll each product's category up
-   *  its ancestry, so parent-category words are searchable. */
+   *  useSearchIndex adds the category words. */
   async listSearch(): Promise<SearchProduct[]> {
     if (!isSupabaseConfigured) return [];
-    const [prodRes, catRes] = await Promise.all([
-      supabase.from('products').select(SEARCH_SELECT).eq('status', 'active').is('deleted_at', null).order('name').order('id'),
-      supabase.from('categories').select('id, name, parent_id').is('deleted_at', null),
-    ]);
-
-    // Without the categories, a category word would match nothing.
-    const error = prodRes.error ?? catRes.error;
+    const { data, error } = await supabase
+      .from('products').select(SEARCH_SELECT).eq('status', 'active').is('deleted_at', null).order('name').order('id');
     if (error) {
       // eslint-disable-next-line no-console
       console.error('[productService.listSearch]', error);
       throw error;
     }
 
-    // id → {name, parentId}; walk parents to build "child … root" search text.
-    const cats = new Map<string, { name: string; parentId: string | null }>(
-      (catRes.data ?? []).map((c: any) => [c.id, { name: c.name, parentId: c.parent_id }]),
-    );
-    const categoryPath = (id: string | undefined): string => {
-      const names: string[] = [];
-      const seen = new Set<string>();
-      let cur = id;
-      while (cur && cats.has(cur) && !seen.has(cur)) {
-        seen.add(cur);
-        const c = cats.get(cur)!;
-        names.push(c.name);
-        cur = c.parentId ?? undefined;
-      }
-      return names.join(' ');
-    };
-
-    return (prodRes.data ?? []).map((row: any) => {
+    return (data ?? []).map((row: any) => {
       const images = (row.images ?? []).slice().sort(
         (a: any, b: any) => (a.sort_order ?? 0) - (b.sort_order ?? 0),
       );
@@ -191,7 +105,6 @@ export const productService = {
         brand:        row.brand ?? '',
         origin:       [row.origin_country, row.origin_region].filter(Boolean).join(' · '),
         category:     row.category?.name ?? '',
-        categoryText: categoryPath(row.category?.id),
         categoryId:   row.category?.id ?? undefined,
         image:        primary?.url ?? '',
       };

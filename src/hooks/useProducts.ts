@@ -1,90 +1,43 @@
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useSyncExternalStore } from 'react';
 import { productService, type SearchProduct } from '../services/productService';
 import { PRODUCTS } from '../data/products';
 import { Product } from '../types';
 import { resolveProductParam, type ProductResolution } from '../lib/productPath';
+import { sharedRead, useSharedRead } from '../lib/sharedRead';
 import { isSupabaseConfigured } from '../lib/supabase';
+import { withCategoryText } from '../lib/catalogSearch';
+import { categoryStore } from './useCategories';
 
 interface UseProductsResult {
   products: Product[];
   loading: boolean;
-  /** True when data came from Firestore (not the static fallback) */
-  fromFirestore: boolean;
-  /** The newest read failed. Products already on screen stay. */
+  /** The products could not be read and there are none to show. */
   error?: boolean;
   /** Read again. */
   retry?: () => void;
 }
 
+/** The whole catalogue, one copy for every page (lib/sharedRead.ts says when it is read again). */
+export const productStore = sharedRead<Product[]>(async () => (
+  // No Supabase credentials (local dev only) → static demo catalogue. With
+  // them, an empty answer is the real empty shop: never flash the demo
+  // catalogue on the live site (P38, F22).
+  isSupabaseConfigured ? productService.list() : PRODUCTS
+));
+
+const NO_PRODUCTS: Product[] = [];
+
 /**
- * Supabase-backed product hook.
- *
- * Strategy:
- *   • Start EMPTY (callers show loading skeletons) — the old warm-start with
- *     the static catalogue flashed fictional demo products (and burned their
- *     Unsplash image downloads) for the first ~1s of every visit.
- *   • Once Supabase responds, **fully replace** with DB data — the merge
- *     approach caused duplicate listings with mismatched variant IDs at
- *     checkout (static sizes were 'sm'/'md'/'lg', not UUIDs).
- *   • The static catalogue is only displayed when Supabase is totally
- *     empty (e.g. first-ever boot, or offline) — a dev-only fallback.
+ * The live products. Empty until the first read answers (callers show loading
+ * skeletons); after that a page opens with the copy already here.
  */
 export function useProducts(): UseProductsResult {
-  const [products, setProducts]         = useState<Product[]>([]);
-  const [loading, setLoading]           = useState(true);
-  const [fromSupabase, setFromSupabase] = useState(false);
-  const [error, setError]               = useState(false);
-  const [attempt, setAttempt]           = useState(0);
-
-  const retry = useCallback(() => {
-    setLoading(true);
-    setError(false);
-    setAttempt((n) => n + 1);
-  }, []);
-
-  useEffect(() => {
-    let unsub: (() => void) | undefined;
-
-    try {
-      unsub = productService.subscribe((dbProducts) => {
-        setLoading(false);
-        setError(false);
-
-        if (dbProducts.length > 0) {
-          // Supabase is the source of truth — all 38 products + variants
-          // live there. Static catalogue is no longer mixed in (would create
-          // duplicate listings + non-UUID variant ids at checkout).
-          setProducts(dbProducts);
-          setFromSupabase(true);
-        } else if (isSupabaseConfigured) {
-          // Configured and really empty: show the real empty state. Never
-          // flash the static demo catalogue on the live site (P38, F22).
-          setProducts([]);
-          setFromSupabase(false);
-        } else {
-          // No Supabase credentials (local dev only) → static demo catalogue.
-          setProducts(PRODUCTS);
-          setFromSupabase(false);
-        }
-      }, () => {
-        setLoading(false);
-        setError(true);
-      });
-    } catch {
-      // Supabase unreachable. Demo data only when it was never configured.
-      if (isSupabaseConfigured) setError(true);
-      else setProducts(PRODUCTS);
-      setLoading(false);
-    }
-
-    return () => unsub?.();
-  }, [attempt]);
-
-  return { products, loading, fromFirestore: fromSupabase, error, retry };
+  const { data, loading, error } = useSharedRead(productStore);
+  return { products: data ?? NO_PRODUCTS, loading, error, retry: productStore.retry };
 }
 
 /**
- * Single-product lookup for the PDP, without re-subscribing to the collection.
+ * Single-product lookup for the PDP, from the shared catalogue.
  *
  * Resolves the `/shop/:id` route param exactly as the server does
  * (lib/productPath.resolveProductParam): a clean slug is `found`; a legacy
@@ -100,8 +53,7 @@ export function useProduct(id: string | undefined): {
   error?: boolean;
   retry?: () => void;
 } {
-  const { products, loading, error: readFailed, retry } = useProducts();
-  const error = !!readFailed && products.length === 0;
+  const { products, loading, error, retry } = useProducts();
   const resolution = useMemo(
     () => (id && !loading && !error ? resolveProductParam(id, products) : undefined),
     [id, products, loading, error],
@@ -118,9 +70,10 @@ export function useProduct(id: string | undefined): {
  * index is fine.
  *
  * The header and the footer both read it, so the fetch is shared: one request
- * per page load. `loaded` is false until it answers, so a caller can tell
- * "no products" from "not fetched yet". It stays false without Supabase
- * credentials (local dev), where the pages show the demo catalogue.
+ * per page load, plus the shared category tree. `loaded` is false until both
+ * answer, so a caller can tell "no products" from "not fetched yet". It stays
+ * false without Supabase credentials (local dev), where the pages show the
+ * demo catalogue.
  *
  * A failed read is not kept: `retry` reads again, for the header and the
  * footer both. It does nothing while a read is on its way or once the list is
@@ -146,8 +99,12 @@ function readSearchIndex() {
   if (searchReading || searchIndex.loaded) return;
   searchReading = true;
   setSearchIndex({ products: [], loaded: false, loading: true });
-  productService.listSearch().then(
-    (products) => { searchReading = false; setSearchIndex({ products, loaded: isSupabaseConfigured }); },
+  // Without the categories, a category word would match nothing: that is a failed list.
+  Promise.all([productService.listSearch(), categoryStore.load()]).then(
+    ([list, tree]) => {
+      searchReading = false;
+      setSearchIndex({ products: withCategoryText(list, tree), loaded: isSupabaseConfigured });
+    },
     () => { searchReading = false; setSearchIndex({ products: [], loaded: false, error: true }); },
   );
 }
