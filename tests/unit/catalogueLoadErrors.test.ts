@@ -114,7 +114,7 @@ const { ProductDetail } = await import('../../src/pages/ProductDetail');
 const { Home } = await import('../../src/pages/Home');
 const { Guide } = await import('../../src/pages/Guide');
 const { LoadFailed } = await import('../../src/components/LoadFailed');
-const { SearchBox } = await import('../../src/components/SearchBox');
+const { SearchBox, SearchNoMatch } = await import('../../src/components/SearchBox');
 const { PRODUCTS: DEMO } = await import('../../src/data/products');
 
 const FAILED = "We couldn't load this. Try again.";
@@ -464,5 +464,96 @@ describe('guide', () => {
     tables.categories = ok(CATS);
     await page.retry();
     expect(page.html()).toContain('Test Buckwheat');
+  });
+});
+
+describe('search', () => {
+  /** A fresh page load: the header and footer share one list per load. */
+  async function load() {
+    vi.resetModules();
+    const { Navigation } = await import('../../src/components/Navigation');
+    const { SearchBox: Box } = await import('../../src/components/SearchBox');
+    const page = await open(() => Navigation({}) as ReactElement);
+    const press = async (label: string) => {
+      const button = page.find('button').find((el) => props(el)['aria-label'] === label);
+      (props(button!).onClick as () => void)();
+      await page.settle();
+    };
+    return { ...page, box: () => props(page.find(Box)[0]), openSearch: () => press('Search'), closeSearch: () => press('Close search') };
+  }
+  const reads = () => db.reads.filter((t) => t === 'search').length;
+
+  /** The dropdown under the box after typing "vanilla". */
+  async function typed(state: Record<string, unknown>) {
+    const box = await open(() => SearchBox({ products: [], shopEmpty: false, ...state }));
+    (props(box.find('input')[0]).onChange as (e: unknown) => void)({ target: { value: 'vanilla' } });
+    await box.settle();
+    return box;
+  }
+
+  it('the header list: loading, then products', async () => {
+    const first = slow();
+    tables.search = first.promise;
+    const page = await load();
+    await page.openSearch();
+    expect(page.box()).toMatchObject({ loading: true, failed: false, shopEmpty: false });
+    first.answer(ok([VANILLA]));
+    await page.settle();
+    expect(page.box()).toMatchObject({ loading: false, failed: false, shopEmpty: false });
+    expect(page.box().products).toMatchObject([{ name: 'Test Vanilla Beans' }]);
+    await page.closeSearch();
+    await page.openSearch();
+    expect(reads()).toBe(1);
+  });
+
+  it('the header list: really empty', async () => {
+    tables.search = ok([]);
+    const page = await load();
+    await page.openSearch();
+    expect(page.box()).toMatchObject({ loading: false, failed: false, shopEmpty: true });
+  });
+
+  it('a failed list is not kept: opening search reads again, and so does Retry', async () => {
+    tables.search = fail;
+    const page = await load();
+    expect(reads()).toBe(1);
+    await page.openSearch();
+    expect(reads()).toBe(2);
+    expect(page.box()).toMatchObject({ loading: false, failed: true, shopEmpty: false });
+    tables.search = ok([VANILLA]);
+    (page.box().onRetry as () => void)();
+    await page.settle();
+    expect(reads()).toBe(3);
+    expect(page.box()).toMatchObject({ loading: false, failed: false });
+    expect(page.box().products).toMatchObject([{ name: 'Test Vanilla Beans' }]);
+  });
+
+  it('with no Supabase settings the header is not stuck on loading', async () => {
+    db.configured = false;
+    const page = await load();
+    await page.openSearch();
+    expect(page.box()).toMatchObject({ loading: false, failed: false, shopEmpty: false });
+  });
+
+  it('typing before the list arrives says loading, never "Can\'t find"', async () => {
+    const html = (await typed({ loading: true })).html();
+    expect(html).toContain('Loading…');
+    expect(html).not.toContain("Can't find");
+    expect(html).not.toContain(OPENS_SOON);
+  });
+
+  it('a failed list says so in the dropdown, with Retry', async () => {
+    const onRetry = vi.fn();
+    const box = await typed({ failed: true, onRetry });
+    expect(box.html()).toContain(FAILED);
+    expect(box.html()).not.toContain("Can't find");
+    const inside = SearchNoMatch(props(box.find(SearchNoMatch)[0]) as never);
+    (props(inside).onRetry as () => void)();
+    expect(onRetry).toHaveBeenCalledOnce();
+  });
+
+  it('a list that loaded keeps the two old answers', async () => {
+    expect((await typed({})).html()).toContain("Can't find");
+    expect((await typed({ shopEmpty: true })).html()).toContain(OPENS_SOON);
   });
 });

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { productService, type SearchProduct } from '../services/productService';
 import { PRODUCTS } from '../data/products';
 import { Product } from '../types';
@@ -122,20 +122,44 @@ export function useProduct(id: string | undefined): {
  * "no products" from "not fetched yet". It stays false without Supabase
  * credentials (local dev), where the pages show the demo catalogue.
  *
- * listSearch() answers [] on a read error, so a failed read is kept for the
- * page load like any other answer (as before: the header mounts once).
+ * A failed read is not kept: `retry` reads again, for the header and the
+ * footer both. It does nothing while a read is on its way or once the list is
+ * in, so the header calls it each time search opens.
  */
-let searchIndex: Promise<SearchProduct[]> | null = null;
+interface SearchIndex {
+  products: SearchProduct[];
+  loaded: boolean;
+  loading?: boolean;
+  error?: boolean;
+}
 
-export function useSearchIndex(): { products: SearchProduct[]; loaded: boolean } {
-  const [state, setState] = useState<{ products: SearchProduct[]; loaded: boolean }>({ products: [], loaded: false });
-  useEffect(() => {
-    let active = true;
-    searchIndex ??= productService.listSearch();
-    void searchIndex.then((products) => {
-      if (active) setState({ products, loaded: isSupabaseConfigured });
-    });
-    return () => { active = false; };
-  }, []);
-  return state;
+let searchIndex: SearchIndex = { products: [], loaded: false, loading: true };
+let searchReading = false;
+const searchWatchers = new Set<() => void>();
+
+function setSearchIndex(next: SearchIndex) {
+  searchIndex = next;
+  searchWatchers.forEach((changed) => changed());
+}
+
+function readSearchIndex() {
+  if (searchReading || searchIndex.loaded) return;
+  searchReading = true;
+  setSearchIndex({ products: [], loaded: false, loading: true });
+  productService.listSearch().then(
+    (products) => { searchReading = false; setSearchIndex({ products, loaded: isSupabaseConfigured }); },
+    () => { searchReading = false; setSearchIndex({ products: [], loaded: false, error: true }); },
+  );
+}
+
+const watchSearchIndex = (changed: () => void) => {
+  searchWatchers.add(changed);
+  return () => { searchWatchers.delete(changed); };
+};
+const getSearchIndex = () => searchIndex;
+
+export function useSearchIndex(): SearchIndex & { retry?: () => void } {
+  const index = useSyncExternalStore(watchSearchIndex, getSearchIndex, getSearchIndex);
+  useEffect(readSearchIndex, []);
+  return { ...index, retry: readSearchIndex };
 }

@@ -21,7 +21,7 @@ const AUDIENCES = ['chocolatiers', 'pâtissiers', 'bakers', 'cafés', 'home cook
 export const Navigation: React.FC = () => {
   const { user } = useAuth();
   const { itemCount, openCart } = useCart();
-  const { products, loaded: indexLoaded } = useSearchIndex();
+  const { products, loaded: indexLoaded, loading: indexLoading, error: indexError, retry: readIndex } = useSearchIndex();
   const cfg = useStoreConfig();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -100,6 +100,8 @@ export const Navigation: React.FC = () => {
 
   // Search and the cart open above the menu; focus must not jump back to the menu button.
   const leaveMenu = () => { returnFocus.current = false; setMobileOpen(false); };
+  // A list that could not be read is read again (SA-04).
+  const openSearch = () => { leaveMenu(); readIndex?.(); setSearchOpen(true); };
 
   const linkClass = ({ isActive }: { isActive: boolean }) =>
     `text-sm font-medium whitespace-nowrap transition-colors duration-200 pb-1 ${
@@ -152,7 +154,7 @@ export const Navigation: React.FC = () => {
 
             {/* Right utility */}
             <div className="flex items-center gap-0 sm:gap-2 md:gap-4 lg:gap-2 xl:gap-4 justify-end shrink-0">
-              <button onClick={() => { leaveMenu(); setSearchOpen(true); }} className="inline-flex size-11 items-center justify-center text-brand-forest hover:text-brand-leaf transition-colors" aria-label="Search">
+              <button onClick={openSearch} className="inline-flex size-11 items-center justify-center text-brand-forest hover:text-brand-leaf transition-colors" aria-label="Search">
                 <Search size={18} strokeWidth={1.75} />
               </button>
               {/* Shop is the primary browse link — surface it in the header at
@@ -202,7 +204,7 @@ export const Navigation: React.FC = () => {
             panelRef={menuPanel}
             signedIn={Boolean(user)}
             onClose={() => setMobileOpen(false)}
-            onSearch={() => { leaveMenu(); setSearchOpen(true); }}
+            onSearch={openSearch}
           />
         )}
       </AnimatePresence>
@@ -224,6 +226,9 @@ export const Navigation: React.FC = () => {
               <SearchBox
                 products={products}
                 shopEmpty={indexLoaded && products.length === 0}
+                loading={!!indexLoading}
+                failed={!!indexError}
+                onRetry={readIndex}
                 variant="overlay"
                 autoFocus
                 onNavigated={() => setSearchOpen(false)}
