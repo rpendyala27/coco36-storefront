@@ -27,7 +27,7 @@ vi.mock('react', async (original) => {
 });
 
 type Listener = { type: string; run: () => void };
-let page: { y: number; listeners: Listener[] };
+let page: { y: number; listeners: Listener[]; address: { pathname: string; key: string; hash: string } };
 let useScrollMemory: typeof import('../../src/lib/scrollMemory').useScrollMemory;
 
 /** What the router does on popstate. It starts listening in a layout effect. */
@@ -37,6 +37,7 @@ let routed: boolean;
 /** Render the visit; true when it went back to a place. */
 function visit(pathname: string, key: string, type: string, hash = '') {
   rt.at = 0;
+  page.address = { pathname, key, hash };
   const wentBack = useScrollMemory({ pathname, key, hash }, type);
   const due = rt.due.splice(0);
   const run = (phase: Phase) => due.filter((e) => e.phase === phase).forEach((e) => e.run());
@@ -55,10 +56,11 @@ beforeEach(async () => {
   Object.assign(rt, { slots: [], at: 0, due: [] });
   draw = () => {};
   routed = false;
-  page = { y: 0, listeners: [] };
+  page = { y: 0, listeners: [], address: { pathname: '/', key: 'default', hash: '' } };
   vi.stubGlobal('window', {
     innerHeight: 800,
-    history: {},
+    history: { get state() { return page.address.key === 'default' ? { idx: 0 } : { key: page.address.key, idx: 1 }; } },
+    get location() { return page.address; },
     get scrollY() { return page.y; },
     scrollTo: ({ top }: { top: number }) => { page.y = top; },
     addEventListener: (type: string, run: () => void) => { page.listeners.push({ type, run }); },
@@ -86,6 +88,26 @@ describe('keeping the place of every history entry', () => {
     draw = () => { visit('/shop/beans', 'k1', 'POP'); };
     fire('popstate');
     expect(page.y).toBe(500);
+  });
+
+  it('a page being left keeps its place when the footer scrolls it up while the next one loads', () => {
+    visit('/shop', 'default', 'POP');
+    scrollTo(3400);
+    page.address = { pathname: '/impact', key: 'k1', hash: '' }; // tapped; the shop is still up
+    scrollTo(0);
+    visit('/impact', 'k1', 'PUSH');
+    expect(visit('/shop', 'default', 'POP')).toBe(true);
+    expect(page.y).toBe(3400);
+  });
+
+  it('sixty filter changes do not cost the page before the shop its place', () => {
+    visit('/', 'default', 'POP');
+    scrollTo(700);
+    visit('/shop', 'k0', 'PUSH');
+    scrollTo(0);
+    for (let i = 1; i <= 60; i++) visit('/shop', `k${i}`, 'REPLACE');
+    visit('/', 'default', 'POP');
+    expect(page.y).toBe(700);
   });
 
   it('Back from a # link on the first page of a visit returns to where it was tapped', () => {

@@ -13,7 +13,8 @@ import type { Product } from '../../src/types';
 
 type Slot = { value?: unknown; deps?: unknown[]; stop?: unknown };
 const rt = vi.hoisted(() => ({ on: false, slots: [] as Slot[], at: 0, due: [] as (() => void)[] }));
-const route = vi.hoisted(() => ({ path: '/shop', search: '', visits: 0, went: [] as { to: string; replace: boolean }[] }));
+/** `bar`: the address bar, where it is ahead of the page on screen (a page still loading). */
+const route = vi.hoisted(() => ({ bar: null as string | null, path: '/shop', search: '', visits: 0, went: [] as { to: string; replace: boolean }[] }));
 const shop = vi.hoisted(() => ({ products: [] as unknown[], tree: null as unknown }));
 
 vi.mock('react', async (original) => {
@@ -134,9 +135,13 @@ const linkTo = (text: string) => {
 const address = () => route.path + (route.search ? `?${route.search}` : '');
 
 beforeEach(() => {
+  route.bar = null;
   Object.assign(shop, { products: [LIGHT, DARK, PYRAMID], tree: TREE });
   vi.stubGlobal('document', { getElementById: () => null, querySelector: () => null, addEventListener: () => {}, removeEventListener: () => {} });
-  vi.stubGlobal('window', { addEventListener: () => {}, removeEventListener: () => {}, location: { get search() { return route.search && `?${route.search}`; } } });
+  vi.stubGlobal('window', { addEventListener: () => {}, removeEventListener: () => {}, location: {
+    get pathname() { return route.bar ?? route.path; },
+    get search() { return route.bar === null && route.search ? `?${route.search}` : ''; },
+  } });
 });
 
 describe('search follows the address', () => {
@@ -222,6 +227,47 @@ describe('filters and sort are in the address', () => {
     press('Baking', 'onToggle', false);
     press('Name A–Z', 'onClick');
     expect(address()).toBe('/shop?origin=India&origin=Mauritius&tag=baking&sort=name');
+  });
+
+  it('a filter tapped while a product page is loading keeps the others; a slider at rest leaves that page alone', () => {
+    vi.useFakeTimers();
+    try {
+      open('/shop?q=sugar&origin=India&sort=name');
+      route.bar = '/shop/some-product';
+      press('Mauritius', 'onToggle', false);
+      expect(address()).toBe('/shop?q=sugar&sort=name&origin=India&origin=Mauritius');
+      route.bar = null;
+      open('/shop');
+      (props(elements(tree).find((e) => e.type === 'input')!).onChange as (e: object) => void)({ target: { value: '500' } });
+      settle();
+      route.bar = '/shop/some-product';
+      vi.runAllTimers();
+      expect(route.went).toEqual([]);
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('a slider step made while the last one is being written is kept', () => {
+    vi.useFakeTimers();
+    try {
+      open('/shop');
+      const slider = () => props(elements(tree).find((e) => e.type === 'input')!);
+      const step = (value: string) => (slider().onChange as (e: object) => void)({ target: { value } });
+      step('700');
+      settle();
+      vi.runAllTimers(); // written, not drawn yet
+      step('500');
+      settle();
+      expect(slider().value).toBe(500);
+      vi.runAllTimers();
+      settle();
+      expect(address()).toBe('/shop?max=500');
+      step('400'); // "Shop all" before it rests: the step is dropped
+      settle();
+      visit('/shop');
+      vi.runAllTimers();
+      settle();
+      expect(address()).toBe('/shop');
+    } finally { vi.useRealTimers(); }
   });
 
   it('unknown values are ignored', () => {

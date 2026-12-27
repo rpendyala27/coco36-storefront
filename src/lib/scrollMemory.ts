@@ -11,7 +11,8 @@ import { cleanAddress } from './cleanAddress';
 interface Visit { key: string; pathname: string; hash: string }
 
 const STORAGE_KEY = 'coco36.scroll';
-const KEEP = 50;
+/** Every filter change makes a new key, so this is far more than anyone goes back. */
+const KEEP = 500;
 /** How long a slow page may take before the visitor stays at the top. */
 const WAIT_MS = 10_000;
 /** The page has been still for this long: done. */
@@ -64,7 +65,7 @@ export function restoreScroll(top: number): () => void {
     const now = Date.now();
     const full = document.documentElement.scrollHeight;
     if (full !== height) { height = full; changed = now; }
-    if (waiting && full - window.innerHeight >= top && !document.querySelector(LOADING)) waiting = false;
+    if (waiting && full - window.innerHeight >= top - 1 && !document.querySelector(LOADING)) waiting = false;
     if (!waiting && Math.abs(window.scrollY - top) > 1) {
       window.scrollTo({ top, behavior: 'instant' });
       changed = now;
@@ -88,6 +89,13 @@ function readPlaces(): void {
 
 /** Where the page on screen is now is where the visitor left it. */
 const keepPlace = () => { if (here !== null && !waiting) remember(here, window.scrollY); };
+
+/** The same on a scroll, unless the visitor has already left: the footer scrolls
+ *  the old page up while the next one loads. */
+const onScroll = () => {
+  const { location, history } = window;
+  if (entryId({ key: history.state?.key ?? 'default', pathname: location.pathname, hash: location.hash }) === here) keepPlace();
+};
 
 /** Keeps and restores places. The ref is true when this visit went back to one. */
 export function useScrollMemory(visit: Visit, type: string): RefObject<boolean> {
@@ -122,10 +130,10 @@ export function useScrollMemory(visit: Visit, type: string): RefObject<boolean> 
     const onLeave = () => {
       try { sessionStorage.setItem(STORAGE_KEY, JSON.stringify([...places])); } catch { /* private mode */ }
     };
-    window.addEventListener('scroll', keepPlace, { passive: true });
+    window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('pagehide', onLeave);
     return () => {
-      window.removeEventListener('scroll', keepPlace);
+      window.removeEventListener('scroll', onScroll);
       window.removeEventListener('pagehide', onLeave);
       window.history.scrollRestoration = 'auto';
     };

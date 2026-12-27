@@ -75,7 +75,7 @@ export const Shop = () => {
   const { tree, loading: treeLoading, error: treeError, retry: retryTree } = useCategories();
   const cfg = useStoreConfig();
   const navigate = useNavigate();
-  const { key: visitKey } = useLocation();
+  const { key: visitKey, pathname } = useLocation();
   const { categorySlug } = useParams<{ categorySlug?: string }>();
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -141,10 +141,16 @@ export const Shop = () => {
   const wantedMax = priceDraft ?? filters.maxRupees;
   const maxRupees = wantedMax !== null && wantedMax < priceCeil ? wantedMax : null;
   const priceVal = maxRupees ?? priceCeil;
-  useEffect(() => setPriceDraft(null), [visitKey]);
+  // The draft the last change wrote. One made since then is not in the address yet: keep it.
+  const written = useRef<number | null | undefined>(undefined);
+  useEffect(() => {
+    const was = written.current;
+    written.current = undefined;
+    setPriceDraft((draft) => (was === undefined || draft === was ? null : draft));
+  }, [visitKey]);
   useEffect(() => {
     if (priceDraft === null) return;
-    const t = setTimeout(() => change((now) => now), PRICE_REST_MS);
+    const t = setTimeout(() => { if (!leaving()) change((now) => now); }, PRICE_REST_MS);
     return () => clearTimeout(t);
   }, [priceDraft]);
 
@@ -241,11 +247,16 @@ export const Shop = () => {
     return list;
   }, [searchable, subtree, designation, search, origins, tagSlugs, slugKind, maxRupees, sortKey]);
 
+  /** Another page was opened and is still loading: this one is up until it is in. */
+  const leaving = () => window.location.pathname !== pathname;
   /** The address bar, with what the slider shows while it is still moving. Not
    *  the address of the last render: that comes a moment later, and a second
-   *  quick tap must keep the first. */
-  const addressNow = () => withShopFilters(new URLSearchParams(window.location.search), priceDraft === null ? {} : { maxRupees });
-  const change = (edit: (now: URLSearchParams) => URLSearchParams) => setSearchParams(edit(addressNow()), { replace: true });
+   *  quick tap must keep the first. Not another page's address either. */
+  const addressNow = () => withShopFilters(leaving() ? searchParams : new URLSearchParams(window.location.search), priceDraft === null ? {} : { maxRupees });
+  const change = (edit: (now: URLSearchParams) => URLSearchParams) => {
+    written.current = priceDraft;
+    setSearchParams(edit(addressNow()), { replace: true });
+  };
   const setFilters = (next: Partial<ShopFilters>) => change((now) => withShopFilters(now, next));
   const flip = (list: string[], value: string) => (list.includes(value) ? list.filter((v) => v !== value) : [...list, value]);
   const toggleOrigin = (origin: string) => change((now) => withShopFilters(now, { origins: flip(readShopFilters(now).origins, origin) }));

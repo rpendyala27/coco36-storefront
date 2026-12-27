@@ -65,6 +65,13 @@ describe('going back to a place', () => {
     expect(page.y).toBe(1200);
   });
 
+  it('reaches the very end of a page on a scaled screen, where the place has a fraction', () => {
+    restoreScroll(2200.4);
+    expect(page.y).toBe(2200);
+    for (let i = 0; i < 60; i++) run();
+    expect(frames).toHaveLength(0);
+  });
+
   it('waits at the top until the content is in, then goes', () => {
     Object.assign(page, { loading: true, y: 700 });
     restoreScroll(1200);
