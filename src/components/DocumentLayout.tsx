@@ -16,13 +16,14 @@ export const DOCUMENT_HEADING_CLASS = 'order-last basis-full text-right whitespa
 
 /**
  * Holds a tax document that is wider than a phone. The document scrolls
- * sideways inside this box, so the page itself does not. The box takes keyboard
+ * sideways inside this box, so the page itself does not. On screen it is never
+ * narrower than 48rem: squeezed further, its table columns touch. The box takes keyboard
  * focus so arrow keys can scroll it, and is named by the page's heading. On
  * paper nothing is clipped.
  */
 export function DocumentScrollBox({ labelledBy, children }: { labelledBy: string; children: ReactNode }) {
   return (
-    <div role="region" aria-labelledby={labelledBy} tabIndex={0} className="overflow-x-auto print:overflow-visible">
+    <div role="region" aria-labelledby={labelledBy} tabIndex={0} className="overflow-x-auto *:min-w-3xl print:overflow-visible print:*:min-w-0">
       {children}
     </div>
   );
