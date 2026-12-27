@@ -29,8 +29,10 @@ export function useCategories({ live = true }: { live?: boolean } = {}): { tree:
 
   useEffect(() => {
     let active = true;
-    // Only the newest read counts: an older one can answer after it.
+    // A good answer counts unless a newer one is already shown; a failure
+    // counts only for the newest read. Reads can answer out of order.
     let newest = 0;
+    let shown = 0;
 
     async function load() {
       const mine = ++newest;
@@ -40,8 +42,9 @@ export function useCategories({ live = true }: { live?: boolean } = {}): { tree:
         .is('deleted_at', null)
         .order('sort_order', { ascending: true })
         .order('name', { ascending: true });
-      if (!active || mine !== newest) return;
+      if (!active || mine < shown || (error && mine !== newest)) return;
       if (!error && data) {
+        shown = mine;
         setCats((data as CategoryRow[]).map(mapCategoryRow));
       }
       // No credentials (local dev) is not a failure: the demo catalogue shows.

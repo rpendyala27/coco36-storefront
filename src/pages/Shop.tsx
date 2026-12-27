@@ -113,7 +113,8 @@ export const Shop = () => {
   // path. The server already 301s these; this covers in-app navigation.
   const legacyCat  = searchParams.get('cat');
   const legacyName = searchParams.get('category');
-  const legacyTarget = !categorySlug && (legacyCat || legacyName) && !treeLoading
+  const legacyLink = !categorySlug && !!(legacyCat || legacyName);
+  const legacyTarget = legacyLink && !treeLoading && !treeFailed
     ? (legacyCat && tree.bySlug.get(legacyCat)) || tree.all.find((c) => c.name === legacyName) || null
     : undefined;
 
@@ -374,10 +375,13 @@ export const Shop = () => {
   // Loaded, and nothing is live: the shop is not open yet (SF-01). Not a
   // filter miss, so there is nothing to clear and nothing to request.
   const shopEmpty = !loading && !productsFailed && PRODUCTS.length === 0;
-  // F22: skeleton until the products AND (for a category URL) the category
+  // F22: skeleton until the products AND (for a category URL, old or new) the category
   // tree are in, so all products never flash before the category filter applies.
-  const gridLoading = (loading && PRODUCTS.length === 0) || (!!categorySlug && treeLoading);
-  const gridFailed  = !gridLoading && (productsFailed || (!!categorySlug && treeFailed));
+  const needsTree   = !!categorySlug || legacyLink;
+  const gridLoading = (loading && PRODUCTS.length === 0) || (needsTree && treeLoading);
+  const gridFailed  = !gridLoading && (productsFailed || (needsTree && treeFailed));
+  // The filters go away with the grid: the phone sheet must not come back open.
+  useEffect(() => { if (gridFailed) setFiltersOpen(false); }, [gridFailed]);
   const searchState = {
     products: PRODUCTS,
     loading: loading && PRODUCTS.length === 0,
@@ -642,7 +646,7 @@ export const Shop = () => {
             </div>
 
             {/* Mobile-only sticky "show results" bar — closes the filter sheet + jumps to the grid */}
-            {filtersOpen && (
+            {filtersOpen && !gridLoading && (
               <div className="fixed bottom-0 inset-x-0 z-50 bg-white border-t border-brand-line p-3 lg:hidden">
                 <button
                   onClick={() => { setFiltersOpen(false); requestAnimationFrame(() => document.getElementById('catalog')?.scrollIntoView({ behavior: 'smooth', block: 'start' })); }}

@@ -1,6 +1,6 @@
 import { createElement, isValidElement, type ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Navigate } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
@@ -272,6 +272,63 @@ describe('/shop', () => {
     expect(page.html()).not.toContain(FAILED);
   });
 
+  it('a good answer counts while a newer read is on its way, and when that one fails', async () => {
+    const first = slow();
+    const second = slow();
+    tables.products = first.promise;
+    const page = await open(Shop);
+    tables.products = second.promise;
+    await page.adminEdit('products');
+    first.answer(ok([VANILLA]));
+    await page.settle();
+    expect(page.html()).toContain('Test Vanilla Beans');
+    second.answer(fail);
+    await page.settle();
+    expect(page.html()).toContain('Test Vanilla Beans');
+    expect(page.html()).not.toContain(FAILED);
+  });
+
+  it('a good answer that lands after a newer read failed still fills the page', async () => {
+    const first = slow();
+    tables.products = first.promise;
+    const page = await open(Shop);
+    tables.products = fail;
+    await page.adminEdit('products');
+    expect(page.html()).toContain(FAILED);
+    first.answer(ok([VANILLA]));
+    await page.settle();
+    expect(page.html()).toContain('Test Vanilla Beans');
+    expect(page.html()).not.toContain(FAILED);
+  });
+
+  it('an old ?cat= link keeps its category on a failed read, and Retry follows it', async () => {
+    at('/shop', {}, 'cat=extracts-flavors');
+    tables.categories = fail;
+    const page = await open(Shop);
+    expect(page.find(Navigate)).toHaveLength(0);
+    expect(page.html()).toContain(FAILED);
+    tables.categories = ok(CATS);
+    await page.retry();
+    expect(props(page.find(Navigate)[0]).to).toBe('/shop/category/extracts-flavors');
+  });
+
+  it('the phone filter sheet shows no false count while loading, and does not come back after Retry', async () => {
+    const first = slow();
+    tables.products = first.promise;
+    const page = await open(Shop);
+    const filters = page.find('button').find((el) => String(props(el).className).startsWith('lg:hidden flex'));
+    (props(filters!).onClick as () => void)();
+    await page.settle();
+    expect(page.html()).toContain('fixed inset-0');
+    expect(page.html()).not.toContain('Show 0 results');
+    first.answer(fail);
+    await page.settle();
+    tables.products = ok([VANILLA]);
+    await page.retry();
+    expect(page.html()).toContain('Test Vanilla Beans');
+    expect(page.html()).not.toContain('fixed inset-0');
+  });
+
   it('with no Supabase settings it still shows the demo catalogue', async () => {
     db.configured = false;
     tables = { products: fail, search: fail, categories: fail };
@@ -342,6 +399,23 @@ describe('/shop/category/<slug>', () => {
     const page = await open(Shop);
     expect(page.html()).toContain(FAILED);
     expect(heads.every((h) => h === null)).toBe(true);
+  });
+
+  it('good categories count while a newer read is on its way, and when that one fails', async () => {
+    category('extracts-flavors');
+    const first = slow();
+    const second = slow();
+    tables.categories = first.promise;
+    const page = await open(Shop);
+    tables.categories = second.promise;
+    await page.adminEdit('categories');
+    first.answer(ok(CATS));
+    await page.settle();
+    expect(page.html()).toContain('Test Vanilla Beans');
+    second.answer(fail);
+    await page.settle();
+    expect(page.html()).toContain('Test Vanilla Beans');
+    expect(page.html()).not.toContain(FAILED);
   });
 
   it('a failed category refetch keeps the category on screen', async () => {
@@ -527,6 +601,32 @@ describe('search', () => {
     expect(reads()).toBe(3);
     expect(page.box()).toMatchObject({ loading: false, failed: false });
     expect(page.box().products).toMatchObject([{ name: 'Test Vanilla Beans' }]);
+  });
+
+  it('a list without its category words counts as failed and is read again', async () => {
+    tables.categories = fail;
+    const page = await load();
+    await page.openSearch();
+    expect(page.box()).toMatchObject({ loading: false, failed: true, shopEmpty: false });
+    tables.categories = ok(CATS);
+    (page.box().onRetry as () => void)();
+    await page.settle();
+    expect(page.box().products).toMatchObject([{ categoryText: 'Extracts & Flavors' }]);
+  });
+
+  it('the footer categories come back with the search list after an outage', async () => {
+    tables.search = fail;
+    tables.categories = fail;
+    vi.resetModules();
+    const { FooterShopLinks } = await import('../../src/components/FooterShopLinks');
+    const { useSearchIndex } = await import('../../src/hooks/useProducts');
+    let readAgain: (() => void) | undefined;
+    const page = await open(() => { readAgain = useSearchIndex().retry; return FooterShopLinks(); });
+    expect(page.html()).not.toContain('Extracts & Flavors');
+    Object.assign(tables, { search: ok([VANILLA]), categories: ok(CATS) });
+    readAgain!();
+    await page.settle();
+    expect(page.html()).toContain('Extracts & Flavors');
   });
 
   it('with no Supabase settings the header is not stuck on loading', async () => {

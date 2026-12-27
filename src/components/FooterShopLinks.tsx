@@ -1,4 +1,4 @@
-import { useMemo, type MouseEvent } from 'react';
+import { useEffect, useMemo, type MouseEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { useCategories } from '../hooks/useCategories';
 import { useSearchIndex } from '../hooks/useProducts';
@@ -27,7 +27,9 @@ export function footerLinkToTop(e: MouseEvent, scrollTo: (x: number, y: number) 
  */
 export function FooterShopLinks() {
   const { products } = useSearchIndex();
-  const { tree } = useCategories({ live: false });
+  const { tree, error, retry } = useCategories({ live: false });
+  // The search list is read again after an outage; the categories come with it (SA-04).
+  useEffect(() => { if (error && products.length > 0) retry?.(); }, [products]);
   const categories = useMemo(() => stockedRootCategories(tree, products), [tree, products]);
 
   return (

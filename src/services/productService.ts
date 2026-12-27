@@ -73,13 +73,15 @@ export const productService = {
       return () => {};
     }
 
-    // Only the newest read counts: an older one can answer after it.
+    // A good answer counts unless a newer one is already shown; a failure
+    // counts only for the newest read. Reads can answer out of order.
     let newest = 0;
+    let shown = 0;
     async function read() {
       const mine = ++newest;
       try {
         const list = await productService.list();
-        if (mine === newest) callback(list);
+        if (mine > shown) { shown = mine; callback(list); }
       } catch {
         if (mine === newest) onError();
       }
@@ -114,6 +116,7 @@ export const productService = {
 
     return () => {
       newest = -1; // a read still on its way is dropped
+      shown = Infinity;
       if (refetchTimer) clearTimeout(refetchTimer);
       void supabase.removeChannel(channel);
     };
@@ -152,10 +155,12 @@ export const productService = {
       supabase.from('categories').select('id, name, parent_id').is('deleted_at', null),
     ]);
 
-    if (prodRes.error) {
+    // Without the categories, a category word would match nothing.
+    const error = prodRes.error ?? catRes.error;
+    if (error) {
       // eslint-disable-next-line no-console
-      console.error('[productService.listSearch]', prodRes.error);
-      throw prodRes.error;
+      console.error('[productService.listSearch]', error);
+      throw error;
     }
 
     // id → {name, parentId}; walk parents to build "child … root" search text.
