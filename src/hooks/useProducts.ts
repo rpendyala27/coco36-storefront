@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { productService, type SearchProduct } from '../services/productService';
 import { PRODUCTS } from '../data/products';
 import { Product } from '../types';
@@ -10,6 +10,10 @@ interface UseProductsResult {
   loading: boolean;
   /** True when data came from Firestore (not the static fallback) */
   fromFirestore: boolean;
+  /** The newest read failed. Products already on screen stay. */
+  error?: boolean;
+  /** Read again. */
+  retry?: () => void;
 }
 
 /**
@@ -29,18 +33,22 @@ export function useProducts(): UseProductsResult {
   const [products, setProducts]         = useState<Product[]>([]);
   const [loading, setLoading]           = useState(true);
   const [fromSupabase, setFromSupabase] = useState(false);
+  const [error, setError]               = useState(false);
+  const [attempt, setAttempt]           = useState(0);
+
+  const retry = useCallback(() => {
+    setLoading(true);
+    setError(false);
+    setAttempt((n) => n + 1);
+  }, []);
 
   useEffect(() => {
-    let didReceiveFirst = false;
-
     let unsub: (() => void) | undefined;
 
     try {
       unsub = productService.subscribe((dbProducts) => {
-        if (!didReceiveFirst) {
-          didReceiveFirst = true;
-          setLoading(false);
-        }
+        setLoading(false);
+        setError(false);
 
         if (dbProducts.length > 0) {
           // Supabase is the source of truth — all 38 products + variants
@@ -49,9 +57,8 @@ export function useProducts(): UseProductsResult {
           setProducts(dbProducts);
           setFromSupabase(true);
         } else if (isSupabaseConfigured) {
-          // Configured but nothing came back (empty catalogue or a failed
-          // read): show the real empty state. Never flash the static demo
-          // catalogue on the live site (P38, F22).
+          // Configured and really empty: show the real empty state. Never
+          // flash the static demo catalogue on the live site (P38, F22).
           setProducts([]);
           setFromSupabase(false);
         } else {
@@ -59,17 +66,21 @@ export function useProducts(): UseProductsResult {
           setProducts(PRODUCTS);
           setFromSupabase(false);
         }
+      }, () => {
+        setLoading(false);
+        setError(true);
       });
     } catch {
       // Supabase unreachable. Demo data only when it was never configured.
-      setProducts(isSupabaseConfigured ? [] : PRODUCTS);
+      if (isSupabaseConfigured) setError(true);
+      else setProducts(PRODUCTS);
       setLoading(false);
     }
 
     return () => unsub?.();
-  }, []);
+  }, [attempt]);
 
-  return { products, loading, fromFirestore: fromSupabase };
+  return { products, loading, fromFirestore: fromSupabase, error, retry };
 }
 
 /**

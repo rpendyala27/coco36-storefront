@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { ProductCard } from '../components/ProductCard';
 import { SearchBox } from '../components/SearchBox';
+import { LoadFailed } from '../components/LoadFailed';
 import { ShopNotOpen } from '../components/ShopNotOpen';
 import { RequestProduct } from '../components/RequestProduct';
 import { TrustBand } from '../components/TrustBand';
@@ -63,12 +64,21 @@ const countryOf = (origin: string) => (origin.split('·')[0] ?? '').trim() || or
  * trail are real <a href> links.
  */
 export const Shop = () => {
-  const { products: PRODUCTS, loading } = useProducts();
-  const { tree, loading: treeLoading } = useCategories();
+  const { products: PRODUCTS, loading, error: productsError, retry: retryProducts } = useProducts();
+  const { tree, loading: treeLoading, error: treeError, retry: retryTree } = useCategories();
   const cfg = useStoreConfig();
   const navigate = useNavigate();
   const { categorySlug } = useParams<{ categorySlug?: string }>();
   const [searchParams, setSearchParams] = useSearchParams();
+
+  // A read failed and left nothing to show (SA-04). It says nothing about what
+  // the shop has, so nothing below may call the shop empty or a page missing.
+  const productsFailed = !!productsError && PRODUCTS.length === 0;
+  const treeFailed     = !!treeError && tree.all.length === 0;
+  const retryFailed = () => {
+    if (productsError) retryProducts?.();
+    if (treeError) retryTree?.();
+  };
 
   // The route is the source of truth for the category.
   const activeCategory = categorySlug ? tree.bySlug.get(categorySlug) ?? null : null;
@@ -77,11 +87,11 @@ export const Shop = () => {
   // that slug redirects, same rule as the server. Wait for the tree AND the
   // products, so neither a 404 nor a premature /shop shows first.
   const isAlias = !!categorySlug && Object.prototype.hasOwnProperty.call(CATEGORY_ALIASES, categorySlug.toLowerCase());
-  const aliasPending = isAlias && !activeCategory && (treeLoading || loading);
-  const categoryAlias = isAlias && !treeLoading && !loading && !activeCategory
+  const aliasPending = isAlias && !activeCategory && (treeLoading || loading || treeFailed || productsFailed);
+  const categoryAlias = isAlias && !aliasPending && !activeCategory
     ? categoryAliasTarget(categorySlug!, (slug) => tree.bySlug.has(slug), PRODUCTS)
     : null;
-  const unknownCategory = !!categorySlug && !treeLoading && !activeCategory && !aliasPending && !categoryAlias;
+  const unknownCategory = !!categorySlug && !treeLoading && !treeFailed && !activeCategory && !aliasPending && !categoryAlias;
 
   const [search, setSearch]           = useState(searchParams.get('q') ?? '');
   const [origins, setOrigins]         = useState<Set<string>>(new Set());
@@ -170,12 +180,12 @@ export const Shop = () => {
   const meta = useMemo(() => {
     if (unknownCategory) return notFoundMeta();
     if (categorySlug) {
-      if (!activeCategory || loading) return null;
+      if (!activeCategory || loading || productsFailed) return null;
       return categoryListingMeta(activeCategory, tree, productsInCategory(activeCategory, tree, PRODUCTS));
     }
     const m = shopMeta();
     return searching ? { ...m, robots: NOINDEX } : m;
-  }, [unknownCategory, categorySlug, activeCategory, loading, tree, PRODUCTS, searching]);
+  }, [unknownCategory, categorySlug, activeCategory, loading, productsFailed, tree, PRODUCTS, searching]);
   useSeo(meta);
 
   // ── Filter + sort ──
@@ -363,8 +373,18 @@ export const Shop = () => {
   const emptyCategory = !!activeCategory && !loading && inCategory.length === 0;
   // Loaded, and nothing is live: the shop is not open yet (SF-01). Not a
   // filter miss, so there is nothing to clear and nothing to request.
-  const shopEmpty = !loading && PRODUCTS.length === 0;
-  const shortIntro = activeCategory && loading && !activeCategory.description
+  const shopEmpty = !loading && !productsFailed && PRODUCTS.length === 0;
+  // F22: skeleton until the products AND (for a category URL) the category
+  // tree are in, so all products never flash before the category filter applies.
+  const gridLoading = (loading && PRODUCTS.length === 0) || (!!categorySlug && treeLoading);
+  const gridFailed  = !gridLoading && (productsFailed || (!!categorySlug && treeFailed));
+  const searchState = {
+    products: PRODUCTS,
+    loading: loading && PRODUCTS.length === 0,
+    failed: productsFailed,
+    onRetry: retryFailed,
+  };
+  const shortIntro = activeCategory && (loading || productsFailed) && !activeCategory.description
     ? `${activeCategory.name}. Ships across India.`
     : listingIntro(activeCategory, inCategory.length);
   const editorial = categorySlug ? categoryPage(categorySlug) : undefined;
@@ -410,7 +430,7 @@ export const Shop = () => {
               <p className="mt-3 max-w-3xl text-[16px] leading-relaxed text-brand-ink/80">{SHOP_LEDE}</p>
               <ShopPromises policy={cfg} />
               <div className="mt-6 max-w-xl">
-                <SearchBox variant="hero" initialValue={search} products={PRODUCTS} shopEmpty={shopEmpty} onSubmitQuery={runSearch} />
+                <SearchBox variant="hero" initialValue={search} {...searchState} shopEmpty={shopEmpty} onSubmitQuery={runSearch} />
               </div>
             </div>
           ) : introParas.length > 1 ? (
@@ -435,7 +455,7 @@ export const Shop = () => {
                 </p>
               )}
               <div className="mt-6 max-w-xl">
-                <SearchBox variant="hero" initialValue={search} products={PRODUCTS} shopEmpty={shopEmpty} onSubmitQuery={runSearch} />
+                <SearchBox variant="hero" initialValue={search} {...searchState} shopEmpty={shopEmpty} onSubmitQuery={runSearch} />
               </div>
             </div>
           ) : (
@@ -457,7 +477,7 @@ export const Shop = () => {
                   </p>
                 )}
               </div>
-              <SearchBox variant="hero" initialValue={search} products={PRODUCTS} shopEmpty={shopEmpty} onSubmitQuery={runSearch} />
+              <SearchBox variant="hero" initialValue={search} {...searchState} shopEmpty={shopEmpty} onSubmitQuery={runSearch} />
             </div>
           )}
         </div>
@@ -575,6 +595,7 @@ export const Shop = () => {
       <section id="catalog" className="scroll-mt-36 px-4 md:px-12 lg:px-20 pt-5 pb-10 md:py-10">
         <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-12">
           {/* Filters */}
+          {!gridFailed && (
           <aside className={`lg:col-span-3 ${filtersOpen ? 'fixed inset-0 z-50 bg-brand-paper overflow-y-auto px-5 pt-5 pb-28 lg:static lg:z-auto lg:bg-transparent lg:overflow-visible lg:p-0' : 'hidden lg:block'}`}>
             <div className="lg:sticky lg:top-40 space-y-7">
               <div className="flex justify-between items-center pb-2 border-b border-brand-forest">
@@ -632,9 +653,11 @@ export const Shop = () => {
               </div>
             )}
           </aside>
+          )}
 
           {/* Listing */}
-          <div className="lg:col-span-9">
+          <div className={gridFailed ? 'lg:col-span-12' : 'lg:col-span-9'}>
+            {!gridFailed && (
             <div className="flex justify-between items-center gap-4 mb-4 md:mb-6 flex-wrap min-h-9">
               <div className="flex gap-2 flex-wrap items-center">
                 <button onClick={() => setFiltersOpen(!filtersOpen)} className="lg:hidden flex items-center gap-2 px-3 py-1.5 border border-brand-line rounded-full text-[12px] font-medium">
@@ -664,11 +687,9 @@ export const Shop = () => {
                 </div>
               </div>
             </div>
+            )}
 
-            {/* F22: skeleton until the products AND (for a category URL) the
-                category tree are in, so all products never flash before the
-                category filter applies. */}
-            {(loading && PRODUCTS.length === 0) || (!!categorySlug && treeLoading) ? (
+            {gridLoading ? (
               <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-6">
                 {Array.from({ length: 6 }).map((_, i) => (
                   <div key={i} className="card">
@@ -677,6 +698,8 @@ export const Shop = () => {
                   </div>
                 ))}
               </div>
+            ) : gridFailed ? (
+              <LoadFailed onRetry={retryFailed} />
             ) : shopEmpty ? (
               <ShopNotOpen />
             ) : emptyCategory ? (
