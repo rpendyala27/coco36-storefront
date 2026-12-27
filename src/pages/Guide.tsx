@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 import { Breadcrumbs } from '../components/Breadcrumbs';
 import { ProductCard } from '../components/ProductCard';
+import { LoadFailed } from '../components/LoadFailed';
 import { useProducts } from '../hooks/useProducts';
 import { useCategories } from '../hooks/useCategories';
 import { useStoreConfig } from '../lib/storeConfig';
@@ -21,13 +22,19 @@ import { GUIDES, GUIDES_HUB, guideBySlug, guideFaqs, guidePath, productsForGuide
 export const Guide = () => {
   const { slug = '' } = useParams<{ slug: string }>();
   const guide = guideBySlug(slug);
-  const { products, loading } = useProducts();
-  const { tree } = useCategories();
+  const { products, loading, error, retry } = useProducts();
+  const { tree, loading: treeLoading, error: treeError, retry: retryTree } = useCategories();
   const cfg = useStoreConfig();
 
   useSeo(useMemo(() => (guide ? guideMeta(guide, cfg) : notFoundMeta()), [guide, cfg]));
 
   const items = useMemo(() => (guide ? productsForGuide(guide, products, tree) : []), [guide, products, tree]);
+  // Some families are matched by category, so "nothing here" needs both reads (SA-04).
+  const failed = (!!error && products.length === 0) || (!!treeError && tree.all.length === 0);
+  const retryFailed = () => {
+    if (error) retry?.();
+    if (treeError) retryTree?.();
+  };
   const shopCat = guide?.shopCategorySlug ? tree.bySlug.get(guide.shopCategorySlug) : undefined;
   const shopCatHasProducts = shopCat ? productsInCategory(shopCat, tree, products).length > 0 : false;
 
@@ -79,13 +86,17 @@ export const Guide = () => {
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6">
               {items.map((p, i) => <ProductCard key={p.id} product={p} index={i} />)}
             </div>
-          ) : !loading ? (
+          ) : loading || treeLoading ? (
+            <p role="status" className="text-sm text-brand-muted">Loading…</p>
+          ) : failed ? (
+            <LoadFailed onRetry={retryFailed} />
+          ) : (
             <div className="rounded-xl border border-dashed border-brand-line bg-brand-paper px-6 py-10 text-center">
               <p className="font-display italic text-xl text-brand-leaf mb-1">Nothing from this family is in the shop right now</p>
               <p className="text-sm text-brand-muted mb-5">New lots are added regularly.</p>
               <Link to="/shop" className="btn-primary text-sm">Shop all ingredients</Link>
             </div>
-          ) : null}
+          )}
         </div>
       </section>
 

@@ -110,6 +110,9 @@ vi.mock('../../src/context/CartContext', () => ({
 }));
 
 const { Shop } = await import('../../src/pages/Shop');
+const { ProductDetail } = await import('../../src/pages/ProductDetail');
+const { Home } = await import('../../src/pages/Home');
+const { Guide } = await import('../../src/pages/Guide');
 const { LoadFailed } = await import('../../src/components/LoadFailed');
 const { SearchBox } = await import('../../src/components/SearchBox');
 const { PRODUCTS: DEMO } = await import('../../src/data/products');
@@ -347,5 +350,119 @@ describe('/shop/category/<slug>', () => {
     await page.adminEdit('categories');
     expect(page.html()).toContain('Test Vanilla Beans');
     expect(page.html()).not.toContain(FAILED);
+  });
+});
+
+describe('product page', () => {
+  const product = (id: string) => at(`/shop/${id}`, { id });
+
+  it('a product, an unknown one and a failed read are three different pages', async () => {
+    product('test-vanilla-beans');
+    const full = await open(ProductDetail);
+    expect(full.html()).toContain('Test Vanilla Beans');
+    expect(lastHead()?.title).toContain('Test Vanilla Beans');
+
+    product('no-such-product');
+    expect((await open(ProductDetail)).html()).toContain('Product not found.');
+    expect(lastHead()?.robots).toContain('noindex');
+
+    product('test-vanilla-beans');
+    tables.products = fail;
+    const failed = (await open(ProductDetail)).html();
+    expect(failed).toContain(FAILED);
+    expect(failed).not.toContain('not found');
+    expect(failed).not.toContain('Error 404');
+  });
+
+  it('leaves the head the server sent while loading and on a failed read; Retry fills in the page', async () => {
+    product('test-vanilla-beans');
+    const other = productRow(2, 'Test Vanilla Powder', { id: 'c1', name: 'Extracts & Flavors' });
+    const first = slow();
+    tables.products = first.promise;
+    const page = await open(ProductDetail);
+    expect(page.html()).toContain('skeleton');
+    first.answer(fail);
+    await page.settle();
+    expect(page.html()).toContain(FAILED);
+    expect(heads.every((h) => h === null)).toBe(true);
+
+    tables.products = ok([VANILLA, other]);
+    await page.retry();
+    expect(page.html()).toContain('Test Vanilla Beans');
+    // The "you may also like" cards come from a second read of the same list.
+    expect(page.html()).toContain('Test Vanilla Powder');
+    expect(page.html()).not.toContain(FAILED);
+  });
+
+  it('a failed refetch keeps the product on screen', async () => {
+    product('test-vanilla-beans');
+    const page = await open(ProductDetail);
+    tables.products = fail;
+    await page.adminEdit('products');
+    expect(page.html()).toContain('Test Vanilla Beans');
+    expect(page.html()).not.toContain(FAILED);
+  });
+});
+
+describe('homepage', () => {
+  beforeEach(() => at('/'));
+
+  it('products, really empty and failed are three different pages', async () => {
+    expect((await open(Home)).html()).toContain('Test Vanilla Beans');
+
+    tables.products = ok([]);
+    const empty = (await open(Home)).html();
+    expect(empty).not.toContain('Featured ingredients');
+    expect(empty).not.toContain(FAILED);
+
+    tables.products = fail;
+    const page = await open(Home);
+    expect(page.html()).toContain('Featured ingredients');
+    expect(page.html()).toContain(FAILED);
+    tables.products = ok([VANILLA]);
+    await page.retry();
+    expect(page.html()).toContain('Test Vanilla Beans');
+    expect(page.html()).not.toContain(FAILED);
+  });
+});
+
+describe('guide', () => {
+  const NOTHING = 'Nothing from this family is in the shop right now';
+  const guide = (slug: string) => at(`/ingredients/${slug}`, { slug });
+
+  it('products, really empty and failed are three different sections', async () => {
+    guide('vanilla');
+    expect((await open(Guide)).html()).toContain('Test Vanilla Beans');
+
+    tables.products = ok([]);
+    const empty = (await open(Guide)).html();
+    expect(empty).toContain(NOTHING);
+    expect(empty).not.toContain(FAILED);
+
+    tables.products = fail;
+    const page = await open(Guide);
+    expect(page.html()).toContain(FAILED);
+    expect(page.html()).not.toContain(NOTHING);
+    expect(page.html()).toContain('Frequently asked questions');
+    expect(lastHead()?.title).toContain('anilla');
+    tables.products = ok([VANILLA]);
+    await page.retry();
+    expect(page.html()).toContain('Test Vanilla Beans');
+  });
+
+  it('a family matched by category does not say "nothing" until the categories are in', async () => {
+    guide('flours');
+    tables.products = ok([productRow(3, 'Test Buckwheat', { id: 'c2', name: 'Flours & Grains' })]);
+    const cats = slow();
+    tables.categories = cats.promise;
+    const page = await open(Guide);
+    expect(page.html()).not.toContain(NOTHING);
+    cats.answer(fail);
+    await page.settle();
+    expect(page.html()).not.toContain(NOTHING);
+    expect(page.html()).toContain(FAILED);
+    tables.categories = ok(CATS);
+    await page.retry();
+    expect(page.html()).toContain('Test Buckwheat');
   });
 });

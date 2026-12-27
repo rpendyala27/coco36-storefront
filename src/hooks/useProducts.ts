@@ -90,20 +90,24 @@ export function useProducts(): UseProductsResult {
  * (lib/productPath.resolveProductParam): a clean slug is `found`; a legacy
  * `<slug>-<uuid>`, bare UUID or static-catalogue slug is a `redirect` to the
  * clean URL; anything else is `gone` or `not-found`. `resolution` stays
- * undefined until the catalogue has loaded.
+ * undefined until the catalogue has loaded, and when it could not be read
+ * (`error`).
  */
 export function useProduct(id: string | undefined): {
   product: Product | undefined;
   resolution: ProductResolution<Product> | undefined;
   loading: boolean;
+  error?: boolean;
+  retry?: () => void;
 } {
-  const { products, loading } = useProducts();
+  const { products, loading, error: readFailed, retry } = useProducts();
+  const error = !!readFailed && products.length === 0;
   const resolution = useMemo(
-    () => (id && !loading ? resolveProductParam(id, products) : undefined),
-    [id, products, loading],
+    () => (id && !loading && !error ? resolveProductParam(id, products) : undefined),
+    [id, products, loading, error],
   );
   const product = resolution && resolution.kind === 'found' ? resolution.product : undefined;
-  return { product, resolution, loading };
+  return { product, resolution, loading, error, retry };
 }
 
 /**
