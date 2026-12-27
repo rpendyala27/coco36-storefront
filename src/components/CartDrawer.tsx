@@ -50,13 +50,15 @@ export const CartDrawer: React.FC = () => {
     closeButton.current?.focus({ preventScroll: true });
     const onKey = (e: KeyboardEvent) => {
       const controls = Array.from<HTMLElement>(panel.current?.querySelectorAll(DIALOG_CONTROLS) ?? []);
+      const focused = document.activeElement as HTMLElement;
       const act = dialogKey({
         key: e.key,
         shift: e.shiftKey,
         // The stock pop-up is a native modal <dialog> on top: its keys are its own.
         popupOpen: document.querySelector('dialog[open]') !== null,
         count: controls.length,
-        active: controls.indexOf(document.activeElement as HTMLElement),
+        active: controls.indexOf(focused),
+        outside: focused !== document.body && !panel.current?.contains(focused),
       });
       if (act === null) return;
       if (act === 'close') { closeCart(); return; }
@@ -127,7 +129,7 @@ export const CartDrawer: React.FC = () => {
 
             {/* Items */}
             <div className="flex-1 flex flex-col px-4 sm:px-6 py-5 [@media(min-height:700px)]:min-h-0 [@media(min-height:700px)]:overflow-y-auto [@media(min-height:700px)]:overscroll-contain">
-              <RemovedLinesNotice removed={removedLines} onDismiss={dismissRemovedLines} className="mb-5" />
+              <RemovedLinesNotice removed={removedLines} onDismiss={dismissRemovedLines} tall className="mb-5" />
               <PriceChangeNotice items={items} className="mb-5" />
               {legacyCount > 0 && (
                 <div className="mb-5 flex items-start gap-3 bg-amber-50 border border-amber-200 rounded-xl px-4 py-3">

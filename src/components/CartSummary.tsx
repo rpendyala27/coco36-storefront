@@ -58,14 +58,18 @@ export function CartSummaryBlock({ summary }: { summary: CartSummary }) {
 }
 
 /** One-time notice for lines dropped because the product was archived (F18). */
-export function RemovedLinesNotice({ removed, onDismiss, className = '' }: { removed: CartItem[]; onDismiss: () => void; className?: string }) {
+export function RemovedLinesNotice({ removed, onDismiss, tall = false, className = '' }: {
+  removed: CartItem[]; onDismiss: () => void;
+  /** A 44px Dismiss. Checkout keeps the small one. */
+  tall?: boolean; className?: string;
+}) {
   const text = removedLinesNotice(removed);
   if (!text) return null;
   return (
     <div role="status" className={`flex items-start gap-3 bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 ${className}`} data-testid="cart-removed">
       <AlertTriangle size={16} className="text-amber-600 shrink-0 mt-0.5" aria-hidden />
       <p className="flex-1 text-xs text-amber-800 leading-snug">{text}</p>
-      <button type="button" onClick={onDismiss} className="-my-2 -mr-3 inline-flex size-11 shrink-0 items-center justify-center text-amber-800 hover:text-amber-900" aria-label="Dismiss">
+      <button type="button" onClick={onDismiss} className={`${tall ? '-my-2 -mr-3 inline-flex size-11 items-center justify-center ' : ''}text-amber-800 hover:text-amber-900 shrink-0`} aria-label="Dismiss">
         <X size={14} aria-hidden="true" />
       </button>
     </div>

@@ -18,16 +18,21 @@ const DRAWER_ON_ADD = '(min-width: 768px)';
  * A key pressed while the drawer is open. 'close': close the drawer. A number:
  * focus that control instead. Null: the key is not the drawer's. While the
  * stock pop-up is open on top, every key is the pop-up's: one Esc closes the
- * pop-up only.
+ * pop-up only. Tab with focus on no control but not on the page behind either
+ * (the item list, where Firefox stops, or a button that has gone) is left to
+ * the browser, which goes on from that place.
  */
-export function dialogKey({ key, shift, popupOpen, count, active }: {
+export function dialogKey({ key, shift, popupOpen, count, active, outside }: {
   key: string; shift: boolean; popupOpen: boolean;
   /** Controls in the drawer, and which one has focus (-1: none of them). */
   count: number; active: number;
+  /** Focus is on something in the page behind. */
+  outside: boolean;
 }): 'close' | number | null {
   if (popupOpen) return null;
   if (key === 'Escape') return 'close';
   if (key !== 'Tab') return null;
+  if (active < 0 && !outside) return null;
   return nextTabStop(count, active, shift);
 }
 

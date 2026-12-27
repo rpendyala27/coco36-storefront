@@ -243,8 +243,10 @@ describe('the bigger targets stop at checkout, which this change leaves alone', 
     expect(notice(true)).toContain('size-11');
     expect(notice()).not.toContain('size-11');
     expect(answer(true).match(/min-h-11/g)).toHaveLength(2);
+    expect(answer(true)).toContain('flex-wrap');
     expect(answer()).toContain('Notify me');
     expect(answer()).not.toContain('min-h-11');
+    expect(answer()).not.toContain('flex-wrap');
   });
 
   it('Check keeps focus while it is busy', () => {

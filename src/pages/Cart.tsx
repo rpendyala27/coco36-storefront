@@ -19,7 +19,7 @@ const isLegacy = (sizeId: string) => !UUID_RE.test(sizeId);
  * Head is STATIC_PAGES['/cart'] applied by ScrollToTop.
  */
 export function CartPage() {
-  const { items, closeCart, removeItem, stock, maxQty, refreshStock, removedLines, dismissRemovedLines } = useCart();
+  const { items, isOpen, closeCart, removeItem, stock, maxQty, refreshStock, removedLines, dismissRemovedLines } = useCart();
   const cfg = useStoreConfig();
 
   useEffect(() => {
@@ -44,7 +44,7 @@ export function CartPage() {
           {itemCount} {itemCount === 1 ? 'item' : 'items'}
         </p>
 
-        <RemovedLinesNotice removed={removedLines} onDismiss={dismissRemovedLines} className="mt-8" />
+        <RemovedLinesNotice removed={removedLines} onDismiss={dismissRemovedLines} tall className="mt-8" />
         <PriceChangeNotice items={items} className="mt-8" />
 
         {legacyCount > 0 && (
@@ -63,7 +63,7 @@ export function CartPage() {
         )}
 
         {/* Always here, so the last line's removal is still announced. */}
-        <CartLines lines={summary.lines} className="mt-8" />
+        <CartLines lines={summary.lines} quiet={isOpen} className="mt-8" />
 
         {summary.isEmpty ? (
           <div className="mt-12 rounded-xl border border-dashed border-brand-line bg-brand-surface px-6 py-16 text-center">

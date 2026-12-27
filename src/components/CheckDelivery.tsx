@@ -43,7 +43,7 @@ export function CheckDelivery({ variantIds = [], compact = false }: { variantIds
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [idsKey]);
 
-  const onSubmit = (e: React.FormEvent) => { e.preventDefault(); void run(pin.trim()); };
+  const onSubmit = (e: React.FormEvent) => { e.preventDefault(); if (!busy) void run(pin.trim()); };
 
   return (
     <div className={compact ? 'text-sm' : 'border border-brand-line/60 rounded-xl p-4 text-sm'} data-testid="check-delivery">
@@ -58,17 +58,19 @@ export function CheckDelivery({ variantIds = [], compact = false }: { variantIds
           onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
           className="flex-1 min-w-0 min-h-11 text-base placeholder:text-brand-muted bg-transparent border-b border-brand-line/70 py-1 focus:outline-none focus:border-brand-forest"
         />
-        <button type="submit" disabled={busy} className="min-h-11 px-3 inline-flex items-center justify-center text-xs font-bold uppercase tracking-widest text-brand-forest disabled:opacity-40">
+        {/* Not `disabled` while busy: that would drop the focus. */}
+        <button type="submit" aria-disabled={busy} className="min-h-11 px-3 inline-flex items-center justify-center text-xs font-bold uppercase tracking-widest text-brand-forest aria-disabled:opacity-40">
           {busy ? <Loader2 size={14} className="animate-spin" /> : 'Check'}
         </button>
       </form>
       {error && <p role="alert" className="mt-2 text-red-700">{error}</p>}
-      {result && <DeliveryAnswer pin={pin} result={result} />}
+      {result && <DeliveryAnswer pin={pin} result={result} tall />}
     </div>
   );
 }
 
-export function DeliveryAnswer({ pin, result }: { pin: string; result: DeliveryCheck }) {
+/** `tall`: the waitlist form at 44px. Checkout shows this answer too, and keeps the small one. */
+export function DeliveryAnswer({ pin, result, tall = false }: { pin: string; result: DeliveryCheck; tall?: boolean }) {
   if (result.deliverable) {
     const eta = etaText(result);
     const fee = result.shippingFeePaise;
@@ -90,12 +92,12 @@ export function DeliveryAnswer({ pin, result }: { pin: string; result: DeliveryC
         <X size={15} className="mt-0.5 shrink-0" aria-hidden />
         <span>{result.message ?? `Not available at ${pin} yet.`}</span>
       </p>
-      {showsWaitlist(result) && <NotifyMe pin={pin} />}
+      {showsWaitlist(result) && <NotifyMe pin={pin} tall={tall} />}
     </div>
   );
 }
 
-function NotifyMe({ pin }: { pin: string }) {
+function NotifyMe({ pin, tall }: { pin: string; tall: boolean }) {
   const [email, setEmail] = useState('');
   const [state, setState] = useState<'idle' | 'busy' | 'done' | string>('idle');
   const submit = async (e: React.FormEvent) => {
@@ -105,12 +107,12 @@ function NotifyMe({ pin }: { pin: string }) {
   };
   if (state === 'done') return <p className="mt-2 text-brand-forest">Thanks. We&apos;ll email you when we deliver to {pin}.</p>;
   return (
-    <form onSubmit={submit} className="mt-2 flex items-center gap-2">
+    <form onSubmit={submit} className={`mt-2 flex items-center gap-2${tall ? ' flex-wrap' : ''}`}>
       <label htmlFor="notify-email" className="sr-only">Email</label>
       <input id="notify-email" type="email" required placeholder="Email me when you deliver here" value={email}
         onChange={(e) => setEmail(e.target.value)}
-        className="flex-1 min-w-0 min-h-11 text-base placeholder:text-brand-muted bg-transparent border-b border-brand-line/70 py-1 focus:outline-none focus:border-brand-forest" />
-      <button type="submit" disabled={state === 'busy'} className="min-h-11 px-3 inline-flex items-center justify-center text-xs font-bold uppercase tracking-widest text-brand-forest disabled:opacity-40">Notify me</button>
+        className={`${tall ? 'min-h-11 basis-60 text-base placeholder:text-brand-muted ' : ''}flex-1 min-w-0 bg-transparent border-b border-brand-line/70 py-1 focus:outline-none focus:border-brand-forest`} />
+      <button type="submit" disabled={state === 'busy'} className={`${tall ? 'ml-auto min-h-11 px-3 inline-flex items-center justify-center ' : ''}text-xs font-bold uppercase tracking-widest text-brand-forest disabled:opacity-40`}>Notify me</button>
       {state !== 'idle' && state !== 'busy' && <span role="alert" className="text-red-700 text-xs">{state}</span>}
     </form>
   );
