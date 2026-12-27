@@ -30,6 +30,8 @@ export function ensureServerSentry(): void {
       release: process.env.VERCEL_GIT_COMMIT_SHA,
       sendDefaultPii: false,
       tracesSampleRate: 0.1,
+      // Its Referer header is the shopper's full page address.
+      ignoreTransactions: ['/api/csp-report'],
       includeLocalVariables: false,
       registerEsmLoaderHooks: false,
       // Do not attach sentry-trace to Supabase or Resend calls.
@@ -75,6 +77,31 @@ export async function reportServerException(error: unknown): Promise<void> {
     await Sentry.flush(FLUSH_MS);
   } catch (flushError) {
     console.error('[sentry] flush failed', flushError instanceof Error ? flushError.name : 'error');
+  }
+}
+
+/**
+ * One warning, grouped by `fingerprint`, with `tags` as its only data. The SDK
+ * would add the incoming request with its Referer header, so that is removed.
+ */
+export async function reportServerMessage(message: string, fingerprint: string[], tags: Record<string, string>): Promise<void> {
+  if (!process.env.SENTRY_DSN?.trim()) return;
+  try {
+    ensureServerSentry();
+    if (!ready) return;
+    Sentry.withScope((scope) => {
+      scope.setLevel('warning');
+      scope.setFingerprint(fingerprint);
+      scope.setTags(tags);
+      scope.addEventProcessor((event) => {
+        delete event.request;
+        return event;
+      });
+      Sentry.captureMessage(message);
+    });
+    await Sentry.flush(FLUSH_MS);
+  } catch (error) {
+    console.error('[sentry] message failed', error instanceof Error ? error.name : 'error');
   }
 }
 

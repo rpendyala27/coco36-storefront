@@ -156,9 +156,9 @@ export const INFO_PAGES: InfoPage[] = [
       {
         heading: 'What COCO36 is',
         paragraphs: [
-          `${LEGAL_NAME} sells specialty baking and pastry ingredients to bakers, pastry chefs and chocolatiers across India. The ingredients come from select origins, bought direct from named makers and estates, never through anonymous brokers. The line under the name is from crop to craft.`,
-          'The shop brings together whole vanilla, unrefined cane sugars, speciality flours, finishing salt and kits. Where a product carries a certification, that mark is shown on the product, and the sourcing team sets it for that product. This page does not add a certification the product page does not already show.',
-          'Ingredient guides sit next to the shop. They explain how vanilla, cocoa and chocolate, sugars, flours, and spices and salt are grown, made and stored. Those guides are general knowledge about the ingredients. The product page is where the facts of a specific item live. The homepage is the short introduction. The shop is the full catalogue.',
+          `${LEGAL_NAME} sells specialty baking and pastry ingredients to bakers, pastry chefs and chocolatiers across India. The ingredients come from select origins, bought direct from named makers and estates, never through anonymous brokers.`,
+          'The shop brings together whole vanilla, unrefined cane sugars, speciality flours and finishing salt. Where a product carries a certification, that mark is shown on the product, and the sourcing team sets it for that product.',
+          'Our ingredient guides explain how vanilla, cocoa and chocolate, sugars, flours, and spices and salt are grown, made and stored.',
         ],
       },
       {
@@ -193,7 +193,7 @@ export const INFO_PAGES: InfoPage[] = [
           `Write or call about an order that has shipped, an ingredient in the catalogue, or an item that arrived damaged, wrong, missing, or expired or near expiry. ${returnsLine(policy)} ${dispatchLine(policy)} ${shippingPriceLine(policy)}`,
           `${supportHoursLine()} ${emailReplyLine()}`,
           'The catalogue is specialty baking and pastry ingredients from select origins, bought direct from the maker, for bakers, pastry chefs and chocolatiers. We ship across India.',
-          'If you are deciding what to buy, the shop lists every ingredient, and the ingredient guides explain vanilla, cocoa and chocolate, sugars, flours, and spices and salt. This page is how to reach a person. The FAQ, shipping page and returns page say the same things about orders.',
+          'If you are deciding what to buy, the shop lists every ingredient, and the ingredient guides explain vanilla, cocoa and chocolate, sugars, flours, and spices and salt.',
         ],
       },
       { heading: 'Company details', bullets: sellerDetailLines() },
@@ -211,7 +211,7 @@ export const INFO_PAGES: InfoPage[] = [
     sections: () => [
       {
         paragraphs: [
-          'These are the answers on dispatch, delivery estimates, shipping cost, returns, refunds, cancellations and how to reach us. The shipping and returns pages say the same things in full.',
+          'These are the answers on dispatch, delivery estimates, shipping cost, returns, refunds, cancellations and how to reach us.',
         ],
       },
     ],

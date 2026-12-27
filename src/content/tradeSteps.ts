@@ -3,7 +3,7 @@ import { WHOLESALE_GUIDE_PATH, WHOLESALE_MINIMUMS, WHOLESALE_PAYMENT } from './w
 /** Four-step strip on /trade. The full explainer stays on the wholesale guide. */
 export const TRADE_STEPS = [
   { n: '01', title: 'Enquire', body: 'Tell us the products, pack sizes and roughly how much you use. We come back with availability, a quote and lead times.' },
-  { n: '02', title: 'Trial pack', body: `Trial packs available once launch stock lands (from early December). Paid packs, not free samples. ${WHOLESALE_MINIMUMS}` },
+  { n: '02', title: 'Trial pack', body: `Trial packs are available once the shop is open. Paid packs, not free samples. ${WHOLESALE_MINIMUMS}` },
   { n: '03', title: 'First order', body: `After you have tried a pack, place a first wholesale order at the product minimum. ${WHOLESALE_PAYMENT} ${WHOLESALE_MINIMUMS}` },
   { n: '04', title: 'Scale up', body: 'Move to larger, repeat or standing orders as your kitchen needs grow.' },
 ] as const;

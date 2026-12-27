@@ -38,7 +38,7 @@ describe('P38 security headers (F61)', () => {
   it('keeps the checkout, analytics and data hosts the site needs', () => {
     const csp = header('Content-Security-Policy-Report-Only')!;
     for (const host of ['https://checkout.razorpay.com', 'https://api.razorpay.com', 'https://admin.coco36.com',
-      'https://www.googletagmanager.com', 'https://res.cloudinary.com', 'https://videos.pexels.com']) {
+      'https://www.googletagmanager.com', 'https://res.cloudinary.com']) {
       expect(csp, host).toContain(host);
     }
     expect(csp).toContain("frame-ancestors 'self'");

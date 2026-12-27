@@ -104,10 +104,10 @@ const pistachioIngredients = [
 
 const pistachioSteps = [
   '**Toast kataifi** in fat until deep golden and crisp; **cool fully**. Soft pastry is the usual failure.',
-  '**Build filling:** stir paste with melted white chocolate (if using), tahini and salt; fold in cooled kataifi. Film honesty: if white chocolate is in the mix, show it — pure paste alone did not create a sweetened filling.',
+  '**Build filling:** stir paste with melted white chocolate (if using), tahini and salt; fold in cooled kataifi.',
   '**Shell:** temper couverture; line a bar mould; chill briefly until just set.',
   '**Fill and cap;** tap out bubbles; set; unmould.',
-  'Serve cool room temperature. No borrowed shelf-life claims.',
+  'Serve at cool room temperature.',
 ];
 
 export const BAKING_NOTES: BakingNote[] = [
@@ -118,14 +118,14 @@ export const BAKING_NOTES: BakingNote[] = [
     schemaDescription: 'COCO36 ingredient guides for Indian bakers — couverture vs compound, natural vs Dutch cocoa, and pistachio paste for baking, gelato and mithai.',
     h1: 'Baking notes',
     crumb: 'Baking notes',
-    updated: '2026-11-10',
+    updated: '2026-12-27',
     sections: [
       {
         blocks: [
           { type: 'p', text: 'These guides help Indian bakers choose couverture versus compound chocolate, natural (non-alkalised) versus Dutch-process cocoa, and unsweetened pistachio paste versus cream for baking, gelato, viennoiserie, entremets and mithai. Short, practical notes from COCO36 for bakers and pastry cooks across India — how ingredients behave, how to read a label, and how to choose for the recipe. The writing stays crop-to-craft.' },
-          { type: 'p', text: 'These three guides are the December **Ingredient Notes** cluster (Instagram link-in-bio destination once published and approved):' },
+          { type: 'p', text: 'Start with these three:' },
           { type: 'ol', items: [
-            '**[Couverture vs compound chocolate: what Indian bakers should use](/guides/couverture-vs-compound)**\nCocoa-butter-rich couverture versus compound’s other fat matrix — comparison, not a universal winner.',
+            '**[Couverture vs compound chocolate: what Indian bakers should use](/guides/couverture-vs-compound)**\nWhat each one is, how it handles, and when to use it.',
             '**[Natural (non-alkalised) vs Dutch-process cocoa powder: which one for your bake](/guides/natural-vs-dutch-cocoa)**\nAcidity, colour and leavening — darker is not automatically better.',
             '**[Pistachio paste for baking, gelato, viennoiserie and mithai](/guides/pistachio-paste-dubai-chocolate-at-home)**\nUnsweetened paste versus sweetened cream — for gelato, frangipane, entremets and mithai, with a Dubai-style bar as one method.',
           ] },
@@ -133,7 +133,6 @@ export const BAKING_NOTES: BakingNote[] = [
           { type: 'p', text: '**[Chocolate and cocoa for Christmas baking in India: plum cake, brownies, ganache and gifts](/guides/christmas-chocolate-baking)**\nWhich chocolate and cocoa to use for Indian Christmas baking — plum cake, brownies, ganache, hot chocolate and gift boxes — plus tips for a warm kitchen. Dutch-process cocoa, couverture and pistachio paste are coming soon to the COCO36 shop.' },
           { type: 'p', text: '**[How to buy wholesale baking ingredients in India](/guides/how-to-buy-wholesale-baking-ingredients-india)**\nEnquire, a paid trial pack, a first order, then scale up. For bakeries, cafés and chocolatiers.' },
           { type: 'p', text: 'Also browse our longer [ingredient library](/ingredients) (vanilla, cocoa & chocolate, sugars & jaggery, flours, spices & salt) and the [shop](/shop).' },
-          { type: 'p', text: 'New guides publish here first. Product pages for December heroes go live only when stock and copy are approved — guides never invent availability.' },
         ],
       },
     ],
@@ -156,13 +155,13 @@ export const BAKING_NOTES: BakingNote[] = [
     schemaDescription: 'Couverture vs compound chocolate for Indian bakers: cocoa butter vs other fats, tempering, when to use each, and how to read a 1 kg pack.',
     h1: 'Couverture vs compound chocolate: what Indian bakers should use',
     crumb: 'Couverture vs compound',
-    updated: '2026-11-10',
+    updated: '2026-12-27',
     sections: [
       {
         blocks: [
           { type: 'p', text: 'Couverture is cocoa-butter-rich chocolate; compound uses a different principal fat (usually other vegetable fats), which is why the two handle and taste differently even when the blocks look similar. Walk into any bakery supplier in India and you will meet two kinds of “chocolate for baking”: **couverture** and **compound**. They look similar in a block. They behave differently in a tempering bowl, on a moulded egg, or on a warm Indian kitchen counter in May.' },
-          { type: 'p', text: 'This guide helps home bakers, pastry students and small kitchens choose a **fat system for the job**. It is not a blanket “compound is bad” verdict. At COCO36 we talk crop-to-craft: Rohan’s family farms in West Godavari, Andhra Pradesh, so heat, humidity and monsoon storage are part of the brief.' },
-          { type: 'p', text: 'For pod-to-bar basics see [Cocoa & chocolate](/ingredients/cocoa-chocolate). Hub for this cluster: [Guides](/guides). Dark couverture is coming soon to the COCO36 shop. Until then, [browse the shop](/shop).' },
+          { type: 'p', text: 'This guide helps home bakers, pastry students and small kitchens choose a **fat system for the job**. It is not a blanket “compound is bad” verdict. At COCO36 we talk crop-to-craft: our family farms in West Godavari, Andhra Pradesh, so heat, humidity and monsoon storage are part of the brief.' },
+          { type: 'p', text: 'For pod-to-bar basics see [Cocoa & chocolate](/ingredients/cocoa-chocolate). More guides: [Guides](/guides). Dark couverture is coming soon to the COCO36 shop. Until then, [browse the shop](/shop).' },
         ],
       },
       {
@@ -170,7 +169,7 @@ export const BAKING_NOTES: BakingNote[] = [
         blocks: [
           { type: 'p', text: '**Couverture** is real chocolate **rich in cocoa butter** (with cocoa mass, sugar, and sometimes milk or emulsifiers). Extra cocoa butter makes melted chocolate more fluid for thin coatings; when correctly tempered it sets with gloss and snap. Couverture is a **formulated** product — not a single ingredient, and not “100% cacao” unless the label literally says so.' },
           { type: 'p', text: '**Compound chocolate** (often “cooking chocolate”, “coating chocolate” or compound slabs) uses a **different principal fat matrix** — typically other vegetable fats in place of most cocoa butter. It generally does not require classical tempering. It can be the right choice for volume work. It is not the same material as couverture.' },
-          { type: 'p', text: 'Important nuance (from maker technical pages such as Valrhona on couverture and Barry Callebaut on compound coatings): **cocoa butter itself is a vegetable fat**. When we say compound uses “other vegetable fats,” we mean fats other than cocoa butter as the principal working fat — not a plant-versus-non-plant distinction. Compound **need not contain absolutely zero cocoa butter**; read the actual pack. Do not claim “zero cocoa butter” unless the label says so.' },
+          { type: 'p', text: 'Important nuance (from maker technical pages such as Valrhona on couverture and Barry Callebaut on compound coatings): **cocoa butter itself is a vegetable fat**. When we say compound uses “other vegetable fats,” we mean fats other than cocoa butter as the principal working fat — not a plant-versus-non-plant distinction. Compound **need not contain absolutely zero cocoa butter**; read the actual pack.' },
         ],
       },
       {
@@ -181,7 +180,7 @@ export const BAKING_NOTES: BakingNote[] = [
             'Compound: quick drips, school fudge, high-volume coated biscuits.',
             'Couverture: bonbons, thin shells, shiny glaze, ganache where cacao flavour matters.',
           ] },
-          { type: 'p', text: 'Neither suits every job. On a menu or a reel, name the fat system you actually used.' },
+          { type: 'p', text: 'Neither suits every job.' },
         ],
       },
       {
@@ -195,7 +194,7 @@ export const BAKING_NOTES: BakingNote[] = [
             '**Origin story, if any.** Named Indian cacao vs blended vs unnamed fat.',
           ] },
           { type: 'p', text: 'Price for a baker’s 1 kg block varies with cocoa butter content, origin, brand and retail vs trade. Treat web “from ₹X/kg” quotes as supplier-specific, not a national average. Commodity cocoa futures are not the same as retail couverture.' },
-          { type: 'p', text: 'Sources for definitions (not Coco36 specs): [Valrhona — Couverture chocolate](https://www.valrhona.com/en/l-ecole-valrhona/discover-l-ecole-valrhona/chocolate-terminology/couverture-chocolate); [Barry Callebaut — Compound coatings](https://www.barry-callebaut.com/en/trends-insights/compound-coatings-confectionery-bakery-pastry-biscuits-and-cereals); [Callebaut — Tempering](https://www.callebaut.com/en-US/callebaut-chocolate-academy/tutorials/tempering/how-to).' },
+          { type: 'p', text: 'Sources: [Valrhona — Couverture chocolate](https://www.valrhona.com/en/l-ecole-valrhona/discover-l-ecole-valrhona/chocolate-terminology/couverture-chocolate); [Barry Callebaut — Compound coatings](https://www.barry-callebaut.com/en/trends-insights/compound-coatings-confectionery-bakery-pastry-biscuits-and-cereals); [Callebaut — Tempering](https://www.callebaut.com/en-US/callebaut-chocolate-academy/tutorials/tempering/how-to).' },
         ],
       },
       {
@@ -213,21 +212,21 @@ export const BAKING_NOTES: BakingNote[] = [
       {
         heading: 'Practical guidance: a side-by-side bake-bench comparison',
         blocks: [
-          { type: 'p', text: 'Phrase this as **kitchen guidance you can log yourself**, not as a scored lab result. A single brownie **cannot isolate fat effect** from sugar, cocoa solids and full formulation differences.' },
-          { type: 'p', text: '**Protocol (aligns with our Ingredient Notes reel demo):**' },
+          { type: 'p', text: 'You can run this test in your own kitchen. A single brownie **cannot isolate fat effect** from sugar, cocoa solids and full formulation differences.' },
+          { type: 'p', text: '**How to run it:**' },
           { type: 'ol', items: [
-            'Choose a tested chocolate brownie formula. Swap **only equal mass** of dark couverture vs dark compound; keep every other mass, pan, depth and bake programme constant. Match sugar and cocoa content as closely as practical, and **disclose remaining differences**.',
+            'Choose a tested chocolate brownie formula. Swap **only equal mass** of dark couverture vs dark compound; keep every other mass, pan, depth and bake programme constant. Match sugar and cocoa content as closely as practical.',
             'Read both ingredient panels; underline cocoa butter vs the named other fat.',
-            'Optional separate tests: small ganaches from a **trial starting ratio** (for example 2:1 chocolate:cream by mass — adjust if a compound separates); equal-thickness snap tiles using each supplier’s correct process; equal melt samples under a shared safe warming programme. Log temperatures. No universal “melts faster” claim without your measured log.',
-            'Taste cooled brownies side by side. **Do not pre-script a winner.** If they look similar, say so.',
+            'Optional separate tests: small ganaches from a **trial starting ratio** (for example 2:1 chocolate:cream by mass — adjust if a compound separates); equal-thickness snap tiles using each supplier’s correct process; equal melt samples under a shared safe warming programme. Log temperatures.',
+            'Taste cooled brownies side by side.',
           ] },
-          { type: 'p', text: 'Write the batch log. That notebook line beats any influencer verdict.' },
+          { type: 'p', text: 'Write down the result of each batch.' },
         ],
       },
       {
         heading: 'Ganache caveat',
         blocks: [
-          { type: 'p', text: 'Ganache is its own application test. A trial starting ratio such as 2:1 chocolate to cream by mass may work cleanly with one couverture and seize or separate with a compound that carries a different fat and emulsifier package. Report what happens; do not publish a single ratio as interchangeable across fat systems. Brownie batter does not need tempering; moulded shells do.' },
+          { type: 'p', text: 'Ganache is its own application test. A trial starting ratio such as 2:1 chocolate to cream by mass may work cleanly with one couverture and seize or separate with a compound that carries a different fat and emulsifier package. Brownie batter does not need tempering; moulded shells do.' },
         ],
       },
       {
@@ -252,7 +251,7 @@ export const BAKING_NOTES: BakingNote[] = [
             '[Guides hub](/guides)',
             '[Browse the shop](/shop)',
           ] },
-          { type: 'p', text: 'Couverture is a recipe of cocoa ingredients and sugar, not a single-ingredient cacao. This page does not give a fat percentage, a cocoa percentage, or an origin for COCO36 couverture.' },
+          { type: 'p', text: 'Couverture is a recipe of cocoa ingredients and sugar, not a single-ingredient cacao.' },
         ],
       },
     ],
@@ -278,13 +277,13 @@ export const BAKING_NOTES: BakingNote[] = [
     schemaDescription: 'Natural (non-alkalised) vs Dutch-process cocoa for cakes and hot chocolate in India — acidity, colour, soda vs powder, and how to choose.',
     h1: 'Natural (non-alkalised) vs Dutch-process cocoa powder: which one for your bake',
     crumb: 'Cocoa powder',
-    updated: '2026-11-10',
+    updated: '2026-12-27',
     sections: [
       {
         blocks: [
           { type: 'p', text: 'Natural (non-alkalised) cocoa is more acidic; Dutch-process (alkalised) cocoa has reduced acidity, which changes colour, flavour, and how the powder interacts with baking soda or baking powder. Cocoa powder looks simple: a brown pouch next to the maida. In the bowl it is not. **Natural (non-alkalised)** and **Dutch-process** (alkalised) cocoa taste different, colour differently, and change how a batter’s **acid / leavener balance** behaves.' },
           { type: 'p', text: '**Dark colour doesn’t tell you everything.** A darker spoon is not a universal flavour or quality ranking.' },
-          { type: 'p', text: 'COCO36 comes at cocoa from farm and pastry: Rohan’s roots are in a West Godavari farming family. Wider cacao story: [Cocoa & chocolate](/ingredients/cocoa-chocolate). Cluster hub: [Guides](/guides). Dutch-process cocoa is coming soon to the COCO36 shop.' },
+          { type: 'p', text: 'Wider cacao story: [Cocoa & chocolate](/ingredients/cocoa-chocolate). More guides: [Guides](/guides). Dutch-process cocoa is coming soon to the COCO36 shop.' },
         ],
       },
       {
@@ -303,7 +302,6 @@ export const BAKING_NOTES: BakingNote[] = [
         heading: 'Dutch-process (alkalised) cocoa',
         blocks: [
           { type: 'p', text: 'Dutch-process cocoa is treated with an alkaline solution that **reduces acidity**, generally darkens colour and alters flavour (practical bakery references such as [King Arthur — Dutch-process vs natural (non-alkalised) cocoa](https://www.kingarthurbaking.com/blog/2020/07/15/dutch-process-vs-natural-cocoa)). It is often milder and disperses well in drinks. Many bakery sponges pair it with **baking powder**.' },
-          { type: 'p', text: 'We do not publish fictitious pH meter readouts. Process direction is qualitative unless a supplier sheet gives a measured value for that batch.' },
         ],
       },
       {
@@ -346,12 +344,11 @@ export const BAKING_NOTES: BakingNote[] = [
       {
         heading: 'Practical guidance: one powder-led recipe, two cocoas',
         blocks: [
-          { type: 'p', text: 'Aligns with Ingredient Notes · 02: illustrate substitution in a **pre-tested baking-powder-led** mini-cake. This does **not** prove that Dutch cocoa “fails” with soda, and it does not isolate alkalisation from fat/roast/origin.' },
+          { type: 'p', text: 'Use a **baking-powder-led** mini-cake recipe you already trust, so that the cocoa is the only change. The result does **not** prove that Dutch cocoa “fails” with soda.' },
           { type: 'ol', items: [
             'Confirm both pouches are labelled natural (non-alkalised) vs Dutch-process by the supplier.',
             'Keep cocoa mass and every other ingredient fixed; bake matched tins together; cool equally.',
-            'Compare colour, height, crumb and flavour. **No pre-written winner.**',
-            'Teaching props: show soda and powder in separate dishes — not a fake chemical strip “lab value.”',
+            'Compare colour, height, crumb and flavour.',
           ] },
           { type: 'p', text: 'If you later test a soda-led formula, change only one variable at a time and log it.' },
         ],
@@ -379,7 +376,7 @@ export const BAKING_NOTES: BakingNote[] = [
       {
         heading: 'Christmas and New Year orders',
         blocks: [
-          { type: 'p', text: 'December chocolate cupcakes and New Year layer cakes are exactly when a wrong cocoa swap shows up in a client photo. Check the **exact cocoa** your tested recipe was developed with before you scale a holiday batch. This is recipe hygiene, not a claim about every plum cake or fruit cake formula.' },
+          { type: 'p', text: 'December chocolate cupcakes and New Year layer cakes are exactly when a wrong cocoa swap shows up in a client photo. Check the **exact cocoa** your tested recipe was developed with before you scale a holiday batch.' },
         ],
       },
       {
@@ -417,14 +414,14 @@ export const BAKING_NOTES: BakingNote[] = [
     schemaDescription: 'Pistachio paste vs cream for Indian bakers: unsweetened paste for gelato, frangipane, entremets and mithai, and how to read the label.',
     h1: 'Pistachio paste for baking, gelato, viennoiserie and mithai',
     crumb: 'Pistachio paste',
-    updated: '2026-11-10',
+    updated: '2026-12-27',
     sections: [
       {
         blocks: [
           { type: 'p', text: 'Pistachio paste should be unsweetened ground pistachios; pistachio cream usually adds sugar and often other fats or milk — read the label first, then use paste when you want to control sweetness in gelato, frangipane, entremets, mithai or a Dubai-style bar.' },
           { type: 'p', text: 'This guide is for home bakers, pastry cooks, gelato makers and mithai kitchens who want **unsweetened pistachio paste** they can dose themselves. It separates **paste from cream**, shows how to read the jar, and then covers the jobs paste does well: gelato, croissant and frangipane fillings, entremets and mithai. A **Dubai-style / kunafa chocolate** bar appears later as one method, not as the only reason to keep paste on the bench.' },
           { type: 'p', text: 'COCO36 sources origin ingredients for Indian bakers. Hub: [Guides](/guides). Chocolate technique: [Cocoa & chocolate](/ingredients/cocoa-chocolate), [Couverture vs compound](/guides/couverture-vs-compound).' },
-          { type: 'p', text: 'Pistachio paste is coming soon to the COCO36 shop, and it will not be sold as cream. Until then, this guide and [Shop](/shop) only — no product CTA inventing stock.' },
+          { type: 'p', text: 'Pistachio paste is coming soon to the COCO36 shop, and it will not be sold as cream. Until then, [browse the shop](/shop).' },
         ],
       },
       {
@@ -436,8 +433,7 @@ export const BAKING_NOTES: BakingNote[] = [
       {
         heading: 'What unsweetened pistachio paste means',
         blocks: [
-          { type: 'p', text: 'A verified **100% pistachio paste** is pistachios ground to a paste **without added sugar** (reference example: [Callebaut Pure Pistachio Paste](https://www.callebaut.com/en/products/callebaut/nuts-pure-pistachio-paste/NPO-PI1-2B-18A) — explicitly 100% pistachio and unsweetened). Evidence is for that labelled product; always confirm the jar in your hand.' },
-          { type: 'p', text: 'On a COCO36 page we will say **pure 100% pistachio paste, unsweetened** only when that is true of the labelled product.' },
+          { type: 'p', text: 'A verified **100% pistachio paste** is pistachios ground to a paste **without added sugar** (reference example: [Callebaut Pure Pistachio Paste](https://www.callebaut.com/en/products/callebaut/nuts-pure-pistachio-paste/NPO-PI1-2B-18A) — explicitly 100% pistachio and unsweetened). Always check the jar in your hand.' },
           { type: 'p', text: 'Unsweetened paste lets the maker **choose the sweetness** in a gelato base, a frangipane, a mithai filling or a chocolate centre. It is **not** a ready-made sweetened filling and **not** an automatic 1:1 swap for cream.' },
         ],
       },
@@ -445,7 +441,7 @@ export const BAKING_NOTES: BakingNote[] = [
         heading: 'What pistachio cream usually is',
         blocks: [
           { type: 'p', text: 'Sweetened pistachio cream / spread typically adds sugar and often oils, milk powders or cocoa butter. One transparent manufacturer example is Pistì’s cream declaration (pistachio plus sugar, milk powders, oils and other listed ingredients — see [Pistì premium pack ingredients](https://shop.pisti.it/en/products/pistachio-spreadable-cream-in-premium-pack)). That is **one example**, not every cream on earth.' },
-          { type: 'p', text: 'Sweetened creams can be valid for other jobs — a ready spread, a quick croissant filling when you accept the sugar and fat already in the jar. We do **not** call all green creams fake, dyed or low quality. **Colour is not the ingredient list.**' },
+          { type: 'p', text: 'Sweetened creams can be valid for other jobs — a ready spread, a quick croissant filling when you accept the sugar and fat already in the jar. **Colour is not the ingredient list.**' },
           { type: 'table', headers: ['Jar claim', 'Composition idea', 'When it helps'], rows: [
             ['100% / unsweetened paste', 'Pistachios', 'Best control — you add sugar, dairy or chocolate per recipe'],
             ['Sweetened cream / spread', 'Pistachios + sugar + other fats/milk', 'Convenient; different sugar/fat balance, not a 1:1 paste swap'],
@@ -475,7 +471,6 @@ export const BAKING_NOTES: BakingNote[] = [
         heading: 'Unsweetened paste in gelato',
         blocks: [
           { type: 'p', text: 'In a gelato or ice-cream base, unsweetened paste lets you keep the sugar and fat of the mix under your own formula. A sweetened cream already brings sugar and often other fats or milk powders, so a straight swap will change both sweetness and texture. Add paste to the flavoured base, taste, and adjust sugar only after you know what the paste contributed. A quieter, naturally grey-green colour can still be correct; do not chase a neon hue with colouring if the label is honest.' },
-          { type: 'p', text: 'This is kitchen guidance, not a published overrun, serving temperature or yield specification.' },
         ],
       },
       {
@@ -500,8 +495,8 @@ export const BAKING_NOTES: BakingNote[] = [
       {
         heading: 'Dubai-style kataifi chocolate bar (one method)',
         blocks: [
-          { type: 'p', text: '**Cite, don’t invent origin stories.** This is one use of unsweetened paste, not the only one. Workflow inspiration: Callebaut / Frank Carrieri’s [Dubai Bar](https://www.callebaut.com/en/recipes/dubai-bar/4898) (toast kataifi; fill pre-cast tempered shells). Pure-paste filling reference: Callebaut / Yeşim Erol’s [Dubai chocolate bar](https://www.callebaut.com/en/recipes/yesims-dubai-chocolate-bar/4942) — published reference uses white chocolate + pure paste + tahini + kataifi (example scale: 160 g white chocolate, 500 g pure paste, 50 g tahini, 150 g kataifi; one-fifth test ~32 / 100 / 10 / 30 g). That Carrieri recipe’s sweetness balance uses sweetened praline — **do not gram-for-gram replace praline with pure paste**.' },
-          { type: 'p', text: 'Below is a **practice framework** for home kitchens. Confirm weights, mould, temper curve and set time in your own trial before treating numbers as fixed. Not a Coco36 shelf-life or sale specification. Contains pistachio (tree nut) and wheat; sesame/milk/soy if tahini or white chocolate / milk couverture are used.' },
+          { type: 'p', text: 'This is one use of unsweetened paste, not the only one. Workflow inspiration: Callebaut / Frank Carrieri’s [Dubai Bar](https://www.callebaut.com/en/recipes/dubai-bar/4898) (toast kataifi; fill pre-cast tempered shells). Pure-paste filling reference: Callebaut / Yeşim Erol’s [Dubai chocolate bar](https://www.callebaut.com/en/recipes/yesims-dubai-chocolate-bar/4942) — published reference uses white chocolate + pure paste + tahini + kataifi (example scale: 160 g white chocolate, 500 g pure paste, 50 g tahini, 150 g kataifi; one-fifth test ~32 / 100 / 10 / 30 g). That Carrieri recipe’s sweetness balance uses sweetened praline — **do not gram-for-gram replace praline with pure paste**.' },
+          { type: 'p', text: 'Below is a **practice framework** for home kitchens. Confirm weights, mould, temper curve and set time in your own trial before treating numbers as fixed. Contains pistachio (tree nut) and wheat; sesame/milk/soy if tahini or white chocolate / milk couverture are used.' },
           { type: 'h3', text: 'Ingredients (starting point for one medium bar — adjust after trial)' },
           { type: 'ul', items: [
             pistachioIngredients[0],
@@ -515,27 +510,21 @@ export const BAKING_NOTES: BakingNote[] = [
             'Oil weep → filling too loose or kataifi still warm.',
             'Bloom → temper/storage — see cocoa guides.',
             '“Choose the sweetness” means recipe control, not a sugar-free finished bar.',
-            'Handmade Dubai-style bars can work as gifts when shells are properly tempered and fillings are cool and crisp. Keep allergen labelling honest on any gift tag (pistachio, wheat; sesame/milk/soy as used). Do not invent a shelf life from a foreign recipe PDF — validate for your kitchen and climate, especially in humid or summer storage.',
+            'Handmade Dubai-style bars can work as gifts when shells are properly tempered and fillings are cool and crisp. Keep allergen labelling honest on any gift tag (pistachio, wheat; sesame/milk/soy as used). Test how long they keep in your own kitchen, especially in humid or summer weather.',
           ] },
         ],
       },
       {
-        heading: 'Why “paste or cream?” belongs on the label — and in the reel',
+        heading: 'Paste or cream: read the label',
         blocks: [
-          { type: 'p', text: 'Our Ingredient Notes reel for this topic should open on two real ingredient panels, then show paste going into a familiar pastry job — a frangipane, a gelato base, or a bar break — rather than treating the viral bar as the whole story. The educational job is **label literacy**, not dunking sweetened cream as a category. Creams earn their place on toast and in some ready fillings. Paste earns its place when you are building a gelato, a croissant filling, an entremet, a mithai centre or a Dubai-style filling whose sugar and fat you want to specify yourself.' },
+          { type: 'p', text: 'Creams earn their place on toast and in some ready fillings. Paste earns its place when you are building a gelato, a croissant filling, an entremet, a mithai centre or a Dubai-style filling whose sugar and fat you want to specify yourself.' },
           { type: 'p', text: 'If a jar is neon green and the ingredient list is long, believe the list. If a 100% paste looks quieter in colour than social media fillings, that can still be correct.' },
         ],
       },
       {
         heading: 'Food safety and labelling',
         blocks: [
-          { type: 'p', text: 'Allergen-label pistachio; also wheat, sesame, milk or soy when those ingredients are used in a filling or bar. No health-food positioning. “Dubai-style” describes format, not geographic certification.' },
-        ],
-      },
-      {
-        heading: 'How COCO36 will sell this',
-        blocks: [
-          { type: 'p', text: 'When a jar is live, wording will be **pure 100% pistachio paste, unsweetened** only if that is true of the labelled product — never marketed as cream. Placeholder `/shop/pistachio-paste`. Until live, this guide + [Shop](/shop) only — no product CTA inventing stock.' },
+          { type: 'p', text: 'On a label or gift tag, name pistachio as an allergen, and wheat, sesame, milk or soy when you used them. “Dubai-style” describes format, not geographic certification.' },
         ],
       },
     ],
@@ -546,7 +535,7 @@ export const BAKING_NOTES: BakingNote[] = [
       { q: 'What is kunafa chocolate?', a: 'Common name for Dubai-style bars with toasted kataifi and pistachio inside chocolate. It is one use of paste, not the only one.' },
       { q: 'Is paste available in India?', a: 'Yes via specialty shops and millers. Read ingredients every time.' },
       { q: 'Do I need tempered couverture for a Dubai-style bar?', a: 'Best for glossy snappy moulds. Follow the shell chocolate’s tempering instructions — they vary.' },
-      { q: 'Will COCO36 sell pistachio paste?', a: 'Pistachio paste is coming soon to the COCO36 shop, and it will not be sold as cream. The page will say pure 100% pistachio paste, unsweetened only when that is true of the labelled product.' },
+      { q: 'Will COCO36 sell pistachio paste?', a: 'Pistachio paste is coming soon to the COCO36 shop, and it will not be sold as cream.' },
     ],
     related: [
       { href: '/guides', label: 'Guides hub' },
@@ -572,7 +561,7 @@ export const BAKING_NOTES: BakingNote[] = [
     schemaDescription: 'Couverture brands Indian bakers can buy: cocoa %, format and best use, and how to tell couverture from compound. Check current prices.',
     h1: 'Best couverture chocolate brands in India (buying guide)',
     crumb: 'Couverture brands',
-    updated: '2026-11-10',
+    updated: '2026-12-27',
     published: COUVERTURE_BUYING_GUIDE_PUBLISH_DATE,
     sections: [
       {
@@ -632,7 +621,7 @@ export const BAKING_NOTES: BakingNote[] = [
           { type: 'p', text: '**Mason & Co**, a bean-to-bar maker in Auroville, Tamil Nadu, sells a **75% Couverture Dark Baking Chocolate** in a **200 g** bar, described as having a higher cacao butter content so it is easier to melt, measure and use for cakes, brownies, cookies and ganache. That is a genuine baker-format SKU, not only an eating bar.' },
           { type: 'p', text: '**Kocoatrait**, based in Chennai, sells a dedicated baking couverture range, including a **55% bean-to-bar couverture** and a **70% dark couverture**, both in **200 g** packs from Indian-origin beans. The 70% pack is described as suitable for baking and chocolate-making. These are home-kitchen and small-batch sizes.' },
           { type: 'p', text: '**Paul and Mike**, in Kerala, is a farm-to-bar maker: they describe controlling the cocoa from farming through fermentation, drying, roasting and the finished bar. Their FAQ says they use fine-flavour cocoa beans and cocoa butter, and no hydrogenated vegetable oil. The shop, at the time this guide was researched, is built around **named eating bars** (for example 40% fine milk, and dark bars at 72% or 85%), not a baker’s callet or 1 kg block line that we could find. You can melt a bar for a small ganache, but it is not a substitute for a bakery sack. Read the pack.' },
-          { type: 'p', text: '**Amul** is easy to mix up. The co-operative publishes an institutional **Dark Chocolate DCH-47** page and a separate **Dark Compound DCO-18**. “Amul dark” in a wholesale list is not automatically couverture. On 10 November 2026 the DCH-47 page did not return a stable ingredient panel to our fetch. The reliable facts are the codes: DCH-47 is Amul’s 47% dark chocolate slab; DCO-18 is a dark compound. If you need cocoa butter for covering or ganache, confirm the slab in the carton is DCH-47 (or another SKU that meets the FSSAI couverture standard) and not the compound.' },
+          { type: 'p', text: '**Amul** is easy to mix up. The co-operative publishes an institutional **Dark Chocolate DCH-47** page and a separate **Dark Compound DCO-18**. “Amul dark” in a wholesale list is not automatically couverture. Go by the codes: DCH-47 is Amul’s 47% dark chocolate slab; DCO-18 is a dark compound. If you need cocoa butter for covering or ganache, confirm the slab in the carton is DCH-47 (or another SKU that meets the FSSAI couverture standard) and not the compound.' },
         ],
       },
       {
@@ -645,7 +634,7 @@ export const BAKING_NOTES: BakingNote[] = [
       {
         heading: 'Sources',
         blocks: [
-          { type: 'p', text: 'Research for this draft was checked on 10 November 2026. Product availability and wording on third-party shops can change.' },
+          { type: 'p', text: 'Checked on 10 November 2026. Product availability and wording on third-party shops can change.' },
           { type: 'ol', items: [
             'Food Safety and Standards (Food Products Standards and Food Additives) regulations, couverture definition: not less than 35% total cocoa solids, of which not less than 31% cocoa butter and not less than 2.5% fat-free cocoa solids — [Gazette notification, 1 June 2017](https://www.fssai.gov.in/upload/uploadfiles/files/Gazette_Notification_Chocolate_Standards_01_06_2017.pdf) and [FSSAI clarification, 19 February 2020](https://www.fssai.gov.in/upload/uploadfiles/files/Clarification_Chocolate_19_02_2020.pdf).',
             '[Callebaut 811 dark couverture (54.5% cocoa, 3-drop)](https://www.callebaut.com/en-IN/products/selection-range-chocolates/callebaut-811-belgian-dark-couverture-chocolate).',
@@ -690,13 +679,13 @@ export const BAKING_NOTES: BakingNote[] = [
     schemaDescription: 'Which chocolate and cocoa to use for Indian Christmas baking — plum cake, brownies, ganache, hot chocolate and gift boxes — plus tips for a warm kitchen.',
     h1: 'Chocolate and cocoa for Christmas baking in India: plum cake, brownies, ganache and gifts',
     crumb: 'Christmas baking',
-    updated: '2026-11-10',
+    updated: '2026-12-27',
     sections: [
       {
         blocks: [
           { type: 'p', text: 'For Christmas baking in India, use [dark muscovado](/shop/dark-muscovado-cane-sugar) in plum or rum cake, Dutch-process cocoa in brownies and hot chocolate, and a mid-cocoa dark couverture for ganache and truffles. For gift boxes, choose couverture when you want gloss and snap, and compound when you need an easier coating in a warm kitchen.' },
-          { type: 'p', text: 'Indian Christmas baking is led by plum cake — often called rum cake when the fruit is soaked in spirits — and it sits alongside brownies, chocolate truffles, hot chocolate and boxed sweets made for gifting. This guide is about which chocolate or cocoa suits each job, not a claim that one brand is best, and not a set of prices. Dutch-process cocoa, couverture and pistachio paste are coming soon to the COCO36 shop. Until the shop opens in the first week of December 2026, use this guide with ingredients you already have.' },
-          { type: 'p', text: 'The longer explainers are already live: [couverture vs compound](/guides/couverture-vs-compound), [natural (non-alkalised) vs Dutch-process cocoa](/guides/natural-vs-dutch-cocoa), [best couverture chocolate brands in India](/guides/best-couverture-chocolate-india), and [cocoa and chocolate](/ingredients/cocoa-chocolate).' }
+          { type: 'p', text: 'Indian Christmas baking is led by plum cake — often called rum cake when the fruit is soaked in spirits — and it sits alongside brownies, chocolate truffles, hot chocolate and boxed sweets made for gifting. This guide is about which chocolate or cocoa suits each job, not a claim that one brand is best, and not a set of prices. Dutch-process cocoa, couverture and pistachio paste are coming soon to the COCO36 shop.' },
+          { type: 'p', text: 'Longer guides: [couverture vs compound](/guides/couverture-vs-compound), [natural (non-alkalised) vs Dutch-process cocoa](/guides/natural-vs-dutch-cocoa), [best couverture chocolate brands in India](/guides/best-couverture-chocolate-india), and [cocoa and chocolate](/ingredients/cocoa-chocolate).' }
         ],
       },
       {
@@ -758,13 +747,13 @@ export const BAKING_NOTES: BakingNote[] = [
       { q: 'Which cocoa should I use for brownies and hot chocolate?', a: 'Dutch-process cocoa is the usual choice for a darker brownie and a smoother hot chocolate. Natural (non-alkalised) cocoa is more acidic and tastes sharper. COCO36 will stock Dutch-process cocoa only. Dutch-process cocoa is coming soon to the COCO36 shop.' },
       { q: 'Can I add chocolate to plum cake?', a: 'Yes, in a small amount, if you want a chocolate plum cake. Keep dark muscovado, spices and soaked fruit as the base, and add a little Dutch-process cocoa or chopped dark chocolate to a formula you already trust. Too much cocoa will mask the fruit.' },
       { q: 'Why did my ganache split?', a: 'The cream was probably too hot, the chocolate was not chopped evenly, or the kitchen was warm and the emulsion was stirred too hard. Let it cool slightly, then stir in a spoon of cold cream, or warm the bowl very gently over a bain-marie and stir from the centre until it comes back together.' },
-      { q: 'Does COCO36 sell these ingredients yet?', a: '[Dark muscovado](/shop/dark-muscovado-cane-sugar) already has a product page. Dutch-process cocoa, couverture and pistachio paste are coming soon to the COCO36 shop. The shop opens in the first week of December 2026. Check each page for what is actually listed; this guide does not invent stock.' },
+      { q: 'Does COCO36 sell these ingredients yet?', a: '[Dark muscovado](/shop/dark-muscovado-cane-sugar) already has a product page. Dutch-process cocoa, couverture and pistachio paste are coming soon to the COCO36 shop.' },
     ],
     closing: [
       {
-        heading: 'Sources for search intent',
+        heading: 'Sources',
         blocks: [
-          { type: 'p', text: 'Checked on 10 November 2026. These sources show what Indian bakers and shoppers look for at Christmas; they are not a ranking of bakeries or a claim that COCO36 has tested their recipes.' },
+          { type: 'p', text: 'Checked on 10 November 2026.' },
           { type: 'ol', items: [
             '[The Hindu, “Tis the time for bells, baubles and plum cakes” (21 December 2024)](https://www.thehindu.com/food/features/tis-the-time-for-bells-baubles-and-plum-cakes/article69012677.ece) — plum cake as the main Indian Christmas bake, including chocolate-ganache and brownie variations at bakeries.',
             '[Winni, “Whiff and demand of Plum Cakes sees an increase YOY”](https://www.winni.in/celebrate-relations/whiff-and-demand-of-plum-cakes-sees-an-increase-yoy/) — seasonal demand for plum cake, including gifting.',
@@ -773,7 +762,7 @@ export const BAKING_NOTES: BakingNote[] = [
             '[NDTV Food, plum cake brownie with espresso ganache](https://food.ndtv.com/food-drinks/how-to-make-a-plum-cake-brownie-with-espresso-ganache-for-christmas-9823951) — brownies and ganache appearing in Indian Christmas food coverage.',
             '[Carve Your Craving, homemade chocolate truffles](https://carveyourcraving.com/homemade-chocolate-truffles/) — truffles as a homemade Christmas gift in an Indian kitchen.',
             '[Flaneur, Christmas chocolate gift guide](https://theflaneur.in/blogs/christmas-chocolate/) — gift boxes, hampers, homemade truffles and hot-chocolate jars as Christmas chocolate gifts in India.',
-            '[Chocolics, Christmas and New Year chocolate gift hampers 2026](https://www.chocolics.com/christmas-chocolate-gift-boxes-new-year-hampers/) and [Jus’Trufs Christmas goodies](https://justrufs.com/page/christmas-goodies) — commercial gift-box and hamper intent (truffles, plum cake, cocoa boxes).',
+            '[Chocolics, Christmas and New Year chocolate gift hampers 2026](https://www.chocolics.com/christmas-chocolate-gift-boxes-new-year-hampers/) and [Jus’Trufs Christmas goodies](https://justrufs.com/page/christmas-goodies) — Christmas gift boxes and hampers with truffles, plum cake and cocoa.',
             '[Times of India, Christmas hot chocolate](https://recipes.timesofindia.com/web-stories/christmas-special-hot-chocolate-recipe/photostory/88385131.cms), [Tarla Dalal, Indian-style hot chocolate](https://www.tarladalal.com/hot-chocolate-4746r) and [NDTV, masala hot chocolate](https://food.ndtv.com/webstories/food/christmas-special-masala-hot-chocolate-4500) — homemade hot chocolate as a festive drink.',
           ] }
         ],
