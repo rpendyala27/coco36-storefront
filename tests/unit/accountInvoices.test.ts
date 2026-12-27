@@ -328,6 +328,7 @@ describe('payment line on the tax invoice (A7a)', () => {
       ['prepaid', [{ gateway: 'offline', method: 'bank_transfer', status: 'captured' }], 'Paid by bank transfer'],
       ['credit', [{ gateway: 'offline', method: 'credit', status: 'created' }], 'Credit · Unpaid'],
       ['credit', [{ gateway: 'offline', method: 'upi', status: 'captured' }], 'Credit · Paid by UPI'],
+      ['credit', [{ gateway: 'offline', method: 'upi', status: 'refunded' }], 'Credit · Paid by UPI'],
     ];
     for (const [method, rows, label] of cases) {
       pay.rows = rows;
