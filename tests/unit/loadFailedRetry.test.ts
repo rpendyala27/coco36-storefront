@@ -160,6 +160,15 @@ describe('Retry', () => {
     expect(status()[0].textContent).toBe('Loading…');
   });
 
+  it('says loading again when focus is still on the section from the last press', () => {
+    const section = inside(main, 'section');
+    show(section)();
+    vi.runAllTimers();
+    show(section, () => {}, section)(); // Safari: the click does not focus the button
+    expect(page.activeElement).toBe(section);
+    expect(status()[0].textContent).toBe('Loading…');
+  });
+
   it('works when the click gave the button no focus, as in Safari', () => {
     page.body.attrs.tabindex = ''; // body can always hold focus
     show(main, () => {}, page.body)();
