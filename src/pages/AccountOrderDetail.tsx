@@ -8,7 +8,7 @@ import { RETURN_REASON_LABELS } from '../lib/order-status';
 import { formatMoney } from '../lib/currency';
 import { formatIndiaDate } from '../lib/indiaDate';
 import { customerOrderHeadline } from '../lib/orderHeadline';
-import { loadOwnSettlementLines } from '../lib/accountSettlement';
+import { keepShownReason, loadOwnSettlementLines } from '../lib/accountSettlement';
 import type { SettlementCopy } from '../lib/refundCopy';
 import { LoadFailed } from '../components/LoadFailed';
 import { PAYMENT_DETAILS_UNAVAILABLE } from '../components/InvoiceTemplate';
@@ -209,7 +209,7 @@ export const AccountOrderDetail = () => {
             totalPaise: next.total_paise,
           }]);
           if (cancelled) return;
-          setSettlement(lines[next.id] ?? NO_SETTLEMENT);
+          setSettlement((shown) => keepShownReason(lines[next.id] ?? NO_SETTLEMENT, shown));
         } else {
           setSettlement(NO_SETTLEMENT);
         }

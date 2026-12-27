@@ -10,7 +10,7 @@ import { formatIndiaDate } from '../lib/indiaDate';
 import { currentInvoice } from '../lib/invoices';
 import { customerStatusLabel } from '../lib/orderHeadline';
 import { getOrderStatusMeta } from '../lib/order-status';
-import { loadOwnSettlementLines } from '../lib/accountSettlement';
+import { keepShownReason, loadOwnSettlementLines } from '../lib/accountSettlement';
 import type { SettlementCopy } from '../lib/refundCopy';
 import { LoadFailed } from '../components/LoadFailed';
 import { OrderStatusNotes } from '../components/OrderStatusNotes';
@@ -167,7 +167,9 @@ export const Account = () => {
           .filter((o) => o.status === 'cancelled')
           .map((o) => ({ id: o.id, cancelReason: o.cancel_reason, totalPaise: o.total_paise })));
         if (cancelled) return;
-        setSettlement(lines);
+        setSettlement((shown) => Object.fromEntries(
+          Object.entries(lines).map(([id, line]) => [id, keepShownReason(line, shown[id])]),
+        ));
       }
       setLoading(false);
     })().catch(() => { if (!cancelled) setLoading(false); });

@@ -167,6 +167,8 @@ export interface SettlementCopy {
   refunds: string[];
   /** The refund read failed: the page says so in place of the refund line. */
   refundsUnknown?: true;
+  /** No reason, and the read of its code failed: a reason already on screen stays. */
+  reasonUnknown?: true;
 }
 
 /** A small cancel reason, then at most one refund line per status. */

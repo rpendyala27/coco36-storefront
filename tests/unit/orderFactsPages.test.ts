@@ -76,7 +76,9 @@ vi.mock('../../src/lib/supabase', () => ({
 }));
 
 const { AccountOrderDetail } = await import('../../src/pages/AccountOrderDetail');
+const { Account } = await import('../../src/pages/Account');
 const { Track } = await import('../../src/pages/Track');
+const { PaymentResult } = await import('../../src/components/PaymentResult');
 const { LoadFailed } = await import('../../src/components/LoadFailed');
 const { TRACK_NOT_FOUND, TRACK_SIGN_IN } = await import('../../src/content/accountCopy');
 
@@ -280,6 +282,47 @@ describe('payment line', () => {
     await shop.retry();
     expect(shop.html()).toContain('SO-1');
     expect(paymentLine(shop.html())).toBe(PAYMENT_FAILED);
+  });
+});
+
+describe('cancel reason', () => {
+  const CODE = [{ order_id: A, reason_code: 'ADM_OUT_OF_STOCK' }];
+  const row = { status: 'cancelled', cancel_reason: 'Stock unavailable' };
+  const events = (answer: () => unknown) => { tables.order_events = (f) => (f.type === 'cancel_reason' ? answer() : ok([])); };
+
+  // The refund read fails throughout, so the page has a Retry.
+  it.each([
+    ['order page', AccountOrderDetail, () => ok(order(row))],
+    ['orders list', Account, () => ok([order(row)])],
+  ])('%s: a reason on screen stays when its code cannot be read again, and only then', async (_name, page, read) => {
+    tables.orders = read;
+    tables.addresses = () => ok([]);
+    events(() => ok(CODE));
+    const shop = await open(page);
+    expect(shop.html()).toContain('Cancelled by us');
+    for (const broken of [() => failed, () => { throw new Error('made-up'); }]) {
+      events(broken);
+      await shop.retry();
+      expect(shop.html()).toContain('Cancelled by us');
+    }
+    // Read, and no code there: the label alone does not say who cancelled.
+    events(() => ok([]));
+    await shop.retry();
+    expect(shop.html()).toContain('SO-1');
+    expect(shop.html()).not.toContain('Cancelled by us');
+    // Never read: nothing to keep.
+    events(() => failed);
+    expect((await open(page)).html()).not.toContain('Cancelled by us');
+  });
+
+  it('the checkout result screen drops a label it does not know and keeps the refund line', () => {
+    const screen = (cancelReason: string) => renderToStaticMarkup(createElement(MemoryRouter, null,
+      createElement(PaymentResult, { phase: 'cancelled', orderNumber: 'SO-1', totalPaise: 105000, cancelReason })));
+    const unknown = screen('Stock unavailable');
+    expect(unknown).toContain('Cancelled.');
+    expect(unknown).toContain('Order cancelled. COCO36 will review your refund of ₹1,050.');
+    expect(unknown).not.toMatch(/Cancelled by us|Cancelled at your request|Stock unavailable/);
+    expect(screen('Payment not completed in time; stock released')).toContain('Payment not completed in time');
   });
 });
 
