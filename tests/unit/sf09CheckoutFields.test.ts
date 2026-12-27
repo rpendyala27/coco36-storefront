@@ -696,6 +696,16 @@ describe('checkout when the address book cannot be read (SA-03)', () => {
     expect(words).toMatch(/border-brand-leaf bg-brand-leaf\/5"[^>]*>(?:(?!<\/button>)[\s\S])*9 Hill View/);
   });
 
+  it('another shopper never sees the last one\'s details, not even before the page\'s effects run', async () => {
+    field((await page()).tree, 'Full Name').onChange('Asha Rao');
+    expect(html(render())).toContain('1 Test Lane');
+    account.uid = 'u2';
+    render(); // React throws this pass away: the page resets during it
+    const words = html(render());
+    expect(words).not.toContain('1 Test Lane');
+    expect(words).not.toContain('Asha Rao');
+  });
+
   it('a save that failed still says so and keeps the chosen address', async () => {
     const { tree } = await page();
     button(tree, 'Add a new address').onClick!();

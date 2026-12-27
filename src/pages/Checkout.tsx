@@ -16,6 +16,7 @@ import { AddressForm } from '../components/AddressForm';
 import { FormField } from '../components/FormField';
 import { AddressSaveAlert } from '../components/AddressSaveAlert';
 import { LoadFailed } from '../components/LoadFailed';
+import { useResetOnChange } from '../hooks/useResetOnChange';
 import { DeliveryAnswer } from '../components/CheckDelivery';
 import { checkDelivery, pinProblem, rememberPincode, type DeliveryCheck } from '../lib/delivery';
 import { fetchCodEnabled, refuseCodOrder, showCodPayment } from '../lib/codGate';
@@ -230,9 +231,9 @@ export const Checkout = () => {
   const onPage = useRef(true);
   useEffect(() => { onPage.current = true; return () => { onPage.current = false; }; }, []);
 
-  // New (or no) account: start from that account's own draft, and forget the
-  // previous account's address choices and any address form left open.
-  useEffect(() => {
+  // New (or no) account: forget the previous account's details, address choices
+  // and any address form left open, before the page is painted again.
+  useResetOnChange(String(uid), () => {
     setAddresses([]);
     setBook('loading');
     setShipId(null);
@@ -241,7 +242,13 @@ export const Checkout = () => {
     setAddingBill(false);
     setBusyAddr(false);
     setAddressError(null);
-    if (!uid) { setForm(EMPTY_CHECKOUT_DRAFT); setDraftUid(null); return; }
+    setForm(EMPTY_CHECKOUT_DRAFT);
+    setDraftUid(null);
+  });
+
+  // Then start from this account's own draft.
+  useEffect(() => {
+    if (!uid) return;
     setForm(readCheckoutDraft(browserStores().session, uid) ?? EMPTY_CHECKOUT_DRAFT);
     setDraftUid(uid);
   }, [uid]);
