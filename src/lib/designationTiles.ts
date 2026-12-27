@@ -22,18 +22,16 @@ const EXCLUDED = new Set([COMING_SOON_SLUG, OUT_OF_STOCK_SLUG]);
 export interface DesignationTile {
   slug: string;
   label: string;
-  image: string;
 }
 
 export function designationBrowseTiles(products: readonly Product[]): DesignationTile[] {
   const seen = new Map<string, DesignationTile>();
   for (const product of products) {
-    if (!product.image) continue;
     for (const tag of product.tags ?? []) {
       if (tag.kind !== 'designation' || EXCLUDED.has(tag.slug) || seen.has(tag.slug)) continue;
       const label = TILE_LABELS[tag.slug] ?? displayBadgeLabel(tag.label);
       if (!label) continue;
-      seen.set(tag.slug, { slug: tag.slug, label, image: product.image });
+      seen.set(tag.slug, { slug: tag.slug, label });
     }
   }
   const rank = (slug: string) => {

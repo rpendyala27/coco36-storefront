@@ -9,6 +9,7 @@ import { SITE_ORIGIN } from '../seo/site';
  */
 export const ALLOWED_QUERY_NAMES: ReadonlySet<string> = new Set([
   'q', 'tag', 'tab', 'mode', 'cat', 'category', 'oauth', 'src',
+  'origin', 'max', 'sort', 'designation',
   'gclid', 'gbraid', 'wbraid', 'fbclid', 'msclkid',
 ]);
 
