@@ -55,9 +55,6 @@ interface OrderDetail {
 
 const NO_SETTLEMENT: SettlementCopy = { reason: null, refunds: [] };
 
-/** Money that was refunded was paid first. The label counts only `captured` as paid on a credit order. */
-const paidRows = (rows: InvoicePayment[]) => rows.map((p) => (p.status === 'refunded' ? { ...p, status: 'captured' } : p));
-
 /** /account/orders/:id — full order detail, gated on the order being the
  *  caller's own (enforced by RLS via auth.uid() = customer_id). */
 export const AccountOrderDetail = () => {
@@ -406,7 +403,7 @@ export const AccountOrderDetail = () => {
                   <p className="text-sm text-brand-ink">
                     {order.channel === 'W'
                       ? order.payment_method === 'cod' ? 'Cash on Delivery' : 'Online · Razorpay'
-                      : payments ? invoicePaymentLabel(order, paidRows(payments)) : PAYMENT_DETAILS_UNAVAILABLE}
+                      : payments ? invoicePaymentLabel(order, payments) : PAYMENT_DETAILS_UNAVAILABLE}
                   </p>
                 )}
               </div>

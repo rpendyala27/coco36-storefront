@@ -9,7 +9,7 @@
  *   cod                     → Cash on Delivery
  *   offline cash/UPI/bank   → Paid by cash / UPI / bank transfer
  *   credit, owed            → Credit · Unpaid
- *   credit, then recorded   → Credit · Paid by <method>
+ *   credit, then recorded   → Credit · Paid by <method>, also once refunded
  * An order with no payment row keeps the old rule (cod, else online).
  */
 
@@ -47,11 +47,12 @@ function livePayments(payments: readonly InvoicePayment[]): InvoicePayment[] {
 
 export function invoicePaymentLabel(order: InvoicePaymentOrder, payments: readonly InvoicePayment[]): string {
   const live = livePayments(payments);
-  const captured = live.find((p) => p.status === 'captured');
-  const pay = captured ?? live[0] ?? payments[0] ?? null;
+  // A full refund turns the row to `refunded`: the money was paid all the same.
+  const paid = live.find((p) => p.status === 'captured') ?? live.find((p) => p.status === 'refunded');
+  const pay = paid ?? live[0] ?? payments[0] ?? null;
 
   if (order.payment_method === 'credit') {
-    return captured ? `Credit · Paid by ${methodWords(captured.method)}` : 'Credit · Unpaid';
+    return paid ? `Credit · Paid by ${methodWords(paid.method)}` : 'Credit · Unpaid';
   }
   if (order.payment_method === 'cod' || pay?.gateway === 'cod') return 'Cash on Delivery';
   if (pay?.gateway === 'offline') return `Paid by ${methodWords(pay.method)}`;

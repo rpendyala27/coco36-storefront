@@ -50,6 +50,17 @@ describe('invoice payment label: the same cases and words as the admin invoice',
     expect(invoicePaymentLabel({ payment_method: 'credit' }, [{ gateway: 'offline', method: 'upi', status: 'captured' }])).toBe('Credit · Paid by UPI');
   });
 
+  it('a paid order that was refunded in full still says how it was paid', () => {
+    const upi = { gateway: 'offline', method: 'upi', status: 'refunded' };
+    expect(invoicePaymentLabel({ payment_method: 'credit' }, [upi])).toBe('Credit · Paid by UPI');
+    expect(invoicePaymentLabel({ payment_method: 'credit' }, [{ gateway: 'offline', method: 'credit', status: 'cancelled' }, upi])).toBe('Credit · Paid by UPI');
+    expect(invoicePaymentLabel({ payment_method: 'credit' }, [upi, { ...upi, method: 'cash', status: 'captured' }])).toBe('Credit · Paid by cash');
+    expect(invoicePaymentLabel({ payment_method: 'prepaid' }, [upi])).toBe('Paid by UPI');
+    expect(invoicePaymentLabel({ payment_method: 'prepaid' }, [{ gateway: 'razorpay', method: 'card', status: 'refunded' }])).toBe('Paid online');
+    // Owed and then cancelled was never paid.
+    expect(invoicePaymentLabel({ payment_method: 'credit' }, [{ gateway: 'offline', method: 'credit', status: 'cancelled' }])).toBe('Credit · Unpaid');
+  });
+
   it('no payment row keeps the old rule', () => {
     expect(invoicePaymentLabel({ payment_method: 'cod' }, [])).toBe('Cash on Delivery');
     expect(invoicePaymentLabel({ payment_method: 'prepaid' }, [])).toBe('Paid online');
