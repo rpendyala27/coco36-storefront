@@ -5,7 +5,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Mail, Lock, ArrowRight } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { normaliseIndianMobile, PHONE_INVALID_MESSAGE } from '../lib/phone';
-import { emailPasswordSignInPath, safeRedirectPath } from '../lib/apiAuth';
+import { emailPasswordSignInPath, safeRedirectPath, signUpConfirmRedirectTo } from '../lib/apiAuth';
 import { googleOAuthRedirectTo } from '../lib/googleAuth';
 import { AlreadyRegisteredNotice } from '../components/AlreadyRegisteredNotice';
 import { AuthPending, useAuth } from '../context/AuthContext';
@@ -101,7 +101,7 @@ export const AuthPage = () => {
           passwordSignInTo.current = null;
           throw signInErr;
         }
-        navigate(passwordSignInTo.current ?? emailPasswordSignInPath(params.toString()));
+        navigate(passwordSignInTo.current ?? emailPasswordSignInPath(params.toString()), { replace: true });
       } else {
         // Optional, but when given it must be a real Indian mobile (F49).
         const phoneDigits = phone.trim() ? normaliseIndianMobile(phone) : null;
@@ -110,7 +110,7 @@ export const AuthPage = () => {
         const { data, error: signUpErr } = await supabase.auth.signUp({
           email, password,
           options: {
-            emailRedirectTo: `${window.location.origin}/auth`,
+            emailRedirectTo: signUpConfirmRedirectTo(window.location.origin, redirectParam),
             // Profile hints only (user-editable, never used for access control).
             data: { name: name || undefined, phone: phoneDigits ?? undefined },
           },
@@ -120,7 +120,7 @@ export const AuthPage = () => {
         // New account (confirm email), duplicate (enumeration-protected, empty
         // identities), or neither — see src/lib/signup.ts.
         const outcome = classifySignUp(data);
-        if (outcome === 'signed_in') navigate(redirectTo);
+        if (outcome === 'signed_in') navigate(redirectTo, { replace: true });
         else if (outcome === 'already_registered') {
           // The notice's Sign in, Google, and reset actions use this same email.
           setError(SIGNUP_EXISTS_MESSAGE);

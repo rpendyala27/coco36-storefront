@@ -32,7 +32,7 @@ export const AccountCreditNote = () => {
   useEffect(() => {
     if (authLoading) return;
     if (!user) {
-      navigate(`/auth?redirect=${encodeURIComponent(`/account/orders/${id}/credit-notes/${cnId}`)}`);
+      navigate(`/auth?redirect=${encodeURIComponent(`/account/orders/${id}/credit-notes/${cnId}`)}`, { replace: true });
       return;
     }
     if (!id || !cnId) return;

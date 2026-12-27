@@ -107,7 +107,7 @@ export const Account = () => {
   useEffect(() => {
     if (authLoading) return;
     if (!user) {
-      navigate('/auth');
+      navigate('/auth?redirect=/account', { replace: true });
       return;
     }
     (async () => {

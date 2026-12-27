@@ -90,7 +90,7 @@ export const AccountOrderDetail = () => {
   useEffect(() => {
     if (authLoading) return;
     if (!user) {
-      navigate(`/auth?redirect=${encodeURIComponent('/account/orders/' + id)}`);
+      navigate(`/auth?redirect=${encodeURIComponent('/account/orders/' + id)}`, { replace: true });
       return;
     }
     if (!id || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {

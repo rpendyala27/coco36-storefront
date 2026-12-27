@@ -279,7 +279,7 @@ describe('reset password wiring', () => {
     expect(auth).toContain('emailPasswordSignInPath(params.toString())');
     expect(auth).toContain('passwordSignInTo.current ?? redirectTo');
     expect(auth).toContain('googleOAuthRedirectTo(window.location.origin, redirectParam)');
-    expect(auth).toContain("if (outcome === 'signed_in') navigate(redirectTo)");
+    expect(auth).toContain("if (outcome === 'signed_in') navigate(redirectTo, { replace: true })");
   });
 
   it('the reset page calls updateUser and then routes to /account', () => {

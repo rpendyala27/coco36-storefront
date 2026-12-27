@@ -54,6 +54,29 @@ const AuthContext = createContext<AuthContextType>({
   signOut: async () => {},
 });
 
+/** The shopper's customers row: null when there is none, undefined when it
+ *  could not be read twice in a row (the caller keeps what it shows). */
+async function readProfile(uid: string): Promise<CustomerProfile | null | undefined> {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const { data, error } = await supabase
+      .from('customers')
+      .select('id, name, email, phone, type')
+      .eq('id', uid)
+      .maybeSingle();
+    if (!error) return (data as CustomerProfile | null) ?? null;
+  }
+  return undefined;
+}
+
+/** False when storage is empty or blocked (a private window). */
+function hasStoredSession(): boolean {
+  try {
+    return Boolean(browserStores().local?.getItem(AUTH_STORAGE_KEY));
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Auth provider — bridges Supabase Auth to the rest of the app.
  *
@@ -87,13 +110,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         if (active) setProfile(null);
         return;
       }
-      const { data } = await supabase
-        .from('customers')
-        .select('id, name, email, phone, type')
-        .eq('id', authUser.id)
-        .maybeSingle();
-
-      if (active && currentUid === authUser.id) setProfile((data as CustomerProfile | null) ?? null);
+      // Another account's details must not stay up if this read fails.
+      if (active) setProfile((shown) => (shown?.id === authUser.id ? shown : null));
+      const row = await readProfile(authUser.id);
+      if (row === undefined) return;
+      if (active && currentUid === authUser.id) setProfile(row);
     }
 
     // Sign-out, or a different account signing in on this browser: drop the
@@ -103,10 +124,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       clearPerUserStorage(local, session);
     };
 
-    // Safety net: never leave `loading` true for more than 3s. Account and
-    // checkout wait on this flag; if getSession() stalls they should still
-    // resolve instead of spinning forever.
-    const safety = setTimeout(() => { if (active) setLoading(false); }, 3000);
+    // Safety net: account and checkout wait on `loading`, so it must end even
+    // if getSession() stalls. With no stored session that is after 3s. With one,
+    // getSession() may still be refreshing it (supabase-js retries for up to
+    // 30s), and giving up would send a signed-in shopper to /auth.
+    const stopWaiting = () => { if (active) setLoading(false); };
+    let safety = setTimeout(() => {
+      if (hasStoredSession()) safety = setTimeout(stopWaiting, 32_000);
+      else stopWaiting();
+    }, 3000);
 
     // Initial session — `loading` flips false as soon as we know the auth
     // state. The profile row loads in the background (every page tolerates a
@@ -190,14 +216,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setProfile(null);
       return;
     }
-    const { data } = await supabase
-      .from('customers')
-      .select('id, name, email, phone, type')
-      .eq('id', authUser.id)
-      .maybeSingle();
+    const row = await readProfile(authUser.id);
+    if (row === undefined) return;
     const { data: { session: after } } = await supabase.auth.getSession();
     if ((after?.user?.id ?? null) !== authUser.id) return;
-    setProfile((data as CustomerProfile | null) ?? null);
+    setProfile(row);
   };
 
   const signOut = async () => {

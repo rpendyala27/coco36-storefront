@@ -78,7 +78,7 @@ export const AccountInvoice = () => {
   useEffect(() => {
     if (authLoading) return;
     if (!user) {
-      navigate(`/auth?redirect=${encodeURIComponent('/account/orders/' + id + '/invoice')}`);
+      navigate(`/auth?redirect=${encodeURIComponent('/account/orders/' + id + '/invoice')}`, { replace: true });
       return;
     }
     if (!id) return;
