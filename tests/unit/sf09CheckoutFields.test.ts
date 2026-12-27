@@ -24,6 +24,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 type Effect = { fn: () => unknown; deps?: unknown[]; ran?: unknown[]; pending: boolean };
 const hooks = vi.hoisted(() => ({ on: false, at: 0, slots: [] as unknown[] }));
 const book = vi.hoisted(() => ({ list: null as null | (() => Promise<unknown[]>), added: null as Record<string, unknown> | null | Promise<unknown> }));
+/** Set when stock cut the line (SA-05). */
+const cut = vi.hoisted(() => ({ from: undefined as number | undefined }));
 const sent = vi.hoisted(() => ({ requests: [] as { url: string; method?: string; body?: string }[] }));
 
 vi.mock('react', async (original) => {
@@ -68,7 +70,7 @@ const account = vi.hoisted(() => ({ signedIn: true, uid: 'u1', profile: null as 
 
 vi.mock('../../src/context/CartContext', () => ({
   useCart: () => ({
-    items: [{ productId: 'p1', sizeId: '22222222-2222-4222-8222-222222222222', quantity: 2, name: 'Vanilla Beans', sizeLabel: '5 beans', unitPriceInPaise: 89_900, image: 'https://img.example.test/vanilla.jpg', sku: 'VAN-5' }],
+    items: [{ productId: 'p1', sizeId: '22222222-2222-4222-8222-222222222222', quantity: 2, name: 'Vanilla Beans', sizeLabel: '5 beans', unitPriceInPaise: 89_900, image: 'https://img.example.test/vanilla.jpg', sku: 'VAN-5', ...(cut.from ? { quantityWas: cut.from } : {}) }],
     clear: () => {}, changeItems: () => {}, subtotal: 179_800, stock: null, setMaxQty: () => {}, refreshStock: () => {},
     removedLines: [], dismissRemovedLines: () => {},
   }),
@@ -212,6 +214,7 @@ const posted = (path: string) => sent.requests.filter((r) => r.url === `https://
 beforeEach(() => {
   Object.assign(hooks, { on: false, at: 0, slots: [] });
   sent.requests = [];
+  cut.from = undefined;
   Object.assign(book, { list: null, added: null });
   account.signedIn = true;
   account.uid = 'u1';
@@ -248,6 +251,20 @@ describe('cash on delivery: POST /api/orders/create', () => {
     expect(req.method).toBe('POST');
     expect(req.body).toBe(`{"items":[{"variantId":"${VARIANT}","qty":2}],"shipAddressId":"addr-1","billAddressId":"addr-1","customerName":"Asha Rao","customerPhone":"9848022338","paymentMethod":"cod","idempotencyKey":"key-1"}`);
     expect(posted('/api/checkout/start')).toEqual([]);
+  });
+});
+
+describe('a line that stock cut from 5 to 2 (SA-05)', () => {
+  it.each([
+    ['online', '/api/checkout/start', ''],
+    ['cod', '/api/orders/create', ',"paymentMethod":"cod","idempotencyKey":"key-1"'],
+  ] as const)('%s: the page says so, and the posted body is the same', async (pay, path, rest) => {
+    cut.from = 5;
+    const tree = await checkOut({ name: 'Asha Rao', phone: '9848022338' }, pay);
+    expect(html(tree)).toContain('>Changed from 5 to 2<');
+    expect(posted(path).map((r) => r.body)).toEqual([
+      `{"items":[{"variantId":"${VARIANT}","qty":2}],"shipAddressId":"addr-1","billAddressId":"addr-1","customerName":"Asha Rao","customerPhone":"9848022338"${rest}}`,
+    ]);
   });
 });
 

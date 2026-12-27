@@ -1,14 +1,24 @@
 import React, { createContext, useContext, useEffect, useRef, useState, useCallback } from 'react';
 import { CartItem, Product, ProductSize } from '../types';
 import { trackAddToCart } from '../lib/analytics';
-import { availableFor, currentMaxQty, lineCap, qtyAfterAdd, sellableSubtotal, stockIds, type Stock } from '../lib/stock';
+import { currentMaxQty, lineCap, qtyAfterAdd, sellableSubtotal, stockIds, type Stock } from '../lib/stock';
 import { fetchOwnStock } from '../lib/liveStock';
-import { applyLivePrices } from '../lib/cartCheck';
+import { applyLivePrices, capToStock } from '../lib/cartCheck';
+import { readSavedCart } from '../lib/savedCart';
 import { useStoreConfig } from '../lib/storeConfig';
 
 import { API_URL } from '../lib/supabase';
 import { readLiveVariants } from '../lib/livePrices';
 import { cartVariantIds, splitArchived } from '../lib/cartReconcile';
+
+/** What the last add put in the cart. */
+export interface LastAdded {
+  name: string;
+  sizeLabel: string;
+  quantity: number;
+  /** When, in ms: the same pack added twice is two adds. */
+  at: number;
+}
 
 interface CartContextType {
   items: CartItem[];
@@ -18,8 +28,14 @@ interface CartContextType {
   isOpen: boolean;
   openCart: () => void;
   closeCart: () => void;
-  /** Returns how many were added: fewer than asked when stock or the per-item limit stops it. */
-  addItem: (product: Product, size: ProductSize, quantity?: number) => number;
+  /**
+   * Returns how many were added: fewer than asked when stock or the per-item limit stops it.
+   * Opens the drawer unless `open` is false.
+   */
+  addItem: (product: Product, size: ProductSize, quantity?: number, opts?: { open?: boolean }) => number;
+  /** Null until something is added, and after it is dismissed. */
+  lastAdded: LastAdded | null;
+  dismissLastAdded: () => void;
   updateQuantity: (productId: string, sizeId: string, quantity: number) => void;
   removeItem: (productId: string, sizeId: string) => void;
   clear: () => void;
@@ -48,8 +64,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [items, setItems] = useState<CartItem[]>(() => {
     if (typeof window === 'undefined') return [];
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      return raw ? JSON.parse(raw) : [];
+      return readSavedCart(localStorage.getItem(STORAGE_KEY)) ?? [];
     } catch {
       return [];
     }
@@ -68,11 +83,17 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [items]);
 
   // Another tab changed the cart (paid for it, say): follow it, or this tab
-  // could pay for the same things again.
+  // could pay for the same things again. Text that is no cart is replaced by
+  // this cart, or the next page load would start empty.
   useEffect(() => {
     const onStorage = (e: StorageEvent) => {
       if (e.key !== STORAGE_KEY) return;
-      try { setItems(e.newValue ? JSON.parse(e.newValue) : []); } catch { /* not ours */ }
+      const next = e.newValue === null ? [] : readSavedCart(e.newValue);
+      if (next) { setItems(next); return; }
+      try {
+        // Only while it is still what is saved: a tab may have written a good cart since.
+        if (localStorage.getItem(STORAGE_KEY) === e.newValue) localStorage.setItem(STORAGE_KEY, JSON.stringify(itemsRef.current));
+      } catch { /* quota or private mode */ }
     };
     window.addEventListener('storage', onStorage);
     return () => window.removeEventListener('storage', onStorage);
@@ -93,17 +114,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
     fetchOwnStock(API_URL, idsKey ? idsKey.split(',') : []).then((s) => {
       if (!live || !s) return;
       setStock(s);
-      // Cap lines above what's sellable. A sold-out line (0) stays so the
-      // shopper sees why; it counts for nothing and blocks checkout.
-      setItems((prev) => {
-        let changed = false;
-        const next = prev.map((i) => {
-          const n = availableFor(s, i.sizeId);
-          if (n !== undefined && n > 0 && i.quantity > n) { changed = true; return { ...i, quantity: n }; }
-          return i;
-        });
-        return changed ? next : prev;
-      });
+      setItems((prev) => capToStock(prev, s));
     });
     return () => { live = false; };
   }, [idsKey, tick]);
@@ -137,7 +148,10 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const openCart = useCallback(() => { setIsOpen(true); setTick((t) => t + 1); }, []);
   const closeCart = useCallback(() => setIsOpen(false), []);
 
-  const addItem = useCallback((product: Product, size: ProductSize, quantity = 1) => {
+  const [lastAdded, setLastAdded] = useState<LastAdded | null>(null);
+  const dismissLastAdded = useCallback(() => setLastAdded(null), []);
+
+  const addItem = useCallback((product: Product, size: ProductSize, quantity = 1, { open = true }: { open?: boolean } = {}) => {
     const cap = lineCap(stockRef.current, size.id, maxQtyRef.current);
     const prev = itemsRef.current;
     const existing = prev.find((i) => i.productId === product.id && i.sizeId === size.id);
@@ -146,11 +160,13 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const addedQty = q - inCart;
     let next: CartItem[];
     if (existing) {
-      next = prev.map((i) =>
-        i.productId === product.id && i.sizeId === size.id
-          ? { ...i, quantity: q, sku: i.sku ?? size.sku }
-          : i,
-      );
+      next = prev.map((i) => {
+        if (i !== existing) return i;
+        const { quantityWas, ...line } = i;
+        // Nothing added: the line is still the one stock cut.
+        const was = addedQty > 0 || quantityWas === undefined ? {} : { quantityWas };
+        return { ...line, ...was, quantity: q, sku: i.sku ?? size.sku };
+      });
     } else {
       next = [
         ...prev,
@@ -176,8 +192,9 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
         unitPricePaise: size.priceInPaise,
         quantity: addedQty,
       });
+      setLastAdded({ name: product.name, sizeLabel: size.label, quantity: addedQty, at: Date.now() });
     }
-    setIsOpen(true);
+    if (open) setIsOpen(true);
     return addedQty;
   }, []);
 
@@ -191,7 +208,9 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
         if (!(i.productId === productId && i.sizeId === sizeId)) return i;
         // Never raise past the cap; lowering is always allowed (even on a sold-out line).
         const q = quantity > i.quantity && cap !== undefined ? Math.min(quantity, Math.max(cap, i.quantity)) : quantity;
-        return { ...i, quantity: q };
+        if (q === i.quantity) return i;
+        const { quantityWas: _was, ...line } = i;
+        return { ...line, quantity: q };
       });
     });
   }, []);
@@ -209,7 +228,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   return (
     <CartContext.Provider
-      value={{ items, itemCount, subtotal, isOpen, openCart, closeCart, addItem, updateQuantity, removeItem, clear, changeItems, checkStock, maxQty, setMaxQty, stock, refreshStock, removedLines, dismissRemovedLines }}
+      value={{ items, itemCount, subtotal, isOpen, openCart, closeCart, addItem, lastAdded, dismissLastAdded, updateQuantity, removeItem, clear, changeItems, checkStock, maxQty, setMaxQty, stock, refreshStock, removedLines, dismissRemovedLines }}
     >
       {children}
     </CartContext.Provider>

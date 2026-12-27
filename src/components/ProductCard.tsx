@@ -14,6 +14,7 @@ import { NotifyMe } from './NotifyMe';
 import { isFssaiClaim } from '../lib/fssai';
 import { allPacksOut, buyableSizes, isComingSoon, liveSizes, productAvailability } from '../lib/availability';
 import { useLiveStock } from '../lib/liveStock';
+import { shortAddNote } from '../lib/stock';
 
 interface Props {
   product: Product;
@@ -44,9 +45,11 @@ export function CardSizePicker({ sizes, href, onPick }: {
 }
 
 export const ProductCard: React.FC<Props> = ({ product, index = 0 }) => {
-  const { addItem } = useCart();
+  const { addItem, items, stock, maxQty } = useCart();
   const [pickerOpen, setPickerOpen] = useState(false);
   const [added, setAdded] = useState(false);
+  /** Why the last tap added nothing. */
+  const [shortNote, setShortNote] = useState<string | null>(null);
   const pickerRef = useRef<HTMLDivElement>(null);
   const addBtnRef = useRef<HTMLButtonElement>(null);
 
@@ -86,9 +89,12 @@ export const ProductCard: React.FC<Props> = ({ product, index = 0 }) => {
   const flash = () => { setAdded(true); setTimeout(() => setAdded(false), 1200); };
   const add = (size: ProductSize, e?: React.MouseEvent) => {
     e?.preventDefault(); e?.stopPropagation();
-    addItem(product, size, 1);
+    const n = addItem(product, size, 1);
+    const inCart = (items.find((i) => i.productId === product.id && i.sizeId === size.id)?.quantity ?? 0) + n;
+    setShortNote(shortAddNote({ asked: 1, added: n, stock, sizeId: size.id, inCart, maxQty }));
     setPickerOpen(false);
-    flash();
+    if (n === 0) setAdded(false);
+    else flash();
   };
   const onAddClick = (e: React.MouseEvent) => {
     e.preventDefault(); e.stopPropagation();
@@ -179,6 +185,7 @@ export const ProductCard: React.FC<Props> = ({ product, index = 0 }) => {
             </button>
           )}
         </div>
+        <div role="status">{shortNote && <p className="mt-2 text-xs font-bold text-amber-700">{shortNote}</p>}</div>
 
         {/* Quick-add size popover — adds without a PDP detour */}
         {pickerOpen && hasOptions && (

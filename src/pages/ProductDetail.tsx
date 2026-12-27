@@ -4,6 +4,7 @@ import type * as React from 'react';
 import { Minus, Plus, ShoppingBag, ChevronDown, Check, Leaf, Truck, HandCoins, FileText, Network, BookOpen, ArrowRight } from 'lucide-react';
 import { Link, Navigate, useParams, useNavigate } from 'react-router-dom';
 import { useCart } from '../context/CartContext';
+import type { ProductSize } from '../types';
 import { ProductCard } from '../components/ProductCard';
 import { LoadFailed } from '../components/LoadFailed';
 import { CertStamp } from '../components/CertStamp';
@@ -13,7 +14,7 @@ import { useProduct, useProducts } from '../hooks/useProducts';
 import { useCategories } from '../hooks/useCategories';
 import { useStoreConfig } from '../lib/storeConfig';
 import { allPacksOut, canBuy, isComingSoon, liveSizes, sizeAvailability } from '../lib/availability';
-import { limitNote, lineCap, stepQuantity } from '../lib/stock';
+import { limitNote, lineCap, shortAddNote, stepQuantity } from '../lib/stock';
 import { useLiveStock } from '../lib/liveStock';
 import { freeShippingOnLabel, reportIssuesLabel, shipsInLabel } from '../content/policyLabels';
 import { dispatchWindow } from '../seo/site';
@@ -37,7 +38,7 @@ const countryOf = (origin: string) => (origin.split('·')[0] ?? '').trim() || or
 export const ProductDetail = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { addItem, maxQty } = useCart();
+  const { addItem, items, stock, maxQty } = useCart();
   const { product, resolution, error, retry } = useProduct(id);
   const { products, error: listError, retry: retryList } = useProducts();
   const { tree, error: treeError, retry: retryTree } = useCategories();
@@ -47,6 +48,8 @@ export const ProductDetail = () => {
 
   const [selectedSizeId, setSelectedSizeId] = useState('');
   const [quantity, setQuantity] = useState(1);
+  /** The last press of Add to bag, when it added fewer than asked: which button, which pack, and why. */
+  const [short, setShort] = useState<{ at: 'page' | 'sticky'; sizeId: string; note: string } | null>(null);
   const [showSticky, setShowSticky] = useState(false);
   const [open, setOpen] = useState({ description: true, details: false, certs: false, dietary: false });
   const primaryAddRef = useRef<HTMLDivElement>(null);
@@ -202,8 +205,28 @@ export const ProductDetail = () => {
   const comingSoon      = isComingSoon(product);
   const buyable         = canBuy(product, selectedSize, liveStock);
 
-  const handleAddToCart = () => { if (buyable && selectedSize) addItem(product, selectedSize, shownQty); };
-  const handleBuyNow    = () => { if (buyable && selectedSize) { addItem(product, selectedSize, shownQty); setTimeout(() => navigate('/checkout'), 150); } };
+  /** Adds to the bag and, when that was fewer than asked, says so by the button that was pressed. */
+  const addToBag = (size: ProductSize, at: 'page' | 'sticky') => {
+    const added = addItem(product, size, shownQty);
+    const inCart = (items.find((i) => i.productId === product.id && i.sizeId === size.id)?.quantity ?? 0) + added;
+    const note = shortAddNote({ asked: shownQty, added, stock, sizeId: size.id, inCart, maxQty });
+    setShort(note ? { at, sizeId: size.id, note } : null);
+  };
+  const shortNote = (at: 'page' | 'sticky') => (short?.at === at && short.sizeId === selectedSize?.id ? short.note : null);
+  const pageNote = shortNote('page') ?? qtyNote;
+  const stickyNote = shortNote('sticky');
+
+  const handleAddToCart = () => { if (buyable && selectedSize) addToBag(selectedSize, 'page'); };
+  const handleStickyAdd = () => { if (buyable && selectedSize) addToBag(selectedSize, 'sticky'); };
+  // At the limit nothing is added, but the packs are already in the cart: checkout either way.
+  const buyNow = (size: ProductSize) => {
+    // This page stays up while checkout loads: a double tap must not add a second pack.
+    if (window.location.pathname === '/checkout') return;
+    addItem(product, size, shownQty, { open: false });
+    navigate('/checkout');
+  };
+  const handleBuyNow    = () => { if (buyable && selectedSize) buyNow(selectedSize); };
+  const step = (delta: number) => { setQuantity(stepQuantity(shownQty, delta, qtyCap)); setShort(null); };
   const toggle = (k: keyof typeof open) => setOpen((s) => ({ ...s, [k]: !s[k] }));
 
   // Brand line, "Good for" and the marks, then the intro. A wide screen shows
@@ -300,9 +323,9 @@ export const ProductDetail = () => {
             ) : (
               <>
                 <div className="flex items-center border border-brand-line rounded-full px-1.5">
-                  <button type="button" onClick={() => setQuantity(stepQuantity(shownQty, -1, qtyCap))} className="size-10 flex items-center justify-center text-brand-forest hover:text-brand-leaf" aria-label="Decrease quantity"><Minus size={15} strokeWidth={2.5} /></button>
+                  <button type="button" onClick={() => step(-1)} className="size-10 flex items-center justify-center text-brand-forest hover:text-brand-leaf" aria-label="Decrease quantity"><Minus size={15} strokeWidth={2.5} /></button>
                   <span className="min-w-8 text-center font-semibold tabular-nums">{shownQty}</span>
-                  <button type="button" onClick={() => setQuantity(stepQuantity(shownQty, 1, qtyCap))} disabled={atQtyCap} className="size-10 flex items-center justify-center text-brand-forest hover:text-brand-leaf disabled:opacity-30" aria-label="Increase quantity"><Plus size={15} strokeWidth={2.5} /></button>
+                  <button type="button" onClick={() => step(1)} disabled={atQtyCap} className="size-10 flex items-center justify-center text-brand-forest hover:text-brand-leaf disabled:opacity-30" aria-label="Increase quantity"><Plus size={15} strokeWidth={2.5} /></button>
                 </div>
                 <button onClick={handleAddToCart} className="btn-primary flex-1 min-w-[200px] max-sm:!px-4 whitespace-nowrap !py-3.5">
                   <ShoppingBag size={15} /> Add to bag · {formatMoney(totalPricePaise)}
@@ -311,7 +334,7 @@ export const ProductDetail = () => {
               </>
             )}
           </div>
-          {buyable && qtyNote && <p className="mt-2 text-xs font-bold text-amber-700">{qtyNote}</p>}
+          <div role="status">{buyable && pageNote && <p className="mt-2 text-xs font-bold text-amber-700">{pageNote}</p>}</div>
 
           <div className="mt-5">
             <CheckDelivery variantIds={selectedSize ? [selectedSize.id] : []} />
@@ -461,11 +484,13 @@ export const ProductDetail = () => {
             </div>
             <span className="max-sm:hidden font-sans font-bold text-xl text-brand-forest tabular-nums">{formatMoney(totalPricePaise)}</span>
             {buyable ? (
-              <button onClick={handleAddToCart} className="btn-primary !py-3 px-8 flex-1 sm:flex-none"><ShoppingBag size={15} /> Add to bag</button>
+              <button onClick={handleStickyAdd} className="btn-primary !py-3 px-8 flex-1 sm:flex-none"><ShoppingBag size={15} /> Add to bag</button>
             ) : (
               <NotifyMe productKey={product.id} productName={product.name} comingSoon={comingSoon} className="!py-3 !px-6 flex-1 sm:flex-none" />
             )}
           </div>
+          {/* Full width under the button's row: the row has no room for it on a phone. */}
+          <div role="status" className="max-w-7xl mx-auto px-4 md:px-8 lg:px-12">{buyable && stickyNote && <p className="pb-3 text-right text-xs font-bold text-amber-700">{stickyNote}</p>}</div>
         </div>
       )}
     </div>
