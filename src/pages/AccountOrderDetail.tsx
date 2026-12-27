@@ -8,23 +8,31 @@ import { RETURN_REASON_LABELS } from '../lib/order-status';
 import { formatMoney } from '../lib/currency';
 import { formatIndiaDate } from '../lib/indiaDate';
 import { customerOrderHeadline } from '../lib/orderHeadline';
-import { loadOwnSettlementLines } from '../lib/accountSettlement';
+import { keepShownReason, loadOwnSettlementLines } from '../lib/accountSettlement';
 import type { SettlementCopy } from '../lib/refundCopy';
 import { LoadFailed } from '../components/LoadFailed';
+import { PAYMENT_DETAILS_UNAVAILABLE } from '../components/InvoiceTemplate';
 import { OrderStatusNotes } from '../components/OrderStatusNotes';
 import { SupportContactLink } from '../components/SupportContact';
-import { REFUND_STATUS_FAILED } from '../content/accountCopy';
+import { ITEM_GONE, REFUND_STATUS_FAILED, TRACK_MANUAL_NOTE } from '../content/accountCopy';
 import { returnsLine } from '../content/orderFacts';
 import { useResetOnChange } from '../hooks/useResetOnChange';
 import { useStoreConfig } from '../lib/storeConfig';
 import { creditNoteGstin, loadOwnCreditNotes, showCreditNotes, type NoteInvoice, type OwnCreditNote } from '../lib/creditNotes';
 import { currentInvoice, invoiceRows } from '../lib/invoices';
+import { loadOwnInvoicePayments } from '../lib/accountInvoicePayment';
+import { invoicePaymentLabel, type InvoicePayment } from '../lib/invoicePaymentLabel';
+import { isOwnReference, liveShipment } from '../lib/shipments';
 
 interface OrderDetail {
   id:             string;
   order_number:   string;
   status:         string;
   payment_method: string;
+  /** W, B or M. Only a web (W) order's payment line needs no payment rows. */
+  channel:        string | null;
+  /** courier, pickup or hand. Null on web orders. */
+  ship_method:    string | null;
   subtotal_paise: number;
   shipping_paise: number;
   total_paise:    number;
@@ -33,15 +41,22 @@ interface OrderDetail {
   items: {
     qty:                number;
     unit_price_paise:   number;
-    variant:            { size_label: string; product: { name: string; brand: string } };
+    /** The SKU as sold. Empty on old rows. */
+    sku_code:           string | null;
+    /** Null parts: shoppers cannot read an archived product or pack. */
+    variant:            { size_label: string; product: { name: string; brand: string } | null } | null;
   }[];
   shipping: { name: string; line1: string; line2: string | null; city: string; state: string; pincode: string } | null;
-  shipment: { awb: string | null; courier: string | null; status: string } | null;
+  /** The one that is not cancelled. */
+  shipment: { awb: string | null; courier: string | null; status: string; shiprocket_shipment_id: number | null } | null;
   /** An issued invoice row (RLS: own orders only). */
   has_invoice: boolean;
 }
 
 const NO_SETTLEMENT: SettlementCopy = { reason: null, refunds: [] };
+
+/** Money that was refunded was paid first. The label counts only `captured` as paid on a credit order. */
+const paidRows = (rows: InvoicePayment[]) => rows.map((p) => (p.status === 'refunded' ? { ...p, status: 'captured' } : p));
 
 /** /account/orders/:id — full order detail, gated on the order being the
  *  caller's own (enforced by RLS via auth.uid() = customer_id). */
@@ -53,6 +68,8 @@ export const AccountOrderDetail = () => {
   const [order, setOrder] = useState<OrderDetail | null>(null);
   const [settlement, setSettlement] = useState<SettlementCopy>(NO_SETTLEMENT);
   const [creditNotes, setCreditNotes] = useState<OwnCreditNote[]>([]);
+  // Undefined until answered, null when the read failed or found no rows.
+  const [payments, setPayments] = useState<InvoicePayment[] | null | undefined>(undefined);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   // The read failed, which says nothing about whether the order is there.
@@ -74,6 +91,7 @@ export const AccountOrderDetail = () => {
     setOrder(null);
     setSettlement(NO_SETTLEMENT);
     setCreditNotes([]);
+    setPayments(undefined);
     setError(null);
     setFailed(false);
     setLoading(true);
@@ -85,6 +103,7 @@ export const AccountOrderDetail = () => {
 
   const retry = () => {
     setLoading(true);
+    setPayments((shown) => shown ?? undefined);
     setAttempt((n) => n + 1);
   };
 
@@ -133,16 +152,16 @@ export const AccountOrderDetail = () => {
       const { data, error: err } = await supabase
         .from('orders')
         .select(`
-          id, order_number, status, payment_method, cancel_reason,
+          id, order_number, status, payment_method, channel, ship_method, cancel_reason,
           subtotal_paise, shipping_paise, total_paise, placed_at,
           items:order_items (
-            qty, unit_price_paise,
+            qty, unit_price_paise, sku_code,
             variant:product_variants ( size_label,
               product:products ( name, brand )
             )
           ),
           shipping:addresses!ship_address_id ( name, line1, line2, city, state, pincode ),
-          shipment:shipments ( awb, courier, status ),
+          shipment:shipments ( awb, courier, status, shiprocket_shipment_id ),
           invoice:invoices ( id, status, invoice_number, buyer_name, buyer_gstin, buyer_state, buyer_state_code ),
           bill:addresses!bill_address_id ( gstin )
         `)
@@ -165,10 +184,18 @@ export const AccountOrderDetail = () => {
         const next = {
           ...row,
           cancel_reason: typeof row.cancel_reason === 'string' ? row.cancel_reason : null,
-          shipment: Array.isArray(row.shipment) ? row.shipment[0] ?? null : row.shipment ?? null,
+          shipment: liveShipment(row.shipment),
           has_invoice: currentInvoice(row.invoice) !== null,
         };
         setOrder(next);
+        // Not a web order: its payment rows say how it was paid. The page does not wait for them.
+        if (next.channel !== 'W') {
+          void loadOwnInvoicePayments(next.id).catch(() => null).then((rows) => {
+            if (cancelled) return;
+            // A line already on screen stays when a later read fails or finds nothing.
+            setPayments((shown) => (rows?.length ? rows : shown ?? null));
+          });
+        }
         // P25: GST credit notes (own session, RLS), only for a business buyer:
         // each note by the GSTIN on the invoice it names. A failed read shows none.
         const shows = (invoiceNumber: string) => showCreditNotes(creditNoteGstin(row, invoiceNumber));
@@ -185,7 +212,7 @@ export const AccountOrderDetail = () => {
             totalPaise: next.total_paise,
           }]);
           if (cancelled) return;
-          setSettlement(lines[next.id] ?? NO_SETTLEMENT);
+          setSettlement((shown) => keepShownReason(lines[next.id] ?? NO_SETTLEMENT, shown));
         } else {
           setSettlement(NO_SETTLEMENT);
         }
@@ -201,6 +228,9 @@ export const AccountOrderDetail = () => {
 
   if (authLoading) return <AuthPending />;
   if (!user) return null;
+
+  // A failed order re-read never asks for the payment rows, so it is their answer too.
+  const paymentsFailed = payments === null || (failed && !loading);
 
   return (
     <div className="bg-brand-paper min-h-screen pt-20 md:pt-24">
@@ -230,7 +260,7 @@ export const AccountOrderDetail = () => {
                   Order {order.order_number}
                 </p>
                 <h1 className="text-3xl md:text-4xl">
-                  {customerOrderHeadline(order.status, order.payment_method)}
+                  {customerOrderHeadline(order.status, order.payment_method, order.ship_method)}
                 </h1>
                 <OrderStatusNotes reason={settlement.reason} refunds={settlement.refunds} />
                 {settlement.refundsUnknown && (
@@ -247,7 +277,7 @@ export const AccountOrderDetail = () => {
             </header>
 
             {/* ── Status + Tracking ──────────────────────────────────────── */}
-            {(order.status === 'shipped' || order.status === 'delivered') && order.shipment?.awb && (
+            {(order.status === 'shipped' || order.status === 'delivered') && order.shipment?.awb && !isOwnReference(order.shipment.awb) && (
               <section className="bg-brand-surface border border-brand-ink/10 p-6">
                 <div className="flex items-start gap-4">
                   <Truck size={20} strokeWidth={1.5} className="text-brand-leaf mt-1" />
@@ -256,7 +286,7 @@ export const AccountOrderDetail = () => {
                       {order.shipment.courier ?? 'Courier'} · AWB {order.shipment.awb}
                     </p>
                     <p className="text-sm text-brand-muted mb-1">
-                      Track your shipment in real time.
+                      {order.shipment.shiprocket_shipment_id == null ? TRACK_MANUAL_NOTE : 'Track your shipment in real time.'}
                     </p>
                     <Link
                       to={`/track/${order.shipment.awb}`}
@@ -322,9 +352,11 @@ export const AccountOrderDetail = () => {
                 {order.items.map((it, i) => (
                   <div key={i} className="flex items-center justify-between gap-4 p-5">
                     <div className="flex-1 min-w-0">
-                      <p className="font-bold text-sm text-brand-ink">{it.variant?.product?.name}</p>
+                      <p className="font-bold text-sm text-brand-ink">{it.variant?.product?.name || ITEM_GONE}</p>
                       <p className="text-xs text-brand-muted">
-                        {it.variant?.product?.brand} · {it.variant?.size_label} · qty {it.qty}
+                        {it.variant?.product?.name
+                          ? <>{it.variant.product.brand} · {it.variant.size_label} · qty {it.qty}</>
+                          : <>{it.sku_code && `SKU ${it.sku_code} · `}qty {it.qty}</>}
                       </p>
                     </div>
                     <span className="font-bold text-brand-ink whitespace-nowrap">
@@ -346,7 +378,7 @@ export const AccountOrderDetail = () => {
             </section>
 
             {/* ── Shipping address ───────────────────────────────────────── */}
-            {order.shipping && (
+            {order.shipping && order.ship_method !== 'pickup' && (
               <section>
                 <h2 className="flex items-center gap-2 text-[11px] uppercase tracking-widest font-bold text-brand-ink mb-4">
                   <MapPin size={14} className="text-brand-leaf" /> Delivering to
@@ -368,9 +400,15 @@ export const AccountOrderDetail = () => {
                 <CreditCard size={14} className="text-brand-leaf" /> Payment
               </h2>
               <div className="bg-white border border-brand-ink/10 p-6">
-                <p className="text-sm text-brand-ink">
-                  {order.payment_method === 'cod' ? 'Cash on Delivery' : 'Online · Razorpay'}
-                </p>
+                {order.channel !== 'W' && !payments && !paymentsFailed ? (
+                  <p className="text-sm text-brand-muted">Loading…</p>
+                ) : (
+                  <p className="text-sm text-brand-ink">
+                    {order.channel === 'W'
+                      ? order.payment_method === 'cod' ? 'Cash on Delivery' : 'Online · Razorpay'
+                      : payments ? invoicePaymentLabel(order, paidRows(payments)) : PAYMENT_DETAILS_UNAVAILABLE}
+                  </p>
+                )}
               </div>
             </section>
 

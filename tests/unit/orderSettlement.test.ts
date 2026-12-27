@@ -61,7 +61,8 @@ describe('cancel reason in plain words', () => {
     });
     expect(line).toBe(CANCEL_REASON_BY_US);
     expect(line).not.toMatch(/fraud|stock|shelf/i);
-    expect(cancelReasonPlain({ cancelReason: 'Stock unavailable' })).toBe(CANCEL_REASON_BY_US);
+    // SA-09: a label with no code does not say whose choice it was.
+    expect(cancelReasonPlain({ cancelReason: 'Stock unavailable' })).toBeNull();
   });
 
   it('says nothing when the order has no reason', () => {

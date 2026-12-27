@@ -65,17 +65,18 @@ export async function fetchAccountRefunds(
   return out;
 }
 
+/** Null when the read failed. */
 async function eventRows(
   client: EventClient,
   type: string,
   orderIds: string[],
-): Promise<unknown[]> {
+): Promise<unknown[] | null> {
   const { data, error } = await client
     .from('order_events')
     .select(type === 'cancel_reason' ? 'order_id,reason_code:payload->>reason_code' : 'order_id')
     .eq('type', type)
     .in('order_id', orderIds);
-  if (error || !Array.isArray(data)) return [];
+  if (error || !Array.isArray(data)) return null;
   return data;
 }
 
@@ -94,19 +95,19 @@ export async function loadSettlementLines(
   const ids = orders.map((order) => order.id).filter(Boolean);
   if (!ids.length) return {};
   const [reasons, lateEvents, refunds] = await Promise.all([
-    eventRows(client, 'cancel_reason', ids).catch(() => []),
-    eventRows(client, 'payment_after_cancel', ids).catch(() => []),
+    eventRows(client, 'cancel_reason', ids).catch(() => null),
+    eventRows(client, 'payment_after_cancel', ids).catch(() => null),
     refundsFor(ids).catch(() => null),
   ]);
   const codeByOrder = new Map<string, string>();
-  for (const row of reasons) {
+  for (const row of reasons ?? []) {
     if (!row || typeof row !== 'object') continue;
     const id = (row as { order_id?: unknown }).order_id;
     const code = reasonCodeFromPayload({ reason_code: (row as { reason_code?: unknown }).reason_code });
     if (typeof id === 'string' && code && !codeByOrder.has(id)) codeByOrder.set(id, code);
   }
   const late = new Set<string>();
-  for (const row of lateEvents) {
+  for (const row of lateEvents ?? []) {
     if (!row || typeof row !== 'object') continue;
     const id = (row as { order_id?: unknown }).order_id;
     if (typeof id === 'string') late.add(id);
@@ -121,9 +122,15 @@ export async function loadSettlementLines(
       totalPaise: order.totalPaise,
       paymentAfterCancel: late.has(order.id),
     });
-    if (text.reason || text.refunds.length || text.refundsUnknown) lines[order.id] = text;
+    if (!text.reason && reasons === null) text.reasonUnknown = true;
+    if (text.reason || text.refunds.length || text.refundsUnknown || text.reasonUnknown) lines[order.id] = text;
   }
   return lines;
+}
+
+/** The new line, with the reason already on screen when its code could not be read again. */
+export function keepShownReason(next: SettlementCopy, shown: SettlementCopy | undefined): SettlementCopy {
+  return next.reasonUnknown && shown?.reason ? { ...next, reason: shown.reason } : next;
 }
 
 /** Lines for the signed-in shopper. No readable session means the refunds are unknown. */

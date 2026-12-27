@@ -85,7 +85,8 @@ function customerLabel(text: string): boolean {
 /**
  * One plain sentence for a cancelled order, or null when we have no reason.
  * Payment timeout is its own sentence. A customer reason code or label is
- * "at your request". Anything else we know about is "by us".
+ * "at your request". Any other reason code is "by us". A label we do not know,
+ * with no code, says nothing: it could be either side's.
  */
 export function cancelReasonPlain(input: {
   cancelReason?: string | null;
@@ -100,7 +101,7 @@ export function cancelReasonPlain(input: {
   if (knownCode.startsWith('CUST_') || (!knownCode && customerLabel(text))) {
     return CANCEL_REASON_BY_YOU;
   }
-  if (knownCode || text) return CANCEL_REASON_BY_US;
+  if (knownCode) return CANCEL_REASON_BY_US;
   return null;
 }
 
@@ -166,6 +167,8 @@ export interface SettlementCopy {
   refunds: string[];
   /** The refund read failed: the page says so in place of the refund line. */
   refundsUnknown?: true;
+  /** No reason, and the read of its code failed: a reason already on screen stays. */
+  reasonUnknown?: true;
 }
 
 /** A small cancel reason, then at most one refund line per status. */
