@@ -4,7 +4,8 @@ import { API_URL } from '../lib/supabase';
 import { SUPPORT_AUTO_REPLY, type EnquirySource } from '../content/enquiryCopy';
 import { FormField } from './FormField';
 import { EnquiryPrivacyLine } from './EnquiryPrivacyLine';
-import { emailProblem, missing, problems, useFirstInvalidFocus } from '../lib/enquiryForm';
+import { EnquirySent } from './EnquirySent';
+import { LINE_LIMIT, emailProblem, missing, problems, useFirstInvalidFocus } from '../lib/enquiryForm';
 
 /**
  * "Request this product" — shown when a search yields no catalogue match.
@@ -74,13 +75,13 @@ export function RequestProduct({
 
   if (sent) {
     return (
-      <div className={compact ? 'px-4 py-5 text-center' : 'py-16 text-center border border-dashed border-brand-line rounded-xl bg-brand-surface'}>
+      <EnquirySent className={compact ? 'px-4 py-5 text-center' : 'py-16 text-center border border-dashed border-brand-line rounded-xl bg-brand-surface'}>
         <div className="inline-flex items-center justify-center size-10 rounded-full bg-brand-leaf/10 text-brand-leaf mb-3">
           <Check size={20} strokeWidth={2} />
         </div>
-        <p className="text-sm text-brand-forest font-medium">Request logged — thank you.</p>
+        <p className="text-sm text-brand-forest font-medium">Request sent. Thank you.</p>
         <p className="text-[12px] text-brand-muted mt-1">{SUPPORT_AUTO_REPLY}</p>
-      </div>
+      </EnquirySent>
     );
   }
 
@@ -103,6 +104,7 @@ export function RequestProduct({
               value={name}
               onChange={(v) => { setName(v); setErrors((e) => ({ ...e, name: undefined })); }}
               required
+              maxLength={LINE_LIMIT}
               autoComplete="name"
               error={errors.name}
             />
@@ -116,6 +118,7 @@ export function RequestProduct({
               value={email}
               onChange={(v) => { setEmail(v); setErrors((e) => ({ ...e, email: undefined })); }}
               required
+              maxLength={LINE_LIMIT}
               autoComplete="email"
               error={errors.email}
             />

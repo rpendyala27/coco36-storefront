@@ -1,6 +1,6 @@
 /**
  * The colours of a labelled form field, for the page it sits on. `light` is
- * the white and grey pages (checkout, account); `dark` is the black enquiry
+ * the white and grey pages (checkout, account); `dark` is the forest enquiry
  * sections on /trade and /partnerships. The text field, the select and the
  * textarea all read from here, so they cannot drift apart.
  */

@@ -1,7 +1,6 @@
 import type React from 'react';
 import { useState } from 'react';
 import { motion } from 'motion/react';
-import { Link } from 'react-router-dom';
 import { API_URL } from '../lib/supabase';
 import { PARTNERSHIPS_AUTO_REPLY, type EnquirySource } from '../content/enquiryCopy';
 import {
@@ -10,7 +9,9 @@ import {
 import { FormField } from '../components/FormField';
 import { FormSelect, FormTextArea } from '../components/FormControls';
 import { EnquiryPrivacyLine } from '../components/EnquiryPrivacyLine';
-import { emailProblem, missing, problems, useFirstInvalidFocus } from '../lib/enquiryForm';
+import { EnquirySent } from '../components/EnquirySent';
+import { look } from '../components/businessPageLook';
+import { LINE_LIMIT, MESSAGE_LIMIT, emailProblem, missing, problems, tooLong, useFirstInvalidFocus } from '../lib/enquiryForm';
 
 const OFFERINGS = [
   {
@@ -78,7 +79,7 @@ export const Partnerships = () => {
       email: emailProblem(form.email, 'Enter your work email.'),
       volume: missing(form.volume, 'Enter your estimated annual volume.'),
       application: missing(form.application, 'Choose an application.'),
-      message: missing(form.message, 'Enter your brief.'),
+      message: missing(form.message, 'Enter your brief.') ?? tooLong(form.message),
     });
     setErrors(wrong);
     setError(null);
@@ -112,55 +113,39 @@ export const Partnerships = () => {
   return (
     <div className="bg-brand-paper">
       {/* HERO */}
-      <section className="relative pt-36 pb-24 px-6 md:px-12 lg:px-20 border-b border-brand-ink/10 overflow-hidden">
-        <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
-          <div className="lg:col-span-7">
-            <p className="text-[10px] uppercase tracking-[0.4em] text-brand-leaf font-bold mb-6">
-              Partnerships & Innovation
-            </p>
-            <h1 className="text-5xl md:text-7xl lg:text-8xl mb-8 leading-[0.95]">
-              Innovations<br />
-              <span className="italic">for food makers.</span>
-            </h1>
-            <p className="text-lg md:text-xl text-brand-ink/70 leading-relaxed font-display italic max-w-2xl mb-10">
-              From concept to production, we partner with brands to co-create scalable ingredient solutions, from custom cocoa blends to ready-to-use mixes.
-            </p>
-            <a
-              href="#discuss"
-              className="btn-primary !px-8 !py-4"
-            >
-              Discuss a project <ArrowRight size={14} />
-            </a>
-          </div>
-          <div className="lg:col-span-5 hidden lg:block">
-            <motion.div
-              initial={{ opacity: 0, scale: 1.05 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ duration: 1.4 }}
-              className="aspect-[4/5] overflow-hidden bg-brand-surface"
-            >
-              <img
-                src="https://images.unsplash.com/photo-1556909114-f6e7ad7d3136?auto=format&fit=crop&q=85&w=1000"
-                alt="R&D facility"
-                className="w-full h-full object-cover grayscale-[0.3]"
-              />
-            </motion.div>
-          </div>
+      <section className={look.hero}>
+        <div className={look.container}>
+          <p className={`${look.eyebrow} mb-4`}>
+            Partnerships & Innovation
+          </p>
+          <h1 className={`${look.h1} mb-6`}>
+            Innovations<br />
+            for food makers.
+          </h1>
+          <p className={`${look.lede} max-w-2xl mb-8`}>
+            From concept to production, we partner with brands to co-create scalable ingredient solutions, from custom cocoa blends to ready-to-use mixes.
+          </p>
+          <a
+            href="#discuss"
+            className="btn-primary !px-8 !py-4"
+          >
+            Discuss a project <ArrowRight size={14} />
+          </a>
         </div>
       </section>
 
       {/* OFFERINGS */}
-      <section className="px-6 md:px-12 lg:px-20 py-24 border-b border-brand-ink/10">
-        <div className="max-w-7xl mx-auto">
-          <header className="mb-16 max-w-3xl">
-            <p className="text-[10px] uppercase tracking-[0.3em] text-brand-leaf font-bold mb-4">What We Offer</p>
-            <h2 className="text-4xl md:text-6xl mb-6">Built for brands.</h2>
-            <p className="text-lg text-brand-ink/65 leading-relaxed font-display italic">
+      <section className={`${look.section} border-b border-brand-line`}>
+        <div className={look.container}>
+          <header className="mb-10 md:mb-12 max-w-3xl">
+            <p className={`${look.eyebrow} mb-3`}>What We Offer</p>
+            <h2 className={`${look.h2} mb-4`}>Built for brands.</h2>
+            <p className={look.lede}>
               Four pillars of co-creation, backed by hands-on R&D and application support.
             </p>
           </header>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-px bg-brand-ink/10 border border-brand-ink/10">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {OFFERINGS.map((o, i) => (
               <motion.article
                 key={o.title}
@@ -168,13 +153,13 @@ export const Partnerships = () => {
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
                 transition={{ delay: i * 0.1, duration: 0.6 }}
-                className="bg-brand-paper p-8 md:p-12 group hover:bg-brand-surface/30 transition-colors"
+                className={look.card}
               >
-                <div className="w-12 h-12 border border-brand-ink/20 group-hover:border-brand-leaf group-hover:bg-brand-leaf group-hover:text-brand-paper transition-all duration-500 flex items-center justify-center mb-6">
+                <div className={look.icon}>
                   <o.icon size={20} strokeWidth={1.5} />
                 </div>
-                <h3 className="text-2xl mb-3">{o.title}</h3>
-                <p className="text-base text-brand-ink/65 leading-relaxed font-display italic">{o.description}</p>
+                <h3 className={`${look.h3} mb-2`}>{o.title}</h3>
+                <p className={look.body}>{o.description}</p>
               </motion.article>
             ))}
           </div>
@@ -182,11 +167,11 @@ export const Partnerships = () => {
       </section>
 
       {/* INDUSTRIES */}
-      <section className="px-6 md:px-12 lg:px-20 py-24 border-b border-brand-ink/10 bg-brand-surface">
-        <div className="max-w-7xl mx-auto">
-          <header className="mb-14 text-center max-w-2xl mx-auto">
-            <p className="text-[10px] uppercase tracking-[0.3em] text-brand-leaf font-bold mb-4">Industries We Serve</p>
-            <h2 className="text-4xl md:text-6xl">Where we work.</h2>
+      <section className={`${look.section} bg-brand-surface`}>
+        <div className={look.container}>
+          <header className="mb-10 md:mb-12 max-w-3xl">
+            <p className={`${look.eyebrow} mb-3`}>Industries We Serve</p>
+            <h2 className={look.h2}>Where we work.</h2>
           </header>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -197,11 +182,13 @@ export const Partnerships = () => {
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
                 transition={{ delay: i * 0.08, duration: 0.6 }}
-                className="bg-brand-paper p-8 border border-brand-ink/10 hover:border-brand-ink/30 transition-all"
+                className={look.card}
               >
-                <ind.icon size={28} strokeWidth={1.5} className="text-brand-leaf mb-6" />
-                <h3 className="text-xl mb-3 leading-tight">{ind.title}</h3>
-                <p className="text-[10px] uppercase tracking-widest text-brand-muted font-bold">{ind.stat}</p>
+                <div className={look.icon}>
+                  <ind.icon size={20} strokeWidth={1.5} />
+                </div>
+                <h3 className={`${look.h3} mb-2`}>{ind.title}</h3>
+                <p className="eyebrow">{ind.stat}</p>
               </motion.div>
             ))}
           </div>
@@ -209,78 +196,81 @@ export const Partnerships = () => {
       </section>
 
       {/* PROCESS */}
-      <section className="px-6 md:px-12 lg:px-20 py-24 border-b border-brand-ink/10">
-        <div className="max-w-7xl mx-auto">
-          <header className="mb-16 max-w-3xl">
-            <p className="text-[10px] uppercase tracking-[0.3em] text-brand-leaf font-bold mb-4">Our Process</p>
-            <h2 className="text-4xl md:text-6xl mb-6">Brief → Scale in five.</h2>
-            <p className="text-lg text-brand-ink/65 leading-relaxed font-display italic">
+      <section className={look.section}>
+        <div className={look.container}>
+          <header className="mb-10 md:mb-12 max-w-3xl">
+            <p className={`${look.eyebrow} mb-3`}>Our Process</p>
+            <h2 className={`${look.h2} mb-4`}>Brief → Scale in five.</h2>
+            <p className={look.lede}>
               A repeatable, transparent path, typically 3-6 months from first conversation to commercial launch.
             </p>
           </header>
 
           <div className="relative">
-            <div className="absolute left-[34px] md:left-1/2 top-0 bottom-0 w-px bg-brand-ink/10 md:-translate-x-1/2" />
-            <ul className="space-y-12">
-              {PROCESS.map((step, i) => (
-                <motion.li
-                  key={step.num}
-                  initial={{ opacity: 0, y: 20 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true }}
-                  transition={{ delay: i * 0.08, duration: 0.6 }}
-                  className={`relative flex flex-col md:flex-row gap-6 items-start ${i % 2 === 1 ? 'md:flex-row-reverse md:text-right' : ''}`}
-                >
-                  {/* Diamond node */}
-                  <div className="absolute left-[34px] md:left-1/2 w-4 h-4 rotate-45 bg-brand-leaf -translate-x-1/2 top-3" />
-                  <div className="md:w-1/2 pl-20 md:pl-0 md:px-12">
-                    <p className="text-[10px] uppercase tracking-[0.3em] text-brand-leaf font-bold mb-2">Step {step.num}</p>
-                    <h3 className="text-3xl mb-3">{step.title}</h3>
-                    <p className="text-base text-brand-ink/65 leading-relaxed font-display italic max-w-md">
-                      {step.desc}
-                    </p>
-                  </div>
-                  <div className="md:w-1/2" />
-                </motion.li>
-              ))}
-            </ul>
+            <div aria-hidden className="absolute left-2 md:left-1/2 top-0 bottom-0 w-px bg-brand-line md:-translate-x-1/2" />
+            <ol role="list" className="space-y-10 md:space-y-12">
+              {PROCESS.map((step, i) => {
+                // On a wide screen the steps take turns either side of the line. A
+                // right-hand step is right-aligned, heading and paragraph alike.
+                const right = i % 2 === 1;
+                return (
+                  <motion.li
+                    key={step.num}
+                    initial={{ opacity: 0, y: 20 }}
+                    whileInView={{ opacity: 1, y: 0 }}
+                    viewport={{ once: true }}
+                    transition={{ delay: i * 0.08, duration: 0.6 }}
+                    className={`relative flex flex-col md:flex-row gap-6 items-start ${right ? 'md:flex-row-reverse md:text-right' : ''}`}
+                  >
+                    {/* Diamond node */}
+                    <div aria-hidden className="absolute left-2 md:left-1/2 size-4 rotate-45 bg-brand-leaf -translate-x-1/2 top-1" />
+                    <div className="md:w-1/2 pl-10 md:px-12">
+                      <p className={`${look.eyebrow} mb-2`}>Step {step.num}</p>
+                      <h3 className={`${look.h3} mb-2`}>{step.title}</h3>
+                      <p className={`${look.body} max-w-md ${right ? 'md:ml-auto' : ''}`}>
+                        {step.desc}
+                      </p>
+                    </div>
+                    <div className="hidden md:block md:w-1/2" />
+                  </motion.li>
+                );
+              })}
+            </ol>
           </div>
         </div>
       </section>
 
-      {/* CONTACT FORM */}
-      <section id="discuss" className="px-6 md:px-12 lg:px-20 py-24 bg-brand-ink text-brand-paper">
-        <div className="max-w-3xl mx-auto">
+      {/* CONTACT FORM. The last band of the page, and the footer under it is forest too.
+          The footer starts 32px lower (`mt-8` in App.tsx), which between two forest bands
+          shows as a white stripe; so this band reaches the footer and ends in a hairline. */}
+      <section id="discuss" className={`${look.section} scroll-mt-20 -mb-8 bg-brand-forest text-brand-paper border-b border-brand-paper/15`}>
+        <div className={look.container}>
           {submitted ? (
-            <motion.div
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="text-center py-20"
-            >
-              <div className="w-20 h-20 rounded-full bg-brand-leaf text-brand-paper flex items-center justify-center mx-auto mb-8">
-                <Check size={36} strokeWidth={1.5} />
+            <EnquirySent className="max-w-2xl py-8">
+              <div className={look.sentMark}>
+                <Check size={28} strokeWidth={2} />
               </div>
-              <h2 className="text-5xl mb-6 text-brand-paper">Brief received.</h2>
-              <p className="text-lg text-brand-paper/70 leading-relaxed font-display italic max-w-md mx-auto">
+              <h2 className={`${look.h2OnForest} mb-4`}>Brief received.</h2>
+              <p className={look.ledeOnForest}>
                 {PARTNERSHIPS_AUTO_REPLY}
               </p>
-            </motion.div>
+            </EnquirySent>
           ) : (
-            <>
-              <header className="text-center mb-14">
-                <p className="text-[10px] uppercase tracking-[0.3em] text-brand-leaf font-bold mb-4">Discuss a Project</p>
-                <h2 className="text-4xl md:text-5xl mb-4 text-brand-paper">Tell us what you're building.</h2>
-                <p className="text-lg text-brand-paper/70 font-display italic">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-16">
+              <header className="lg:col-span-4">
+                <p className={`${look.eyebrowOnForest} mb-3`}>Discuss a Project</p>
+                <h2 className={`${look.h2OnForest} mb-4`}>Tell us what you're building.</h2>
+                <p className={look.ledeOnForest}>
                   Volume, application, timing, the more context, the faster we can match you to the right specialist.
                 </p>
               </header>
 
-              <form ref={formRef} onSubmit={handleSubmit} noValidate className="space-y-8">
+              <form ref={formRef} onSubmit={handleSubmit} noValidate className="lg:col-span-8 space-y-8">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-8">
-                  <FormField onDark label="Your name (required)" name="name" autoComplete="name" required value={form.name} onChange={set('name')} error={errors.name} />
-                  <FormField onDark label="Company (required)" name="organization" autoComplete="organization" required value={form.company} onChange={set('company')} error={errors.company} />
-                  <FormField onDark label="Work email (required)" name="email" type="email" inputMode="email" autoComplete="email" required value={form.email} onChange={set('email')} error={errors.email} />
-                  <FormField onDark label="Est. annual volume (required)" name="volume" autoComplete="off" required value={form.volume} onChange={set('volume')} placeholder="e.g. 5 tonnes / yr" error={errors.volume} />
+                  <FormField onDark label="Your name (required)" name="name" autoComplete="name" required maxLength={LINE_LIMIT} value={form.name} onChange={set('name')} error={errors.name} />
+                  <FormField onDark label="Company (required)" name="organization" autoComplete="organization" required maxLength={LINE_LIMIT} value={form.company} onChange={set('company')} error={errors.company} />
+                  <FormField onDark label="Work email (required)" name="email" type="email" inputMode="email" autoComplete="email" required maxLength={LINE_LIMIT} value={form.email} onChange={set('email')} error={errors.email} />
+                  <FormField onDark label="Est. annual volume (required)" name="volume" autoComplete="off" required maxLength={LINE_LIMIT} value={form.volume} onChange={set('volume')} placeholder="e.g. 5 tonnes / yr" error={errors.volume} />
                 </div>
 
                 <FormSelect onDark label="Application (required)" name="application" required options={APPLICATIONS} value={form.application} onChange={set('application')} error={errors.application} />
@@ -290,13 +280,14 @@ export const Partnerships = () => {
                   label="Brief (required)"
                   name="message"
                   required
+                  limit={MESSAGE_LIMIT}
                   value={form.message}
                   onChange={set('message')}
                   placeholder="Tell us what you're building, target launch date, sensory profile, anything else relevant…"
                   error={errors.message}
                 />
 
-                {error && <p role="alert" className="text-sm text-red-300 text-center">{error}</p>}
+                {error && <p role="alert" className="text-sm text-red-300">{error}</p>}
                 <button
                   type="submit"
                   disabled={submitting}
@@ -304,22 +295,11 @@ export const Partnerships = () => {
                 >
                   {submitting ? 'Sending…' : <>Submit brief <Send size={14} /></>}
                 </button>
-                <EnquiryPrivacyLine onDark className="text-center" />
+                <EnquiryPrivacyLine onDark />
               </form>
-            </>
+            </div>
           )}
         </div>
-      </section>
-
-      {/* CTA */}
-      <section className="px-6 md:px-12 lg:px-20 py-20 text-center">
-        <p className="text-[10px] uppercase tracking-widest text-brand-muted font-bold mb-4">Already in the network?</p>
-        <Link
-          to="/auth"
-          className="text-2xl font-display italic text-brand-leaf hover:underline"
-        >
-          Login to your partner portal →
-        </Link>
       </section>
     </div>
   );

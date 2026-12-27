@@ -176,8 +176,8 @@ select:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
 #site-footer a:focus-visible, #site-footer button:focus-visible {
   outline-color: var(--color-brand-lime);
 }
-/* The same on the black enquiry sections of /trade and /partnerships, where the
-   leaf ring is about 3.5:1 and lime about 11.5:1. */
+/* The same on the forest enquiry sections of /trade and /partnerships: leaf is
+   about 2.3:1 there and lime about 7.6:1. */
 #enquire :focus-visible, #discuss :focus-visible {
   outline-color: var(--color-brand-lime);
 }

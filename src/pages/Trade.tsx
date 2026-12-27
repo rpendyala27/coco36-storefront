@@ -11,7 +11,9 @@ import { TRADE_GUIDE_HREF, TRADE_GUIDE_LABEL, TRADE_STEPS } from '../content/tra
 import { FormField } from '../components/FormField';
 import { FormSelect, FormTextArea } from '../components/FormControls';
 import { EnquiryPrivacyLine } from '../components/EnquiryPrivacyLine';
-import { emailProblem, missing, problems, useFirstInvalidFocus } from '../lib/enquiryForm';
+import { EnquirySent } from '../components/EnquirySent';
+import { look } from '../components/businessPageLook';
+import { LINE_LIMIT, MESSAGE_LIMIT, PHONE_LIMIT, emailProblem, missing, problems, tooLong, useFirstInvalidFocus } from '../lib/enquiryForm';
 
 /**
  * /trade — the B2B buyer / wholesale program.
@@ -39,7 +41,7 @@ const VALUE_PROPS = [
   {
     icon: CalendarClock,
     title: 'Consistent supply',
-    description: 'Reserve stock and set standing orders against your production calendar, so you never run short mid-run.',
+    description: 'Share a forecast or set standing orders against your production calendar, so we can plan consistent lots with you.',
   },
   {
     icon: Sprout,
@@ -78,7 +80,7 @@ export const Trade = () => {
       company: missing(form.company, 'Enter your company name.'),
       email: emailProblem(form.email, 'Enter your work email.'),
       requestType: missing(form.requestType, 'Choose what you are requesting.'),
-      message: missing(form.message, 'Enter a message.'),
+      message: missing(form.message, 'Enter a message.') ?? tooLong(form.message),
     });
     setErrors(wrong);
     setError(null);
@@ -123,52 +125,36 @@ export const Trade = () => {
   return (
     <div className="bg-brand-paper">
       {/* HERO */}
-      <section className="relative pt-36 pb-24 px-6 md:px-12 lg:px-20 border-b border-brand-ink/10 overflow-hidden">
-        <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
-          <div className="lg:col-span-7">
-            <p className="text-[10px] uppercase tracking-[0.4em] text-brand-leaf font-bold mb-6">
-              Trade &amp; Wholesale
-            </p>
-            <h1 className="text-5xl md:text-7xl lg:text-8xl mb-8 leading-[0.95]">
-              Buy at volume,<br />
-              <span className="italic">from select origins.</span>
-            </h1>
-            <p className="text-lg md:text-xl text-brand-ink/70 leading-relaxed font-display italic max-w-2xl mb-10">
-              Bulk pricing, supplier papers and consistent lots for kitchens, cafés, bakeries and brands. One account, transparent terms.
-            </p>
-            <a href="#enquire" className="btn-primary !px-8 !py-4">
-              Request trade pricing <ArrowRight size={14} />
-            </a>
-          </div>
-          <div className="lg:col-span-5 hidden lg:block">
-            <motion.div
-              initial={{ opacity: 0, scale: 1.05 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ duration: 1.4 }}
-              className="aspect-[4/5] overflow-hidden bg-brand-surface rounded-2xl"
-            >
-              <img
-                src="https://images.unsplash.com/photo-1607920591413-4ec007e70023?auto=format&fit=crop&q=85&w=1000"
-                alt="Bulk ingredient supply"
-                className="w-full h-full object-cover grayscale-[0.2]"
-              />
-            </motion.div>
-          </div>
+      <section className={look.hero}>
+        <div className={look.container}>
+          <p className={`${look.eyebrow} mb-4`}>
+            Trade &amp; Wholesale
+          </p>
+          <h1 className={`${look.h1} mb-6`}>
+            Buy at volume,<br />
+            from select origins.
+          </h1>
+          <p className={`${look.lede} max-w-2xl mb-8`}>
+            Bulk pricing, supplier papers and consistent lots for kitchens, cafés, bakeries and brands.
+          </p>
+          <a href="#enquire" className="btn-primary !px-8 !py-4">
+            Request trade pricing <ArrowRight size={14} />
+          </a>
         </div>
       </section>
 
       {/* VALUE PROPS */}
-      <section className="px-6 md:px-12 lg:px-20 py-24 border-b border-brand-ink/10">
-        <div className="max-w-7xl mx-auto">
-          <header className="mb-16 max-w-3xl">
-            <p className="text-[10px] uppercase tracking-[0.3em] text-brand-leaf font-bold mb-4">Why buy trade</p>
-            <h2 className="text-4xl md:text-6xl mb-6">Built for production kitchens.</h2>
-            <p className="text-lg text-brand-ink/65 leading-relaxed font-display italic">
+      <section className={`${look.section} border-b border-brand-line`}>
+        <div className={look.container}>
+          <header className="mb-10 md:mb-12 max-w-3xl">
+            <p className={`${look.eyebrow} mb-3`}>Why buy trade</p>
+            <h2 className={`${look.h2} mb-4`}>Built for production kitchens.</h2>
+            <p className={look.lede}>
               The same ingredients you see in the shop, supplied at the scale and documentation your operation needs.
             </p>
           </header>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-px bg-brand-ink/10 border border-brand-ink/10">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {VALUE_PROPS.map((v, i) => (
               <motion.article
                 key={v.title}
@@ -176,13 +162,13 @@ export const Trade = () => {
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
                 transition={{ delay: i * 0.1, duration: 0.6 }}
-                className="bg-brand-paper p-8 md:p-12 group hover:bg-brand-surface/30 transition-colors"
+                className={look.card}
               >
-                <div className="w-12 h-12 border border-brand-ink/20 group-hover:border-brand-leaf group-hover:bg-brand-leaf group-hover:text-brand-paper transition-all duration-500 flex items-center justify-center mb-6">
+                <div className={look.icon}>
                   <v.icon size={20} strokeWidth={1.5} />
                 </div>
-                <h3 className="text-2xl mb-3">{v.title}</h3>
-                <p className="text-base text-brand-ink/65 leading-relaxed font-display italic">{v.description}</p>
+                <h3 className={`${look.h3} mb-2`}>{v.title}</h3>
+                <p className={look.body}>{v.description}</p>
               </motion.article>
             ))}
           </div>
@@ -190,13 +176,13 @@ export const Trade = () => {
       </section>
 
       {/* WHAT YOU CAN REQUEST */}
-      <section className="px-6 md:px-12 lg:px-20 py-24 border-b border-brand-ink/10 bg-brand-surface">
-        <div className="max-w-7xl mx-auto">
-          <header className="mb-14 max-w-2xl">
-            <p className="text-[10px] uppercase tracking-[0.3em] text-brand-leaf font-bold mb-4">How it works</p>
-            <h2 className="text-4xl md:text-6xl">Four steps to start.</h2>
-            <p className="mt-6">
-              <Link to={TRADE_GUIDE_HREF} className="text-brand-leaf hover:underline">{TRADE_GUIDE_LABEL}</Link>
+      <section className={`${look.section} bg-brand-surface`}>
+        <div className={look.container}>
+          <header className="mb-10 md:mb-12 max-w-3xl">
+            <p className={`${look.eyebrow} mb-3`}>How it works</p>
+            <h2 className={look.h2}>Four steps to start.</h2>
+            <p className="mt-3">
+              <Link to={TRADE_GUIDE_HREF} className={look.link}>{TRADE_GUIDE_LABEL}</Link>
             </p>
           </header>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -207,11 +193,11 @@ export const Trade = () => {
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
                 transition={{ delay: i * 0.08, duration: 0.6 }}
-                className="bg-brand-paper p-8 border border-brand-ink/10"
+                className={look.card}
               >
-                <p className="font-display font-bold text-[11px] uppercase tracking-[0.2em] text-brand-leaf mb-4">{s.n}</p>
-                <h3 className="text-2xl mb-3">{s.title}</h3>
-                <p className="text-base text-brand-ink/65 leading-relaxed font-display italic">{s.body}</p>
+                <p className={`${look.eyebrow} mb-3`}>{s.n}</p>
+                <h3 className={`${look.h3} mb-2`}>{s.title}</h3>
+                <p className={look.body}>{s.body}</p>
               </motion.div>
             ))}
           </div>
@@ -219,44 +205,40 @@ export const Trade = () => {
       </section>
 
       {/* ENQUIRY FORM */}
-      <section id="enquire" className="px-6 md:px-12 lg:px-20 py-24 bg-brand-ink text-brand-paper">
-        <div className="max-w-3xl mx-auto">
+      <section id="enquire" className={`${look.section} scroll-mt-20 bg-brand-forest text-brand-paper`}>
+        <div className={look.container}>
           {submitted ? (
-            <motion.div
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="text-center py-20"
-            >
-              <div className="w-20 h-20 rounded-full bg-brand-leaf text-brand-paper flex items-center justify-center mx-auto mb-8">
-                <Check size={36} strokeWidth={1.5} />
+            <EnquirySent className="max-w-2xl py-8">
+              <div className={look.sentMark}>
+                <Check size={28} strokeWidth={2} />
               </div>
-              <h2 className="text-5xl mb-6 text-brand-paper">Enquiry received.</h2>
-              <p className="text-lg text-brand-paper/70 leading-relaxed font-display italic max-w-md mx-auto">
+              <h2 className={`${look.h2OnForest} mb-4`}>Enquiry received.</h2>
+              <p className={look.ledeOnForest}>
                 {SALES_AUTO_REPLY}
               </p>
-            </motion.div>
+            </EnquirySent>
           ) : (
-            <>
-              <header className="text-center mb-14">
-                <p className="text-[10px] uppercase tracking-[0.3em] text-brand-leaf font-bold mb-4">Trade enquiry</p>
-                <h2 className="text-4xl md:text-5xl mb-4 text-brand-paper">Tell us what you need.</h2>
-                <p className="text-lg text-brand-paper/70 font-display italic">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-16">
+              <header className="lg:col-span-4">
+                <p className={`${look.eyebrowOnForest} mb-3`}>Trade enquiry</p>
+                <h2 className={`${look.h2OnForest} mb-4`}>Tell us what you need.</h2>
+                <p className={look.ledeOnForest}>
                   The more detail you share, the faster we can quote.
                 </p>
               </header>
 
-              <form ref={formRef} onSubmit={handleSubmit} noValidate className="space-y-8">
+              <form ref={formRef} onSubmit={handleSubmit} noValidate className="lg:col-span-8 space-y-8">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-8">
-                  <FormField onDark label="Your name (required)" name="name" autoComplete="name" required value={form.name} onChange={set('name')} error={errors.name} />
-                  <FormField onDark label="Company (required)" name="organization" autoComplete="organization" required value={form.company} onChange={set('company')} error={errors.company} />
-                  <FormField onDark label="Work email (required)" name="email" type="email" inputMode="email" autoComplete="email" required value={form.email} onChange={set('email')} error={errors.email} />
-                  <FormField onDark label="Phone (optional)" name="phone" type="tel" inputMode="tel" autoComplete="tel" value={form.phone} onChange={set('phone')} />
-                  <FormField onDark label="City (optional)" name="city" autoComplete="address-level2" value={form.city} onChange={set('city')} />
-                  <FormField onDark label="GSTIN (optional)" name="gstin" autoComplete="off" value={form.gstin} onChange={set('gstin')} />
-                  <FormField onDark label="Business type (optional)" name="business-type" autoComplete="off" value={form.businessType} onChange={set('businessType')} placeholder="e.g. bakery, café, brand" />
-                  <FormField onDark label="Est. monthly volume (optional)" name="volume" autoComplete="off" value={form.volume} onChange={set('volume')} placeholder="e.g. 50 kg / month" />
+                  <FormField onDark label="Your name (required)" name="name" autoComplete="name" required maxLength={LINE_LIMIT} value={form.name} onChange={set('name')} error={errors.name} />
+                  <FormField onDark label="Company (required)" name="organization" autoComplete="organization" required maxLength={LINE_LIMIT} value={form.company} onChange={set('company')} error={errors.company} />
+                  <FormField onDark label="Work email (required)" name="email" type="email" inputMode="email" autoComplete="email" required maxLength={LINE_LIMIT} value={form.email} onChange={set('email')} error={errors.email} />
+                  <FormField onDark label="Phone (optional)" name="phone" type="tel" inputMode="tel" autoComplete="tel" maxLength={PHONE_LIMIT} value={form.phone} onChange={set('phone')} />
+                  <FormField onDark label="City (optional)" name="city" autoComplete="address-level2" maxLength={LINE_LIMIT} value={form.city} onChange={set('city')} />
+                  <FormField onDark label="GSTIN (optional)" name="gstin" autoComplete="off" maxLength={LINE_LIMIT} value={form.gstin} onChange={set('gstin')} />
+                  <FormField onDark label="Business type (optional)" name="business-type" autoComplete="off" maxLength={LINE_LIMIT} value={form.businessType} onChange={set('businessType')} placeholder="e.g. bakery, café, brand" />
+                  <FormField onDark label="Est. monthly volume (optional)" name="volume" autoComplete="off" maxLength={LINE_LIMIT} value={form.volume} onChange={set('volume')} placeholder="e.g. 50 kg / month" />
                   <div className="sm:col-span-2">
-                    <FormField onDark label="Products of interest (optional)" name="products" autoComplete="off" value={form.products} onChange={set('products')} placeholder="e.g. couverture, vanilla" />
+                    <FormField onDark label="Products of interest (optional)" name="products" autoComplete="off" maxLength={LINE_LIMIT} value={form.products} onChange={set('products')} placeholder="e.g. couverture, vanilla" />
                   </div>
                 </div>
 
@@ -267,13 +249,14 @@ export const Trade = () => {
                   label="Message (required)"
                   name="message"
                   required
+                  limit={MESSAGE_LIMIT}
                   value={form.message}
                   onChange={set('message')}
                   placeholder="Tell us about your operation, order cadence, target pricing, anything else relevant…"
                   error={errors.message}
                 />
 
-                {error && <p role="alert" className="text-sm text-red-300 text-center">{error}</p>}
+                {error && <p role="alert" className="text-sm text-red-300">{error}</p>}
                 <button
                   type="submit"
                   disabled={submitting}
@@ -281,19 +264,21 @@ export const Trade = () => {
                 >
                   {submitting ? 'Sending…' : <>Send trade enquiry <Send size={14} /></>}
                 </button>
-                <EnquiryPrivacyLine onDark className="text-center" />
+                <EnquiryPrivacyLine onDark />
               </form>
-            </>
+            </div>
           )}
         </div>
       </section>
 
       {/* CTA */}
-      <section className="px-6 md:px-12 lg:px-20 py-20 text-center">
-        <p className="text-[10px] uppercase tracking-widest text-brand-muted font-bold mb-4">Looking to co-develop a product?</p>
-        <Link to="/partnerships" className="text-2xl font-display italic text-brand-leaf hover:underline">
-          Explore Partnerships &amp; innovation →
-        </Link>
+      <section className={look.section}>
+        <div className={look.container}>
+          <p className="eyebrow mb-1">Looking to co-develop a product?</p>
+          <Link to="/partnerships" className={`${look.link} font-display font-bold text-xl md:text-2xl`}>
+            Explore Partnerships &amp; innovation →
+          </Link>
+        </div>
       </section>
     </div>
   );

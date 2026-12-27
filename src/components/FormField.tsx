@@ -12,10 +12,13 @@ import { fieldTone } from './fieldTone';
  * `error` is what is wrong with the value. It shows under the input and is
  * read out with it.
  *
- * `onDark` is for a field on a black section (the enquiry forms). It changes
+ * `onDark` is for a field on a forest section (the enquiry forms). It changes
  * the colours only: see `fieldTone`.
+ *
+ * `maxLength` is the most the browser lets a visitor type. A field given none
+ * has no limit.
  */
-export function FormField({ label, value, onChange, name, type = 'text', required, placeholder, autoComplete, inputMode, readOnly, prefix, error, onDark }: {
+export function FormField({ label, value, onChange, name, type = 'text', required, placeholder, autoComplete, inputMode, readOnly, prefix, error, onDark, maxLength }: {
   label: string;
   value: string;
   onChange: (v: string) => void;
@@ -29,6 +32,7 @@ export function FormField({ label, value, onChange, name, type = 'text', require
   prefix?: string;
   error?: string | null;
   onDark?: boolean;
+  maxLength?: number;
 }) {
   const id = useId();
   const prefixId = `${id}-prefix`;
@@ -66,6 +70,7 @@ export function FormField({ label, value, onChange, name, type = 'text', require
           autoComplete={autoComplete}
           inputMode={inputMode}
           readOnly={readOnly}
+          maxLength={maxLength}
           aria-describedby={describedBy || undefined}
           aria-invalid={error ? true : undefined}
           className={`w-full min-w-0 bg-transparent py-3 text-base focus:outline-none ${tone.placeholder} placeholder:not-italic ${readOnly ? 'opacity-60 cursor-not-allowed' : ''}`}
