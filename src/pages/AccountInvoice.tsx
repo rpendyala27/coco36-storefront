@@ -13,7 +13,7 @@ import { buyerSnapshot, currentInvoice, type Embed } from '../lib/invoices';
 import type { InvoiceBreakup, InvoiceSettings } from '../lib/invoice-types';
 import { INVOICE_CANCELLED_NONE, INVOICE_CANCELLED_NOTE, INVOICE_NOT_YET } from '../content/accountCopy';
 import { DocumentTabTitle, documentTitle } from '../lib/documentTitle';
-import { DOCUMENT_HEADING_CLASS, DocumentScrollBox } from '../components/DocumentScrollBox';
+import { DOCUMENT_BAR_ACTIONS_CLASS, DOCUMENT_BAR_CLASS, DOCUMENT_HEADING_CLASS, DocumentScrollBox } from '../components/DocumentLayout';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -258,14 +258,14 @@ export const AccountInvoice = () => {
     <div className="pt-20 print:pt-0">
       {canPrint ? <DocumentTabTitle title={documentTitle('Invoice', invoice.invoice_number)} /> : PAGE_HEADING}
       {/* Toolbar — hidden on print */}
-      <div className="print:hidden bg-brand-paper border-b border-brand-ink/10 px-6 py-3 flex items-center justify-between sticky top-20 z-10">
+      <div className={DOCUMENT_BAR_CLASS}>
         <Link
           to={`/account/orders/${order.id}`}
-          className="flex items-center gap-2 min-h-11 text-sm text-brand-muted hover:text-brand-ink transition-colors"
+          className="flex items-center gap-2 min-h-11 shrink-0 text-sm text-brand-muted hover:text-brand-ink transition-colors"
         >
           <ArrowLeft size={14} /> Back to order
         </Link>
-        <div className="flex items-center gap-3">
+        <div className={DOCUMENT_BAR_ACTIONS_CLASS}>
           {canPrint ? (
             <>
               <h1 id={HEADING_ID} className={DOCUMENT_HEADING_CLASS}>

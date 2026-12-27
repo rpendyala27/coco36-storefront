@@ -13,7 +13,7 @@ import { CreditNoteTemplate } from '../components/CreditNoteTemplate';
 import { buyerSnapshot, type Embed } from '../lib/invoices';
 import type { InvoiceSettings } from '../lib/invoice-types';
 import { DocumentTabTitle, documentTitle } from '../lib/documentTitle';
-import { DOCUMENT_HEADING_CLASS, DocumentScrollBox } from '../components/DocumentScrollBox';
+import { DOCUMENT_BAR_ACTIONS_CLASS, DOCUMENT_BAR_CLASS, DOCUMENT_HEADING_CLASS, DocumentScrollBox } from '../components/DocumentLayout';
 
 type Party = { name?: string | null; email?: string | null; phone?: string | null; gstin?: string | null };
 type Addr = { gstin?: string | null; name?: string | null; line1?: string | null; line2?: string | null; city?: string | null; state?: string | null; pincode?: string | null };
@@ -165,12 +165,12 @@ export const AccountCreditNote = () => {
     // The site header is fixed and 80px tall: the page starts below it, and the bar sticks below it.
     <div className="pt-20 print:pt-0">
       {canPrint ? <DocumentTabTitle title={documentTitle('Credit note', doc.number)} /> : PAGE_HEADING}
-      <div className="print:hidden bg-brand-paper border-b border-brand-ink/10 px-6 py-3 flex items-center justify-between sticky top-20 z-10">
-        <Link to={`/account/orders/${id}`} className="flex items-center gap-2 min-h-11 text-sm text-brand-muted hover:text-brand-ink transition-colors">
+      <div className={DOCUMENT_BAR_CLASS}>
+        <Link to={`/account/orders/${id}`} className="flex items-center gap-2 min-h-11 shrink-0 text-sm text-brand-muted hover:text-brand-ink transition-colors">
           <ArrowLeft size={14} /> Back to order
         </Link>
         {canPrint ? (
-          <div className="flex items-center gap-3">
+          <div className={DOCUMENT_BAR_ACTIONS_CLASS}>
             <h1 id={HEADING_ID} className={DOCUMENT_HEADING_CLASS}>
               Credit note <span className="font-mono font-bold text-brand-ink">{doc.number}</span>
             </h1>
