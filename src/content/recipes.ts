@@ -80,7 +80,7 @@ export const RECIPES_HUB: RecipesHub = {
   crumb: 'Recipes',
   intro: [
     'These recipes are written in metric weights for home bakers in India, with notes for a warm kitchen. This first batch covers a fudgy Dutch-process cocoa brownie, a dark couverture ganache for truffles or a tart filling, and a pistachio frangipane made with unsweetened pistachio paste — for tarts or twice-baked croissants.',
-    'They are standard methods, not a claim that COCO36 has tested every batch. Weigh the ingredients, read the pack in your hand, and treat oven times as a starting point: home ovens vary, and a warm room will change how chocolate sets. For the ingredient choices behind the recipes, see the [guides](/guides), especially [natural (non-alkalised) vs Dutch-process cocoa](/guides/natural-vs-dutch-cocoa), [couverture vs compound](/guides/couverture-vs-compound) and [pistachio paste](/guides/pistachio-paste-dubai-chocolate-at-home). Dutch-process cocoa, couverture and pistachio paste are coming soon to the COCO36 shop.',
+    'These are standard methods. Weigh the ingredients, read the pack in your hand, and treat oven times as a starting point: home ovens vary, and a warm room will change how chocolate sets. For the ingredient choices behind the recipes, see the [guides](/guides), especially [natural (non-alkalised) vs Dutch-process cocoa](/guides/natural-vs-dutch-cocoa), [couverture vs compound](/guides/couverture-vs-compound) and [pistachio paste](/guides/pistachio-paste-dubai-chocolate-at-home). Dutch-process cocoa, couverture and pistachio paste are coming soon to the COCO36 shop.',
   ],
 };
 
