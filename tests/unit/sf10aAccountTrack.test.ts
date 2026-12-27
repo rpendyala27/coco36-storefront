@@ -28,6 +28,11 @@ vi.mock('react', async (original) => {
       if (!(k in hooks.state)) hooks.state[k] = typeof init === 'function' ? init() : init;
       return [hooks.state[k], (v: unknown) => { hooks.state[k] = typeof v === 'function' ? v(hooks.state[k]) : v; }];
     },
+    useRef: (init: unknown) => {
+      if (!hooks.on) return real.useRef(init);
+      const k = hooks.at++;
+      return (hooks.state[k] ??= { current: init });
+    },
     useEffect: (fn: () => void, deps?: unknown[]) => (hooks.on ? void hooks.effects.push(fn) : real.useEffect(fn, deps)),
     useCallback: (fn: () => void, deps: unknown[]) => (hooks.on ? fn : real.useCallback(fn, deps)),
   };

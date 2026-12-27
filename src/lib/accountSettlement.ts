@@ -32,21 +32,22 @@ function asRefund(value: unknown): CustomerRefund | null {
   };
 }
 
-/** GET /api/account/refunds. An empty map when the shopper is signed out or the read fails. */
+/** GET /api/account/refunds. Null (unknown, not "no refund") when signed out or the read fails. */
 export async function fetchAccountRefunds(
   orderIds: string[],
   token: string,
   fetchImpl: typeof fetch = fetch,
-): Promise<Map<string, CustomerRefund[]>> {
+): Promise<Map<string, CustomerRefund[]> | null> {
   const out = new Map<string, CustomerRefund[]>();
-  if (!orderIds.length || !token) return out;
+  if (!orderIds.length) return out;
+  if (!token) return null;
   try {
     const res = await fetchImpl(`/api/account/refunds?orderIds=${encodeURIComponent(orderIds.join(','))}`, {
       headers: { Authorization: `Bearer ${token}` },
     });
-    if (!res.ok) return out;
+    if (!res.ok) return null;
     const body = await res.json() as { orders?: unknown };
-    if (!Array.isArray(body.orders)) return out;
+    if (!Array.isArray(body.orders)) return null;
     for (const order of body.orders) {
       if (!order || typeof order !== 'object') continue;
       const id = (order as { orderId?: unknown }).orderId;
@@ -59,7 +60,7 @@ export async function fetchAccountRefunds(
       if (parsed.length) out.set(id, parsed);
     }
   } catch {
-    return out;
+    return null;
   }
   return out;
 }
@@ -82,19 +83,20 @@ async function eventRows(
  * Plain cancel and refund lines for the caller's own cancelled orders.
  * Cancel text comes from orders.cancel_reason. The reason code comes from
  * the cancel_reason event only. A payment_after_cancel event is read as
- * order ids, without its payload. Refund rows come from /api/account/refunds.
+ * order ids, without its payload. Refund rows come from /api/account/refunds;
+ * null from it marks every order's refunds as unknown.
  */
 export async function loadSettlementLines(
   client: EventClient,
   orders: SettlementOrder[],
-  refundsFor: (ids: string[]) => Promise<Map<string, CustomerRefund[]>>,
+  refundsFor: (ids: string[]) => Promise<Map<string, CustomerRefund[]> | null>,
 ): Promise<Record<string, SettlementCopy>> {
   const ids = orders.map((order) => order.id).filter(Boolean);
   if (!ids.length) return {};
   const [reasons, lateEvents, refunds] = await Promise.all([
     eventRows(client, 'cancel_reason', ids).catch(() => []),
     eventRows(client, 'payment_after_cancel', ids).catch(() => []),
-    refundsFor(ids).catch(() => new Map<string, CustomerRefund[]>()),
+    refundsFor(ids).catch(() => null),
   ]);
   const codeByOrder = new Map<string, string>();
   for (const row of reasons) {
@@ -114,23 +116,22 @@ export async function loadSettlementLines(
     const text = settlementCopy({
       cancelReason: order.cancelReason,
       reasonCode: codeByOrder.get(order.id) ?? null,
-      refunds: refunds.get(order.id) ?? [],
+      refunds: refunds?.get(order.id) ?? [],
+      refundsUnknown: refunds === null,
       totalPaise: order.totalPaise,
       paymentAfterCancel: late.has(order.id),
     });
-    if (text.reason || text.refunds.length) lines[order.id] = text;
+    if (text.reason || text.refunds.length || text.refundsUnknown) lines[order.id] = text;
   }
   return lines;
 }
 
-/** Lines for the signed-in shopper. No token means cancel text only, with no refund rows. */
+/** Lines for the signed-in shopper. No readable session means the refunds are unknown. */
 export async function loadOwnSettlementLines(
   client: EventClient,
   orders: SettlementOrder[],
 ): Promise<Record<string, SettlementCopy>> {
-  const auth = await authHeader();
+  const auth = await authHeader().catch(() => null);
   const token = auth?.Authorization.startsWith('Bearer ') ? auth.Authorization.slice('Bearer '.length) : '';
-  return loadSettlementLines(client, orders, (ids) => (
-    token ? fetchAccountRefunds(ids, token) : Promise.resolve(new Map())
-  ));
+  return loadSettlementLines(client, orders, (ids) => fetchAccountRefunds(ids, token));
 }

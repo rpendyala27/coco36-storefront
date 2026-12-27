@@ -28,6 +28,11 @@ vi.mock('react', async (original) => {
       if (!(k in hooks.state)) hooks.state[k] = typeof init === 'function' ? init() : init;
       return [hooks.state[k], (v: unknown) => { hooks.state[k] = typeof v === 'function' ? v(hooks.state[k]) : v; }];
     },
+    useRef: (init: unknown) => {
+      if (!hooks.on) return real.useRef(init);
+      const k = hooks.at++;
+      return (hooks.state[k] ??= { current: init });
+    },
     useEffect: (fn: () => void, deps?: unknown[]) => (hooks.on ? void hooks.effects.push(fn) : real.useEffect(fn, deps)),
     useCallback: (fn: () => void, deps: unknown[]) => (hooks.on ? fn : real.useCallback(fn, deps)),
   };
@@ -36,7 +41,7 @@ vi.mock('react', async (original) => {
 vi.mock('react-router-dom', async (original) => ({
   ...(await original<typeof import('react-router-dom')>()),
   useNavigate: () => () => {},
-  useParams: () => ({ id: ORDER_ID, cnId: 'cn1' }),
+  useParams: () => ({ id: ORDER_ID, cnId: '44444444-4444-4444-8444-444444444444' }),
 }));
 
 // A7a: the payment rows come from /api/account/invoice-payment, not the database client.

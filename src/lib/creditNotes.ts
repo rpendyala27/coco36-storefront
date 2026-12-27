@@ -82,16 +82,22 @@ export async function loadOwnCreditNotes(client: CreditNoteClient, orderId: stri
   }
 }
 
-/** One credit note with its lines, only if it belongs to this order (RLS also checks the owner). */
-export async function loadOwnCreditNote(client: CreditNoteClient, orderId: string, id: string): Promise<CreditNoteDoc | null> {
+/**
+ * One credit note with its lines, only if it belongs to this order (RLS also
+ * checks the owner). Null both when there is none and when a read failed;
+ * `onReadFailed` tells the page it was the second.
+ */
+export async function loadOwnCreditNote(client: CreditNoteClient, orderId: string, id: string, onReadFailed: () => void = () => {}): Promise<CreditNoteDoc | null> {
   try {
     const [head, lines] = await Promise.all([
       q(client, 'credit_notes').select(CREDIT_NOTE_COLUMNS).eq('id', id).eq('order_id', orderId).maybeSingle(),
       q(client, 'credit_note_lines').select(CREDIT_NOTE_LINE_COLUMNS).eq('credit_note_id', id).order('line_no'),
     ]);
+    if (head.error || lines.error) onReadFailed();
     if (head.error || !head.data || lines.error || !Array.isArray(lines.data)) return null;
     return creditNoteFromRows(head.data as Record<string, unknown>, lines.data as Record<string, unknown>[]);
   } catch {
+    onReadFailed();
     return null;
   }
 }

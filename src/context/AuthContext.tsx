@@ -68,6 +68,11 @@ async function readProfile(uid: string): Promise<CustomerProfile | null | undefi
   return undefined;
 }
 
+/** The user already in state when this is the same shopper: supabase-js sends a
+ *  new object each time the tab is shown again, and no page should reload for it. */
+const sameUserKept = (next: User | null) => (shown: User | null): User | null =>
+  (shown && next && shown.id === next.id ? shown : next);
+
 /** False when storage is empty or blocked (a private window). */
 function hasStoredSession(): boolean {
   try {
@@ -140,7 +145,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     void (async () => {
       const { data: { session } } = await supabase.auth.getSession();
       if (!active || signingOutRef.current) return;
-      setUser(session?.user ?? null);
+      setUser(sameUserKept(session?.user ?? null));
       // No session after all (link already consumed in another tab, storage
       // blocked): there is nothing to set a password on.
       if (!session) setPasswordRecovery(false);
@@ -195,8 +200,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       } else if (session && currentUid && currentUid !== session.user.id) {
         forgetPreviousShopper();
       }
-      setUser(session?.user ?? null);
-      void loadProfile(session?.user ?? null);
+      const next = session?.user ?? null;
+      setUser(event === 'USER_UPDATED' ? next : sameUserKept(next));
+      void loadProfile(next);
     });
 
     return () => {

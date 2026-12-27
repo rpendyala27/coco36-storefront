@@ -4,12 +4,16 @@ import { ArrowLeft } from 'lucide-react';
 import { AuthPending, useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
 import { loadInvoiceSettings, sellerHeaderReady } from '../lib/invoiceHeader';
+import { LoadFailed } from '../components/LoadFailed';
+import { useResetOnChange } from '../hooks/useResetOnChange';
 import { InvoicePrintButton, InvoiceTemplate, PAYMENT_DETAILS_UNAVAILABLE, SellerDetailsUnavailable } from '../components/InvoiceTemplate';
 import { loadOwnInvoicePayments } from '../lib/accountInvoicePayment';
 import { invoicePaymentLabel, type InvoicePayment } from '../lib/invoicePaymentLabel';
 import { buyerSnapshot, currentInvoice, type Embed } from '../lib/invoices';
 import type { InvoiceBreakup, InvoiceSettings } from '../lib/invoice-types';
 import { INVOICE_CANCELLED_NONE, INVOICE_CANCELLED_NOTE, INVOICE_NOT_YET } from '../content/accountCopy';
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 interface InvoiceRow {
   id:             string;
@@ -66,6 +70,7 @@ interface OrderRow {
 export const AccountInvoice = () => {
   const { id } = useParams<{ id: string }>();
   const { user, loading: authLoading } = useAuth();
+  const uid = user?.id;
   const navigate = useNavigate();
 
   const [order, setOrder]       = useState<OrderRow | null>(null);
@@ -74,14 +79,30 @@ export const AccountInvoice = () => {
   const [payments, setPayments] = useState<InvoicePayment[] | null>(null);
   const [loading, setLoading]   = useState(true);
   const [error, setError]       = useState<string | null>(null);
+  // The read failed, which says nothing about whether the order is there.
+  const [failed, setFailed]     = useState(false);
+  const [attempt, setAttempt]   = useState(0);
+
+  useResetOnChange(`${uid} ${id}`, () => {
+    setOrder(null);
+    setPayments(null);
+    setError(null);
+    setFailed(false);
+    setLoading(true);
+  });
 
   useEffect(() => {
     if (authLoading) return;
-    if (!user) {
+    if (!uid) {
       navigate(`/auth?redirect=${encodeURIComponent('/account/orders/' + id + '/invoice')}`, { replace: true });
       return;
     }
     if (!id) return;
+    if (!UUID_RE.test(id)) {
+      setError('Order not found.');
+      setLoading(false);
+      return;
+    }
     // A later run (another order, another user) wins over a slower earlier one.
     let cancelled = false;
 
@@ -98,7 +119,7 @@ export const AccountInvoice = () => {
             invoice:invoices(id, invoice_number, issued_at, gst_breakup, status, buyer_name, buyer_gstin, buyer_state, buyer_state_code)
           `)
           .eq('id', id)
-          .eq('customer_id', user.id)
+          .eq('customer_id', uid)
           .maybeSingle();
 
         const [orderRes, chrome] = await Promise.all([
@@ -109,7 +130,15 @@ export const AccountInvoice = () => {
         ]);
 
         if (cancelled) return;
-        if (orderRes.error || !orderRes.data) {
+        if (orderRes.error) {
+          // An invoice already on screen stays.
+          setFailed(true);
+          setLoading(false);
+          return;
+        }
+        if (!orderRes.data) {
+          setOrder(null);
+          setFailed(false);
           setError('Order not found.');
           setLoading(false);
           return;
@@ -130,18 +159,18 @@ export const AccountInvoice = () => {
         setSettings(chrome);
         setPayments(rows);
         setError(null);
+        setFailed(false);
         setLoading(false);
       } catch {
         if (cancelled) return;
-        setError('Could not load invoice.');
+        setFailed(true);
         setLoading(false);
       }
     })();
     return () => { cancelled = true; };
-    // user?.id, not user: AuthContext hands out a new user object on every
-    // auth event (each tab refocus), which must not reload a shown invoice.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [authLoading, id, user?.id, navigate]);
+    // The id, not the user object: a new object for the same shopper must not
+    // reload a shown invoice.
+  }, [authLoading, id, uid, attempt, navigate]);
 
   if (authLoading) return <AuthPending />;
   if (!user) return null;
@@ -151,6 +180,20 @@ export const AccountInvoice = () => {
     return (
       <div className="min-h-screen flex items-center justify-center bg-brand-paper">
         <p className="text-sm text-brand-muted">Loading invoice…</p>
+      </div>
+    );
+  }
+
+  // ── Could not load ─────────────────────────────────────────────────────
+  if (failed && !order) {
+    return (
+      <div className="min-h-screen pt-24 px-6 max-w-2xl mx-auto text-center">
+        <div className="mb-6">
+          <LoadFailed onRetry={() => { setLoading(true); setAttempt((n) => n + 1); }} />
+        </div>
+        <Link to="/account" className="text-[10px] uppercase tracking-widest font-bold text-brand-leaf hover:underline">
+          ← Back to Account
+        </Link>
       </div>
     );
   }

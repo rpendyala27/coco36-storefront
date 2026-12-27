@@ -12,6 +12,10 @@ export const TRACK_RETURNED = 'This order was returned.';
 /** Manual (non-Shiprocket) AWB: no live courier feed, the page follows the order status. */
 export const TRACK_MANUAL_NOTE = 'We update this page as your order moves.';
 
+// ── A read that failed (SA-03) ──────────────────────────────────────────────
+export const LOAD_FAILED = "We couldn't load this. Try again.";
+export const REFUND_STATUS_FAILED = "We couldn't load the refund status. Try again.";
+
 // ── Invoice page ────────────────────────────────────────────────────────────
 export const INVOICE_NOT_YET = 'Your tax invoice will be ready here once your order ships.';
 export const INVOICE_CANCELLED_NONE = 'This order was cancelled before it shipped, so no tax invoice was issued.';

@@ -4,7 +4,9 @@ import { useParams, Link } from 'react-router-dom';
 import { Package, Truck, CheckCircle2, ArrowRight } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
+import { LoadFailed } from '../components/LoadFailed';
 import { SupportContactLink } from '../components/SupportContact';
+import { useResetOnChange } from '../hooks/useResetOnChange';
 import { trackView } from '../lib/trackStatus';
 import {
   TRACK_CANCELLED, TRACK_MANUAL_NOTE, TRACK_NOT_FOUND, TRACK_RETURNED, TRACK_SIGN_IN,
@@ -33,25 +35,40 @@ interface Shipment {
 export const Track = () => {
   const { awb } = useParams<{ awb: string }>();
   const { user, loading: authLoading } = useAuth();
+  const uid = user?.id;
   const [shipment, setShipment] = useState<Shipment | null>(null);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+
+  useResetOnChange(`${uid} ${awb}`, () => {
+    setShipment(null);
+    setFailed(false);
+    setLoading(true);
+  });
 
   useEffect(() => {
     if (authLoading) return;
     if (!awb) return;
     let live = true;
     (async () => {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from('shipments')
         .select('awb, courier, status, order_id, shiprocket_shipment_id, order:orders ( status )')
         .eq('awb', awb)
         .maybeSingle();
       if (!live) return;
-      setShipment(data as Shipment | null);
+      // After a failed read, a shipment already on screen stays.
+      if (!error) setShipment(data as Shipment | null);
+      setFailed(Boolean(error));
       setLoading(false);
-    })();
+    })().catch(() => {
+      if (!live) return;
+      setFailed(true);
+      setLoading(false);
+    });
     return () => { live = false; };
-  }, [authLoading, awb, user]);
+  }, [authLoading, awb, uid, attempt]);
 
   const STATES: Array<{ id: string; label: string; icon: React.ReactNode }> = [
     { id: 'pickup_scheduled', label: 'Pickup Scheduled',  icon: <Package size={18} strokeWidth={1.5} /> },
@@ -74,9 +91,14 @@ export const Track = () => {
           <h1 className="text-4xl break-words">AWB {awb}</h1>
         </header>
 
-        {(authLoading || loading) && <p className="text-sm text-brand-muted">Looking up your shipment…</p>}
+        {(authLoading || (loading && !shipment)) && <p className="text-sm text-brand-muted">Looking up your shipment…</p>}
 
-        {!authLoading && !loading && !shipment && (
+        {/* Signed out, the answer is to sign in whatever the read said. */}
+        {!authLoading && !loading && !shipment && user && failed && (
+          <LoadFailed onRetry={() => { setLoading(true); setAttempt((n) => n + 1); }} />
+        )}
+
+        {!authLoading && !loading && !shipment && !(user && failed) && (
           <div className="bg-white border border-brand-ink/10 p-8 text-center">
             <p className="text-sm text-brand-muted mb-4">{user ? TRACK_NOT_FOUND : TRACK_SIGN_IN}</p>
             {user ? (
@@ -94,7 +116,7 @@ export const Track = () => {
           </div>
         )}
 
-        {!authLoading && !loading && shipment && (
+        {!authLoading && shipment && (
           <>
             {/* Carrier card */}
             <div className="bg-white border border-brand-ink/10 p-6 flex items-center justify-between">

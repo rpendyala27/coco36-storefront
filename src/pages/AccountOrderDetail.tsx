@@ -10,9 +10,12 @@ import { formatIndiaDate } from '../lib/indiaDate';
 import { customerOrderHeadline } from '../lib/orderHeadline';
 import { loadOwnSettlementLines } from '../lib/accountSettlement';
 import type { SettlementCopy } from '../lib/refundCopy';
+import { LoadFailed } from '../components/LoadFailed';
 import { OrderStatusNotes } from '../components/OrderStatusNotes';
 import { SupportContactLink } from '../components/SupportContact';
+import { REFUND_STATUS_FAILED } from '../content/accountCopy';
 import { returnsLine } from '../content/orderFacts';
+import { useResetOnChange } from '../hooks/useResetOnChange';
 import { useStoreConfig } from '../lib/storeConfig';
 import { creditNoteGstin, loadOwnCreditNotes, showCreditNotes, type NoteInvoice, type OwnCreditNote } from '../lib/creditNotes';
 import { currentInvoice, invoiceRows } from '../lib/invoices';
@@ -38,17 +41,23 @@ interface OrderDetail {
   has_invoice: boolean;
 }
 
+const NO_SETTLEMENT: SettlementCopy = { reason: null, refunds: [] };
+
 /** /account/orders/:id — full order detail, gated on the order being the
  *  caller's own (enforced by RLS via auth.uid() = customer_id). */
 export const AccountOrderDetail = () => {
   const { id } = useParams<{ id: string }>();
   const { user, loading: authLoading } = useAuth();
+  const uid = user?.id;
   const navigate = useNavigate();
   const [order, setOrder] = useState<OrderDetail | null>(null);
-  const [settlement, setSettlement] = useState<SettlementCopy>({ reason: null, refunds: [] });
+  const [settlement, setSettlement] = useState<SettlementCopy>(NO_SETTLEMENT);
   const [creditNotes, setCreditNotes] = useState<OwnCreditNote[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  // The read failed, which says nothing about whether the order is there.
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   // The report window in the return text is the store setting (fallback: the default policy).
   const policy = useStoreConfig();
 
@@ -56,13 +65,32 @@ export const AccountOrderDetail = () => {
   const [returnFormOpen, setReturnFormOpen] = useState(false);
   const [returnReason, setReturnReason]   = useState('damaged');
   const [returnNote, setReturnNote]       = useState('');
-  const [returnSubmitting, setReturnSubmitting] = useState(false);
-  const [returnSubmitted,  setReturnSubmitted]  = useState(false);
-  const [returnError, setReturnError]     = useState<string | null>(null);
+  /** The order id a return is being sent for, was requested for, or failed for. */
+  const [returnSubmitting, setReturnSubmitting] = useState<string | null>(null);
+  const [returnSubmitted,  setReturnSubmitted]  = useState<string | null>(null);
+  const [returnError, setReturnError]     = useState<{ orderId: string; message: string } | null>(null);
+
+  useResetOnChange(`${uid} ${id}`, () => {
+    setOrder(null);
+    setSettlement(NO_SETTLEMENT);
+    setCreditNotes([]);
+    setError(null);
+    setFailed(false);
+    setLoading(true);
+    setReturnFormOpen(false);
+    setReturnReason('damaged');
+    setReturnNote('');
+    setReturnError(null);
+  });
+
+  const retry = () => {
+    setLoading(true);
+    setAttempt((n) => n + 1);
+  };
 
   async function submitReturn() {
     if (!order || !user) return;
-    setReturnSubmitting(true);
+    setReturnSubmitting(order.id);
     setReturnError(null);
     try {
       // The API identifies the shopper from this token (never from the body).
@@ -79,17 +107,17 @@ export const AccountOrderDetail = () => {
       });
       const body = await res.json();
       if (!res.ok) throw new Error(body.error ?? 'Could not submit return');
-      setReturnSubmitted(true);
+      setReturnSubmitted(order.id);
     } catch (err: any) {
-      setReturnError(err.message);
+      setReturnError({ orderId: order.id, message: err.message });
     } finally {
-      setReturnSubmitting(false);
+      setReturnSubmitting((sending) => (sending === order.id ? null : sending));
     }
   }
 
   useEffect(() => {
     if (authLoading) return;
-    if (!user) {
+    if (!uid) {
       navigate(`/auth?redirect=${encodeURIComponent('/account/orders/' + id)}`, { replace: true });
       return;
     }
@@ -98,8 +126,8 @@ export const AccountOrderDetail = () => {
       setLoading(false);
       return;
     }
-    setSettlement({ reason: null, refunds: [] });
-    setCreditNotes([]);
+    // A later run (another order, another user, Retry) wins over a slower earlier one.
+    let cancelled = false;
 
     (async () => {
       const { data, error: err } = await supabase
@@ -119,13 +147,20 @@ export const AccountOrderDetail = () => {
           bill:addresses!bill_address_id ( gstin )
         `)
         .eq('id', id)
-        .eq('customer_id', user.id)
+        .eq('customer_id', uid)
         .maybeSingle();
 
-      if (err || !data) {
+      if (cancelled) return;
+      if (err) {
+        // An order already on screen stays.
+        setFailed(true);
+      } else if (!data) {
+        setOrder(null);
+        setFailed(false);
         setError('Order not found.');
       } else {
         setError(null);
+        setFailed(false);
         const row = data as any;
         const next = {
           ...row,
@@ -138,26 +173,31 @@ export const AccountOrderDetail = () => {
         // each note by the GSTIN on the invoice it names. A failed read shows none.
         const shows = (invoiceNumber: string) => showCreditNotes(creditNoteGstin(row, invoiceNumber));
         if (invoiceRows<NoteInvoice>(row.invoice).some((i) => shows(String(i.invoice_number)))) {
-          setCreditNotes(await loadOwnCreditNotes(supabase, next.id, shows));
+          const notes = await loadOwnCreditNotes(supabase, next.id, shows);
+          if (cancelled) return;
+          // Issued notes are never removed, so an empty answer on a re-read is a failed one.
+          setCreditNotes((shown) => (notes.length ? notes : shown));
         }
         if (next.status === 'cancelled') {
-          try {
-            const lines = await loadOwnSettlementLines(supabase, [{
-              id: next.id,
-              cancelReason: next.cancel_reason,
-              totalPaise: next.total_paise,
-            }]);
-            setSettlement(lines[next.id] ?? { reason: null, refunds: [] });
-          } catch {
-            setSettlement({ reason: null, refunds: [] });
-          }
+          const lines = await loadOwnSettlementLines(supabase, [{
+            id: next.id,
+            cancelReason: next.cancel_reason,
+            totalPaise: next.total_paise,
+          }]);
+          if (cancelled) return;
+          setSettlement(lines[next.id] ?? NO_SETTLEMENT);
         } else {
-          setSettlement({ reason: null, refunds: [] });
+          setSettlement(NO_SETTLEMENT);
         }
       }
       setLoading(false);
-    })();
-  }, [authLoading, id, user, navigate]);
+    })().catch(() => {
+      if (cancelled) return;
+      setFailed(true);
+      setLoading(false);
+    });
+    return () => { cancelled = true; };
+  }, [authLoading, id, uid, attempt, navigate]);
 
   if (authLoading) return <AuthPending />;
   if (!user) return null;
@@ -173,7 +213,8 @@ export const AccountOrderDetail = () => {
           <ArrowLeft size={14} className="group-hover:-translate-x-1 transition-transform" /> Back to Account
         </Link>
 
-        {loading && <p className="text-sm text-brand-muted">Loading order…</p>}
+        {loading && !order && <p className="text-sm text-brand-muted">Loading order…</p>}
+        {failed && !loading && !order && <LoadFailed onRetry={retry} />}
         {error && (
           <div className="bg-red-50 border border-red-200 p-6">
             <p className="text-sm text-red-700">{error}</p>
@@ -192,6 +233,13 @@ export const AccountOrderDetail = () => {
                   {customerOrderHeadline(order.status, order.payment_method)}
                 </h1>
                 <OrderStatusNotes reason={settlement.reason} refunds={settlement.refunds} />
+                {settlement.refundsUnknown && (
+                  <div className="mt-2">
+                    {loading
+                      ? <p className="text-sm text-brand-muted">Loading…</p>
+                      : <LoadFailed message={REFUND_STATUS_FAILED} onRetry={retry} />}
+                  </div>
+                )}
                 <p className="text-sm text-brand-muted mt-2">
                   Placed {formatIndiaDate(order.placed_at, 'long')}
                 </p>
@@ -333,7 +381,7 @@ export const AccountOrderDetail = () => {
                   <RotateCcw size={14} className="text-brand-leaf" /> Return this order
                 </h2>
                 <div className="bg-white border border-brand-ink/10 p-6">
-                  {returnSubmitted ? (
+                  {returnSubmitted === order.id ? (
                     <div>
                       <p className="text-sm font-bold text-green-700 mb-1">Return request submitted.</p>
                       <p className="text-xs text-brand-muted">
@@ -380,16 +428,16 @@ export const AccountOrderDetail = () => {
                           className="w-full border border-brand-ink/20 bg-transparent px-3 py-2 text-sm focus:outline-none focus:border-brand-leaf"
                         />
                       </div>
-                      {returnError && (
-                        <p className="text-xs text-red-700 bg-red-50 border border-red-200 px-3 py-2">{returnError}</p>
+                      {returnError?.orderId === order.id && (
+                        <p className="text-xs text-red-700 bg-red-50 border border-red-200 px-3 py-2">{returnError.message}</p>
                       )}
                       <div className="flex gap-3">
                         <button
                           onClick={submitReturn}
-                          disabled={returnSubmitting}
+                          disabled={returnSubmitting === order.id}
                           className="px-5 py-3 bg-brand-leaf text-white text-[10px] uppercase tracking-widest font-bold hover:bg-brand-leaf/90 transition-colors disabled:opacity-50"
                         >
-                          {returnSubmitting ? 'Submitting…' : 'Submit Request'}
+                          {returnSubmitting === order.id ? 'Submitting…' : 'Submit Request'}
                         </button>
                         <button
                           onClick={() => setReturnFormOpen(false)}

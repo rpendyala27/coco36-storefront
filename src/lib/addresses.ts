@@ -53,7 +53,7 @@ function isCustomerFkViolation(error: { code?: string; message?: string } | null
   return (error.message ?? '').includes('addresses_customer_id_fkey');
 }
 
-/** Live (non-deleted) addresses for the signed-in customer, default first. */
+/** Live (non-deleted) addresses for the signed-in customer, default first. Throws when they cannot be read. */
 export async function listAddresses(userId: string): Promise<BookAddress[]> {
   const { data, error } = await supabase
     .from('addresses')
@@ -62,11 +62,19 @@ export async function listAddresses(userId: string): Promise<BookAddress[]> {
     .is('deleted_at', null)
     .order('is_default', { ascending: false })
     .order('created_at', { ascending: false });
-  if (error || !data) {
-    if (error) console.error('[addresses] list', error.message);
-    return [];
+  if (error) {
+    console.error('[addresses] list', error.message);
+    throw new Error('addresses could not be read');
   }
-  return data as BookAddress[];
+  return (data ?? []) as BookAddress[];
+}
+
+/** The list on screen with a saved row put in, in the order listAddresses returns. `replacedId` is the row it was edited from. */
+export function withSavedAddress(shown: BookAddress[], saved: BookAddress, replacedId?: string): BookAddress[] {
+  const others = shown
+    .filter((a) => a.id !== saved.id && a.id !== replacedId)
+    .map((a) => (saved.is_default ? { ...a, is_default: false } : a));
+  return [saved, ...others].sort((a, b) => Number(b.is_default) - Number(a.is_default));
 }
 
 async function clearDefaults(userId: string): Promise<void> {
@@ -110,15 +118,16 @@ function insertAddress(userId: string, input: AddressInput, makeDefault: boolean
 }
 
 /**
- * Insert a new book row. The first address a customer saves becomes default.
+ * Insert a new book row. The first address a customer saves becomes default;
+ * when the list cannot be read, only the form's own tick does that.
  * The customers row is ensured first (signup upsert, not a client insert).
  * A 23503 from addresses_customer_id_fkey retries that ensure once — the
  * sign-in sync can still be in flight when the shopper saves.
  */
 export async function addAddress(userId: string, input: AddressInput): Promise<BookAddress | null> {
-  const existing = await listAddresses(userId);
-  const makeDefault = input.is_default ?? existing.length === 0;
-  const hadDefault = existing.some((row) => row.is_default);
+  const existing = await listAddresses(userId).catch(() => null);
+  const makeDefault = input.is_default ?? existing?.length === 0;
+  const hadDefault = existing?.some((row) => row.is_default) ?? true;
 
   await ensureCustomer();
   let { data, error } = await insertAddress(userId, input, makeDefault);
@@ -152,18 +161,19 @@ export async function replaceAddress(
   return created;
 }
 
-/** Soft delete — hides from the book but keeps the row for order history. */
-export async function softDeleteAddress(userId: string, id: string): Promise<void> {
+/** Soft delete — hides from the book but keeps the row for order history. False when it failed. */
+export async function softDeleteAddress(userId: string, id: string): Promise<boolean> {
   const { error } = await supabase
     .from('addresses')
     .update({ deleted_at: new Date().toISOString() })
     .eq('id', id)
     .eq('customer_id', userId);
   if (error) console.error('[addresses] delete', error.message);
+  return !error;
 }
 
-/** Make `id` the customer's default, unsetting the previous default. */
-export async function setDefaultAddress(userId: string, id: string): Promise<void> {
+/** Make `id` the customer's default, unsetting the previous default. False when it failed. */
+export async function setDefaultAddress(userId: string, id: string): Promise<boolean> {
   await clearDefaults(userId);
   const { error } = await supabase
     .from('addresses')
@@ -171,6 +181,7 @@ export async function setDefaultAddress(userId: string, id: string): Promise<voi
     .eq('id', id)
     .eq('customer_id', userId);
   if (error) console.error('[addresses] setDefault', error.message);
+  return !error;
 }
 
 /** One-line summary for compact display. */

@@ -6,6 +6,8 @@ import { supabase } from '../lib/supabase';
 import { loadInvoiceSettings, sellerHeaderReady } from '../lib/invoiceHeader';
 import { creditNoteGstin, creditNoteInvoice, loadOwnCreditNote, showCreditNotes, type NoteInvoice } from '../lib/creditNotes';
 import { creditNoteReconciles, type CreditNoteDoc } from '../lib/credit-note-types';
+import { LoadFailed } from '../components/LoadFailed';
+import { useResetOnChange } from '../hooks/useResetOnChange';
 import { InvoicePrintButton, SellerDetailsUnavailable } from '../components/InvoiceTemplate';
 import { CreditNoteTemplate } from '../components/CreditNoteTemplate';
 import { buyerSnapshot, type Embed } from '../lib/invoices';
@@ -13,6 +15,8 @@ import type { InvoiceSettings } from '../lib/invoice-types';
 
 type Party = { name?: string | null; email?: string | null; phone?: string | null; gstin?: string | null };
 type Addr = { gstin?: string | null; name?: string | null; line1?: string | null; line2?: string | null; city?: string | null; state?: string | null; pincode?: string | null };
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * /account/orders/:id/credit-notes/:cnId — the shopper's printable GST credit
@@ -23,22 +27,39 @@ type Addr = { gstin?: string | null; name?: string | null; line1?: string | null
 export const AccountCreditNote = () => {
   const { id, cnId } = useParams<{ id: string; cnId: string }>();
   const { user, loading: authLoading } = useAuth();
+  const uid = user?.id;
   const navigate = useNavigate();
   const [doc, setDoc] = useState<CreditNoteDoc | null>(null);
   const [party, setParty] = useState<{ customer: Party; addr: Addr; ship: Addr; codes: { seller: string | null; buyer: string | null } } | null>(null);
   const [settings, setSettings] = useState<InvoiceSettings | null>(null);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+
+  useResetOnChange(`${uid} ${id} ${cnId}`, () => {
+    setDoc(null);
+    setParty(null);
+    setFailed(false);
+    setLoading(true);
+  });
 
   useEffect(() => {
     if (authLoading) return;
-    if (!user) {
+    if (!uid) {
       navigate(`/auth?redirect=${encodeURIComponent(`/account/orders/${id}/credit-notes/${cnId}`)}`, { replace: true });
       return;
     }
     if (!id || !cnId) return;
+    if (!UUID_RE.test(id) || !UUID_RE.test(cnId)) {
+      setLoading(false);
+      return;
+    }
+    // A later run (another note, another user, Retry) wins over a slower earlier one.
+    let cancelled = false;
     (async () => {
+      let noteFailed = false;
       const [note, orderRes, chrome] = await Promise.all([
-        loadOwnCreditNote(supabase, id, cnId),
+        loadOwnCreditNote(supabase, id, cnId, () => { noteFailed = true; }),
         supabase
           .from('orders')
           .select(`id,
@@ -47,10 +68,18 @@ export const AccountCreditNote = () => {
             ship:addresses!ship_address_id(name, line1, line2, city, state, pincode),
             invoice:invoices(invoice_number, status, gst_breakup, buyer_name, buyer_gstin, buyer_state, buyer_state_code)`)
           .eq('id', id)
-          .eq('customer_id', user.id)
+          .eq('customer_id', uid)
           .maybeSingle(),
         loadInvoiceSettings().catch(() => ({ seller: null, storeName: 'COCO36' })),
       ]);
+      if (cancelled) return;
+      if (noteFailed || orderRes.error) {
+        // A note already on screen stays.
+        setFailed(true);
+        setLoading(false);
+        return;
+      }
+      setFailed(false);
       const row = (orderRes.data ?? null) as { customer?: Party | Party[]; bill?: Addr | Addr[]; ship?: Addr | Addr[]; invoice?: Embed<NoteInvoice> } | null;
       // Business buyers only (a GSTIN on the invoice this note names); others ask support.
       const gstin = note && creditNoteGstin(row, note.invoiceNumber);
@@ -78,8 +107,13 @@ export const AccountCreditNote = () => {
       setParty(row ? { customer: { ...customer, name, gstin }, addr: (bill && bill.line1 ? bill : ship), ship, codes } : null);
       setSettings(chrome);
       setLoading(false);
-    })().catch(() => setLoading(false));
-  }, [authLoading, id, cnId, user, navigate]);
+    })().catch(() => {
+      if (cancelled) return;
+      setFailed(true);
+      setLoading(false);
+    });
+    return () => { cancelled = true; };
+  }, [authLoading, id, cnId, uid, attempt, navigate]);
 
   if (authLoading) return <AuthPending />;
   if (!user) return null;
@@ -87,6 +121,18 @@ export const AccountCreditNote = () => {
     return (
       <div className="min-h-screen flex items-center justify-center bg-brand-paper">
         <p className="text-sm text-brand-muted">Loading credit note…</p>
+      </div>
+    );
+  }
+  if (failed && !doc) {
+    return (
+      <div className="min-h-screen pt-24 px-6 max-w-2xl mx-auto text-center">
+        <div className="mb-6">
+          <LoadFailed onRetry={() => { setLoading(true); setAttempt((n) => n + 1); }} />
+        </div>
+        <Link to={`/account/orders/${id}`} className="text-sm font-bold text-brand-leaf hover:underline">
+          ← Back to order
+        </Link>
       </div>
     );
   }
