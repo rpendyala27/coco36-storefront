@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { API_URL } from './supabase.js';
 import { codEnabledFromConfig } from './codGate.js';
+import { formatMoney } from './currency.js';
 import { DEFAULT_POLICY, type StorePolicy } from '../seo/site.js';
 
 /**
@@ -172,5 +173,5 @@ export function useStoreConfig(): StoreConfig {
 
 /** "₹3,000" — the free-shipping threshold for display copy. */
 export function freeShippingLabel(cfg: StoreConfig): string {
-  return `₹${Math.round(cfg.freeShippingPaise / 100).toLocaleString('en-IN')}`;
+  return formatMoney(cfg.freeShippingPaise, { code: 'INR' });
 }

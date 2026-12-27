@@ -28,7 +28,7 @@ interface CurrencyConfig {
 }
 
 const CURRENCIES: Record<CurrencyCode, CurrencyConfig> = {
-  INR: { code: 'INR', symbol: '₹', locale: 'en-IN', rateFromINR: 1,         fractionDigits: 0 },
+  INR: { code: 'INR', symbol: '₹', locale: 'en-IN', rateFromINR: 1,         fractionDigits: 2 },
   USD: { code: 'USD', symbol: '$', locale: 'en-US', rateFromINR: 0.012,     fractionDigits: 2 },
   EUR: { code: 'EUR', symbol: '€', locale: 'de-DE', rateFromINR: 0.011,     fractionDigits: 2 },
   GBP: { code: 'GBP', symbol: '£', locale: 'en-GB', rateFromINR: 0.0095,    fractionDigits: 2 },
@@ -78,7 +78,10 @@ export function detectUserCurrency(): CurrencyCode {
  * Format paise as a localized money string.
  *
  *   formatMoney(315400)              → '₹3,154'
+ *   formatMoney(9950)                → '₹99.50'
  *   formatMoney(315400, { code: 'USD' }) → '$37.85'
+ *
+ * Rupees: a whole amount has no decimals, any other amount has exactly two.
  *
  * @param paise   amount in INR paise (canonical type)
  * @param options.code  override target currency (defaults to active)
@@ -89,12 +92,13 @@ export function formatMoney(
 ): string {
   const code   = options.code ?? activeCurrency;
   const config = CURRENCIES[code];
-  const inr    = paise / 100;
-  const amount = inr * config.rateFromINR;
+  const paisa  = Math.round(paise);
+  const amount = (paisa / 100) * config.rateFromINR;
+  const digits = code === 'INR' && paisa % 100 === 0 ? 0 : config.fractionDigits;
 
   const formatted = new Intl.NumberFormat(config.locale, {
-    minimumFractionDigits: config.fractionDigits,
-    maximumFractionDigits: config.fractionDigits,
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
   }).format(amount);
 
   return `${config.symbol}${formatted}`;

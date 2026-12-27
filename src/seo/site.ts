@@ -5,6 +5,7 @@
  * Everything here should be something COCO36 can stand behind. Business facts
  * mirror the admin `settings` table (seller.*, shipping.*, returns.*).
  */
+import { formatMoney } from '../lib/currency.js';
 
 /** The ONE canonical origin. www and http both 301 here (see vercel.json). */
 export const SITE_ORIGIN = 'https://coco36.com';
@@ -132,9 +133,9 @@ export const DEFAULT_POLICY: StorePolicy = {
   codEnabled: false,
 };
 
-/** ₹ amount for copy: 120000 → "₹1,200". */
+/** ₹ amount for copy: 120000 → "₹1,200", 9950 → "₹99.50". */
 export function rupees(paise: number): string {
-  return `₹${Math.round(paise / 100).toLocaleString('en-IN')}`;
+  return formatMoney(paise, { code: 'INR' });
 }
 
 /** Absolute URL on the canonical origin. */
