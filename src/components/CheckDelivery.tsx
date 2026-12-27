@@ -56,7 +56,7 @@ export function CheckDelivery({ variantIds = [], compact = false }: { variantIds
           // Six digits, kept here and not with maxLength: the browser would cut
           // a pasted "560 001" to "560 00" before this runs.
           onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
-          className="flex-1 min-w-0 bg-transparent border-b border-brand-line/70 py-1 focus:outline-none focus:border-brand-forest"
+          className="flex-1 min-w-0 min-h-11 text-base bg-transparent border-b border-brand-line/70 py-1 focus:outline-none focus:border-brand-forest"
         />
         <button type="submit" disabled={busy} className="min-h-11 px-3 inline-flex items-center justify-center text-xs font-bold uppercase tracking-widest text-brand-forest disabled:opacity-40">
           {busy ? <Loader2 size={14} className="animate-spin" /> : 'Check'}
@@ -109,8 +109,8 @@ function NotifyMe({ pin }: { pin: string }) {
       <label htmlFor="notify-email" className="sr-only">Email</label>
       <input id="notify-email" type="email" required placeholder="Email me when you deliver here" value={email}
         onChange={(e) => setEmail(e.target.value)}
-        className="flex-1 min-w-0 bg-transparent border-b border-brand-line/70 py-1 focus:outline-none focus:border-brand-forest" />
-      <button type="submit" disabled={state === 'busy'} className="text-xs font-bold uppercase tracking-widest text-brand-forest disabled:opacity-40">Notify me</button>
+        className="flex-1 min-w-0 min-h-11 text-base bg-transparent border-b border-brand-line/70 py-1 focus:outline-none focus:border-brand-forest" />
+      <button type="submit" disabled={state === 'busy'} className="min-h-11 px-3 inline-flex items-center justify-center text-xs font-bold uppercase tracking-widest text-brand-forest disabled:opacity-40">Notify me</button>
       {state !== 'idle' && state !== 'busy' && <span role="alert" className="text-red-700 text-xs">{state}</span>}
     </form>
   );

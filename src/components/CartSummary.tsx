@@ -65,8 +65,8 @@ export function RemovedLinesNotice({ removed, onDismiss, className = '' }: { rem
     <div role="status" className={`flex items-start gap-3 bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 ${className}`} data-testid="cart-removed">
       <AlertTriangle size={16} className="text-amber-600 shrink-0 mt-0.5" aria-hidden />
       <p className="flex-1 text-xs text-amber-800 leading-snug">{text}</p>
-      <button type="button" onClick={onDismiss} className="text-amber-800 hover:text-amber-900 shrink-0" aria-label="Dismiss">
-        <X size={14} />
+      <button type="button" onClick={onDismiss} className="-my-2 -mr-3 inline-flex size-11 shrink-0 items-center justify-center text-amber-800 hover:text-amber-900" aria-label="Dismiss">
+        <X size={14} aria-hidden="true" />
       </button>
     </div>
   );
