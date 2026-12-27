@@ -14,6 +14,10 @@ import { serviceCredentials, type ServiceEnv } from './notifyStore.js';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const MAX_ORDER_IDS = 50;
 
+/** 3 s to check the token, then 2 s for each of two reads: 7 s of the 10 the platform allows (vercel.json). */
+const AUTH_TIMEOUT_MS = 3_000;
+export const READ_TIMEOUT_MS = 2_000;
+
 /** Columns the service role may read. Nothing from Razorpay is in this list. */
 export const REFUND_SELECT = 'order_id,amount_paise,status,updated_at,created_at,manual_settlement,reason,closed_by_review';
 
@@ -52,25 +56,35 @@ function anonKey(env: ServiceEnv): { url: string; key: string } | null {
   return { url, key };
 }
 
+/** Who the token belongs to, or the answer to send: 401 not signed in, 503 could not check. */
+export type BearerCheck =
+  | { userId: string }
+  | { status: 401 | 503; body: { error: string } };
+
+const SIGNED_OUT: BearerCheck = { status: 401, body: { error: 'Please sign in.' } };
+const NOT_CHECKED: BearerCheck = { status: 503, body: { error: 'Try again.' } };
+
 export async function userIdFromBearer(
   authorization: string | undefined,
   env: ServiceEnv,
   fetchImpl: typeof fetch,
-): Promise<string | null> {
+): Promise<BearerCheck> {
   const match = /^Bearer\s+(\S+)$/.exec(authorization ?? '');
   const jwt = match?.[1] ?? '';
-  if (!jwt || jwt.length > 4096) return null;
+  if (!jwt || jwt.length > 4096) return SIGNED_OUT;
   const creds = anonKey(env);
-  if (!creds) return null;
+  if (!creds) return NOT_CHECKED;
   try {
     const res = await fetchImpl(`${creds.url}/auth/v1/user`, {
       headers: { apikey: creds.key, Authorization: `Bearer ${jwt}` },
+      signal: AbortSignal.timeout(AUTH_TIMEOUT_MS),
     });
-    if (!res.ok) return null;
+    if (res.status === 401 || res.status === 403) return SIGNED_OUT;
+    if (!res.ok) return NOT_CHECKED;
     const body = await res.json() as { id?: unknown };
-    return typeof body.id === 'string' && UUID.test(body.id) ? body.id : null;
+    return typeof body.id === 'string' && UUID.test(body.id) ? { userId: body.id } : NOT_CHECKED;
   } catch {
-    return null;
+    return NOT_CHECKED;
   }
 }
 
@@ -134,6 +148,7 @@ async function rest(
   if (!creds) throw new Error('unconfigured');
   const res = await fetchImpl(`${creds.url}/rest/v1/${path}`, {
     headers: { apikey: creds.key, Authorization: `Bearer ${creds.key}`, Accept: 'application/json' },
+    signal: AbortSignal.timeout(READ_TIMEOUT_MS),
   });
   if (!res.ok) throw new Error('postgrest');
   return res.json();
@@ -184,12 +199,12 @@ export async function handleAccountRefunds(
   const ids = parseOrderIds(req.orderIds);
   if (ids === null) return { status: 400, body: { error: 'Check the order list and try again.' } };
   const fetchImpl = req.fetchImpl ?? fetch;
-  const userId = await userIdFromBearer(req.authorization, req.env, fetchImpl);
-  if (!userId) return { status: 401, body: { error: 'Please sign in.' } };
+  const who = await userIdFromBearer(req.authorization, req.env, fetchImpl);
+  if ('status' in who) return { status: who.status, body: who.body };
   if (ids.length === 0) return { status: 200, body: { orders: [] } };
   if (!serviceCredentials(req.env)) return { status: 503, body: { error: 'Refund status is not available yet.' } };
   try {
-    const orders = await refundsForCustomer(req.env, userId, ids, fetchImpl);
+    const orders = await refundsForCustomer(req.env, who.userId, ids, fetchImpl);
     return { status: 200, body: { orders } };
   } catch {
     return { status: 503, body: { error: 'Refund status is not available yet.' } };

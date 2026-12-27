@@ -9,7 +9,7 @@
 
 import type { InvoicePayment } from '../src/lib/invoicePaymentLabel.js';
 import { serviceCredentials, type ServiceEnv } from './notifyStore.js';
-import { userIdFromBearer } from './accountRefunds.js';
+import { READ_TIMEOUT_MS, userIdFromBearer } from './accountRefunds.js';
 import { reportServerException } from './sentry.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -22,6 +22,7 @@ async function rest(env: ServiceEnv, path: string, fetchImpl: typeof fetch): Pro
   if (!creds) throw new Error('unconfigured');
   const res = await fetchImpl(`${creds.url}/rest/v1/${path}`, {
     headers: { apikey: creds.key, Authorization: `Bearer ${creds.key}`, Accept: 'application/json' },
+    signal: AbortSignal.timeout(READ_TIMEOUT_MS),
   });
   if (!res.ok) throw new Error(`account/invoice-payment: PostgREST ${res.status}`);
   return res.json();
@@ -50,8 +51,8 @@ export async function handleAccountInvoicePayment(req: InvoicePaymentRequest): P
   const raw = req.orderId ?? '';
   if (!UUID.test(raw)) return { status: 400, body: { error: 'Check the order and try again.' } };
   const fetchImpl = req.fetchImpl ?? fetch;
-  const userId = await userIdFromBearer(req.authorization, req.env, fetchImpl);
-  if (!userId) return { status: 401, body: { error: 'Please sign in.' } };
+  const who = await userIdFromBearer(req.authorization, req.env, fetchImpl);
+  if ('status' in who) return { status: who.status, body: who.body };
   // Postgres matches a uuid in any case and returns it lower-case.
   const orderId = raw.toLowerCase();
   if (!serviceCredentials(req.env)) {
@@ -63,7 +64,7 @@ export async function handleAccountInvoicePayment(req: InvoicePaymentRequest): P
     const id = encodeURIComponent(orderId);
     const orders = await rest(
       req.env,
-      `orders?select=id&id=eq.${id}&customer_id=eq.${encodeURIComponent(userId)}&deleted_at=is.null`,
+      `orders?select=id&id=eq.${id}&customer_id=eq.${encodeURIComponent(who.userId)}&deleted_at=is.null`,
       fetchImpl,
     );
     const owned = Array.isArray(orders) && orders.some((row) => (row as { id?: unknown } | null)?.id === orderId);
