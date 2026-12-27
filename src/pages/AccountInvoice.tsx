@@ -27,6 +27,7 @@ interface InvoiceRow {
   issued_at:      string;
   gst_breakup:    InvoiceBreakup;
   status:         string;
+  is_test:        boolean;
   buyer_name:       string | null;
   buyer_gstin:      string | null;
   buyer_state:      string | null;
@@ -55,8 +56,8 @@ interface OrderRow {
  * The seller block is public.customer_invoice_header() (legal name, address,
  * GSTIN, FSSAI once set). It is not read from settings. store.name is still
  * a public settings row. If the header call fails, returns null, or is
- * missing the legal name, an address, or the GSTIN, the tax invoice is not
- * rendered and Print stays hidden.
+ * missing the legal name, address line 1, city, state, PIN or GSTIN, the tax
+ * invoice is not rendered and Print stays hidden.
  *
  * A7a: the payment line is the admin's invoicePaymentLabel. A web order's line
  * follows from payment_method alone (prepaid or cod, Razorpay or COD rows
@@ -122,7 +123,7 @@ export const AccountInvoice = () => {
             id, order_number, status, payment_method, channel, placed_at,
             customer:customers(name, email, phone, gstin),
             ship:addresses!ship_address_id(name, line1, line2, city, state, pincode),
-            invoice:invoices(id, invoice_number, issued_at, gst_breakup, status, buyer_name, buyer_gstin, buyer_state, buyer_state_code)
+            invoice:invoices(id, invoice_number, issued_at, gst_breakup, status, is_test, buyer_name, buyer_gstin, buyer_state, buyer_state_code)
           `)
           .eq('id', id)
           .eq('customer_id', uid)
@@ -290,6 +291,7 @@ export const AccountInvoice = () => {
             invoiceDate={new Date(invoice.issued_at)}
             orderNumber={order.order_number}
             orderDate={new Date(order.placed_at)}
+            isTest={invoice.is_test}
             paymentLabel={invoicePaymentLabel({ payment_method: order.payment_method }, payments ?? [])}
             customer={{
               name:  buyer?.name ?? order.customer?.name ?? '',

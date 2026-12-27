@@ -150,11 +150,11 @@ export function CreditNoteTemplate({ doc, seller, customer, ship, codes }: {
                 <td className="py-3 text-right font-mono">{inr(l.taxablePaise)}</td>
                 {intra ? (
                   <>
-                    <td className="py-3 text-right font-mono text-xs">{inr(l.cgstPaise)}<br /><span className="text-gray-400">{(l.gstRatePct / 2).toFixed(1)}%</span></td>
-                    <td className="py-3 text-right font-mono text-xs">{inr(l.sgstPaise)}<br /><span className="text-gray-400">{(l.gstRatePct / 2).toFixed(1)}%</span></td>
+                    <td className="py-3 text-right font-mono text-xs">{inr(l.cgstPaise)}<br /><span className="text-gray-600">{(l.gstRatePct / 2).toFixed(1)}%</span></td>
+                    <td className="py-3 text-right font-mono text-xs">{inr(l.sgstPaise)}<br /><span className="text-gray-600">{(l.gstRatePct / 2).toFixed(1)}%</span></td>
                   </>
                 ) : (
-                  <td className="py-3 text-right font-mono text-xs">{inr(l.igstPaise)}<br /><span className="text-gray-400">{l.gstRatePct.toFixed(1)}%</span></td>
+                  <td className="py-3 text-right font-mono text-xs">{inr(l.igstPaise)}<br /><span className="text-gray-600">{l.gstRatePct.toFixed(1)}%</span></td>
                 )}
                 <td className="py-3 text-right font-mono font-bold">{inr(l.totalPaise)}</td>
               </tr>
@@ -184,7 +184,7 @@ export function CreditNoteTemplate({ doc, seller, customer, ship, codes }: {
         <p className="text-[10px] uppercase tracking-widest text-gray-500 font-bold">For {seller.legalName}</p>
       </section>
 
-      <footer className="text-center text-[10px] text-gray-400 mt-8 pt-4 border-t border-gray-100">
+      <footer className="text-center text-[10px] text-gray-600 mt-8 pt-4 border-t border-gray-100">
         {CREDIT_NOTE_FOOTER} Issued under section 34 of the CGST Act, 2017, against invoice {doc.invoiceNumber}.
       </footer>
     </div>
