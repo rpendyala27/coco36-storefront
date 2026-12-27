@@ -319,6 +319,29 @@ describe('/shop', () => {
     expect(props(page.find(Navigate)[0]).to).toBe('/shop/category/extracts-flavors');
   });
 
+  it('a search that needs the categories never says "No match" before they are in, or when they failed (SA-07)', async () => {
+    at('/shop', {}, 'q=pantry');
+    const tree = ok([{ ...catRow('c0', 'pantry', 'Pantry') }, { ...CATS[0], parent_id: 'c0' }]);
+    const first = slow();
+    tables.categories = first.promise;
+    const page = await open(Shop);
+    expect(page.html()).toContain('skeleton');
+    expect(page.html()).not.toContain('No match for');
+    expect(props(page.find(SearchBox)[0])).toMatchObject({ loading: true, failed: false });
+    first.answer(fail);
+    await page.settle();
+    expect(page.html()).toContain(FAILED);
+    expect(page.html()).not.toContain('No match for');
+    expect(props(page.find(SearchBox)[0])).toMatchObject({ loading: false, failed: true });
+    tables.categories = tree;
+    await page.retry();
+    expect(page.html()).toContain('Test Vanilla Beans');
+    // A search that finds its product by name does not wait for them.
+    at('/shop', {}, 'q=vanilla');
+    tables.categories = fail;
+    expect((await open(Shop)).html()).toContain('Test Vanilla Beans');
+  });
+
   it('the phone filter sheet shows no false count while loading, and does not come back after Retry', async () => {
     const first = slow();
     tables.products = first.promise;

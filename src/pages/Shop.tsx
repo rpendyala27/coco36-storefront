@@ -378,15 +378,17 @@ export const Shop = () => {
   const shopEmpty = !loading && !productsFailed && PRODUCTS.length === 0;
   // F22: skeleton until the products AND (for a category URL, old or new) the category
   // tree are in, so all products never flash before the category filter applies.
-  const needsTree   = !!categorySlug || legacyLink;
+  // A search that finds nothing needs it too: the word may be a parent category's.
+  const searchMiss  = searching && filtered.length === 0;
+  const needsTree   = !!categorySlug || legacyLink || searchMiss;
   const gridLoading = (loading && PRODUCTS.length === 0) || (needsTree && treeLoading);
   const gridFailed  = !gridLoading && (productsFailed || (needsTree && treeFailed));
   // The filters go away with the grid: the phone sheet must not come back open.
   useEffect(() => { if (gridFailed) setFiltersOpen(false); }, [gridFailed]);
   const searchState = {
     products: searchable,
-    loading: loading && PRODUCTS.length === 0,
-    failed: productsFailed,
+    loading: (loading && PRODUCTS.length === 0) || treeLoading,
+    failed: productsFailed || treeFailed,
     onRetry: retryFailed,
   };
   const shortIntro = activeCategory && (loading || productsFailed) && !activeCategory.description

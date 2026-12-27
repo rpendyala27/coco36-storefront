@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
+import { useEffect, useInsertionEffect, useLayoutEffect, useRef, type RefObject } from 'react';
 import { SITE_ORIGIN } from '../seo/site';
 import { cleanAddress } from './cleanAddress';
 
@@ -86,9 +86,22 @@ function readPlaces(): void {
   } catch { /* private mode, or not ours: nothing to go back to */ }
 }
 
+/** Where the page on screen is now is where the visitor left it. */
+const keepPlace = () => { if (here !== null && !waiting) remember(here, window.scrollY); };
+
 /** Keeps and restores places. The ref is true when this visit went back to one. */
 export function useScrollMemory(visit: Visit, type: string): RefObject<boolean> {
   const wentBack = useRef(false);
+  const id = entryId(visit);
+
+  // On Back and Forward the scroll event can lag behind, so the old page's place
+  // is taken then. The router listens too, and React draws the new page right
+  // after the router's turn. Listeners run in the order they were added, and an
+  // insertion effect runs before the router's layout effect: this one is first.
+  useInsertionEffect(() => {
+    window.addEventListener('popstate', keepPlace);
+    return () => window.removeEventListener('popstate', keepPlace);
+  }, []);
 
   useLayoutEffect(() => {
     let loadType: string | null = null;
@@ -96,27 +109,23 @@ export function useScrollMemory(visit: Visit, type: string): RefObject<boolean> 
       readPlaces();
       loadType = (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.type ?? 'navigate';
     }
-    here = entryId(visit);
+    here = id;
     const top = topFor(visit, type, loadType, places);
     wentBack.current = top !== undefined;
     if (top !== undefined) return restoreScroll(top);
     // A filter change gives the entry a new key at the same place.
     remember(here, window.scrollY);
-  }, [visit.key]);
+  }, [id]); // not the key: a # link on the first page shares its key
 
   useEffect(() => {
     window.history.scrollRestoration = 'manual';
-    const onScroll = () => { if (here !== null && !waiting) remember(here, window.scrollY); };
     const onLeave = () => {
       try { sessionStorage.setItem(STORAGE_KEY, JSON.stringify([...places])); } catch { /* private mode */ }
     };
-    window.addEventListener('scroll', onScroll, { passive: true });
-    // On Back and Forward the old page is still up: take its place now, a scroll event can lag behind.
-    window.addEventListener('popstate', onScroll);
+    window.addEventListener('scroll', keepPlace, { passive: true });
     window.addEventListener('pagehide', onLeave);
     return () => {
-      window.removeEventListener('scroll', onScroll);
-      window.removeEventListener('popstate', onScroll);
+      window.removeEventListener('scroll', keepPlace);
       window.removeEventListener('pagehide', onLeave);
       window.history.scrollRestoration = 'auto';
     };
