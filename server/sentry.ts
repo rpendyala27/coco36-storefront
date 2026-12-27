@@ -30,6 +30,8 @@ export function ensureServerSentry(): void {
       release: process.env.VERCEL_GIT_COMMIT_SHA,
       sendDefaultPii: false,
       tracesSampleRate: 0.1,
+      // Its Referer header is the shopper's full page address.
+      ignoreTransactions: ['/api/csp-report'],
       includeLocalVariables: false,
       registerEsmLoaderHooks: false,
       // Do not attach sentry-trace to Supabase or Resend calls.

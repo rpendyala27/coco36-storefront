@@ -508,6 +508,13 @@ describe('the ping workflow', () => {
     expect(workflow).not.toContain('secrets.');
   });
 
+  it('gives each job only the rights it uses', () => {
+    const rights = (text: string) => [...text.matchAll(/^ +(id-token|contents|actions): (\w+)$/gm)].map((m) => `${m[1]}: ${m[2]}`);
+    expect(rights(workflow.slice(0, jobsAt))).toEqual(['id-token: write', 'actions: read']);
+    expect(rights(afterDeploy)).toEqual(['actions: write']);
+    expect(rights(ping)).toEqual([]);
+  });
+
   it('a production deploy only starts this workflow on main', () => {
     expect(afterDeploy).toContain("github.event_name == 'deployment_status'");
     expect(afterDeploy).toContain("github.event.deployment_status.state == 'success'");

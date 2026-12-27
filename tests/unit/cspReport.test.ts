@@ -163,6 +163,30 @@ describe('POST /api/csp-report', () => {
     expect(sent).toHaveLength(1);
   });
 
+  it('made-up origins cannot fill Sentry: 50 warnings per instance, the log goes on', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      const post = await route();
+      for (let i = 1; i <= 60; i += 1) {
+        vi.setSystemTime(i * 60_000);
+        await post(report({ 'blocked-uri': `https://h${i}.example.test/` }));
+      }
+      expect(lines()).toHaveLength(60);
+      expect(sent).toHaveLength(50);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('is never sampled as a transaction, which would carry the Referer header', async () => {
+    await route();
+    const Sentry = await import('@sentry/node');
+    const { ignoreTransactions } = vi.mocked(Sentry.init).mock.lastCall![0] as { ignoreTransactions: string[] };
+    const ignored = (name: string) => ignoreTransactions.some((part) => name.includes(part));
+    expect(ignored('POST /api/csp-report')).toBe(true);
+    expect(ignored('POST /api/notify')).toBe(false);
+  });
+
   it('without SENTRY_DSN: a log line, no error', async () => {
     vi.stubEnv('SENTRY_DSN', '');
     const post = await route();

@@ -15,6 +15,8 @@ const MAX_BODY_BYTES = 16 * 1024;
 const LIMIT = 30;
 const WINDOW_MS = 60 * 1000;
 const MAX_VALUE = 200;
+/** Anyone can invent origins, and each one is a new Sentry issue. */
+const MAX_SENT = 50;
 
 const DIRECTIVE = /^(?:[a-z]+-src(?:-elem|-attr)?|base-uri|form-action|frame-ancestors)$/;
 const KEYWORDS = new Set(['inline', 'eval', 'wasm-eval', 'data', 'blob', 'self']);
@@ -102,7 +104,7 @@ export async function recordCspViolation(violation: CspViolation, state: CspRepo
   const { directive, blocked, page } = violation;
   console.log(`[csp] ${directive} blocked ${blocked} on ${page}`);
   const pair = `${directive} ${blocked}`;
-  if (state.sent.has(pair)) return;
+  if (state.sent.has(pair) || state.sent.size >= MAX_SENT) return;
   state.sent.add(pair);
   await reportServerMessage(`CSP: ${directive} blocked ${blocked}`, ['csp', directive, blocked], { directive, blocked, page });
 }

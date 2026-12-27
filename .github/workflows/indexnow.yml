@@ -23,8 +23,7 @@ on:
 
 permissions:
   id-token: write
-  contents: read
-  actions: write
+  actions: read
 
 jobs:
   after-deploy:
