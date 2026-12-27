@@ -93,7 +93,7 @@ export function CartPage() {
                       {item.sizeLabel}
                       {note && <span className={`ml-2 font-bold ${soldOut ? 'text-red-600' : 'text-amber-700'}`}>{note}</span>}
                     </p>
-                    <div className="flex flex-wrap items-center justify-between">
+                    <div className="flex items-center justify-between">
                       <div className="flex items-center bg-brand-surface rounded-lg">
                         <button type="button" onClick={() => updateQuantity(item.productId, item.sizeId, item.quantity - 1)} className="p-2 hover:text-brand-leaf transition-colors" aria-label={`Decrease quantity of ${item.name}`}>
                           <Minus size={12} strokeWidth={2.5} />
@@ -109,7 +109,7 @@ export function CartPage() {
                           <Plus size={12} strokeWidth={2.5} />
                         </button>
                       </div>
-                      <span className={`ml-auto font-bold ${soldOut ? 'text-brand-muted line-through' : 'text-brand-ink'}`}>
+                      <span className={`font-bold ${soldOut ? 'text-brand-muted line-through' : 'text-brand-ink'}`}>
                         {formatMoney(lineTotal)}
                       </span>
                     </div>
