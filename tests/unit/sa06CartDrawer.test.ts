@@ -21,7 +21,7 @@ const view = (item: CartItem, note: string | null = null) => ({ item, note });
 
 describe('keys in the open drawer', () => {
   const at = (over: Partial<Parameters<typeof dialogKey>[0]>) =>
-    dialogKey({ key: 'Tab', shift: false, popupOpen: false, count: 5, active: 2, ...over });
+    dialogKey({ key: 'Tab', shift: false, popupOpen: false, count: 5, active: 2, outside: false, ...over });
 
   it('Esc closes it', () => {
     expect(at({ key: 'Escape' })).toBe('close');
@@ -34,14 +34,19 @@ describe('keys in the open drawer', () => {
   });
 
   it('Tab from the page behind comes back inside', () => {
-    expect(at({ active: -1 })).toBe(0);
-    expect(at({ active: -1, shift: true })).toBe(4);
+    expect(at({ active: -1, outside: true })).toBe(0);
+    expect(at({ active: -1, outside: true, shift: true })).toBe(4);
+  });
+
+  it('Tab goes on from where it was when focus is on no control: a list Firefox stops at, a button that went', () => {
+    expect(at({ active: -1 })).toBeNull();
+    expect(at({ active: -1, shift: true })).toBeNull();
   });
 
   it('with the stock pop-up open, Esc and Tab are the pop-up\'s', () => {
     expect(at({ key: 'Escape', popupOpen: true })).toBeNull();
     expect(at({ active: 4, popupOpen: true })).toBeNull();
-    expect(at({ active: -1, popupOpen: true })).toBeNull();
+    expect(at({ active: -1, outside: true, popupOpen: true })).toBeNull();
   });
 
   it('other keys are left alone', () => {
@@ -144,12 +149,12 @@ describe('names and announcements', () => {
 
 
 const cart = vi.hoisted(() => ({
-  items: [] as unknown[], isOpen: true,
+  items: [] as unknown[], isOpen: true, stock: null as { available: Record<string, number>; maxShown: number } | null,
   lastAdded: null as { name: string; sizeLabel: string; quantity: number; at: number } | null,
 }));
 vi.mock('../../src/context/CartContext', () => ({
   useCart: () => ({
-    items: cart.items, stock: null, removedLines: [], isOpen: cart.isOpen, lastAdded: cart.lastAdded,
+    items: cart.items, stock: cart.stock, removedLines: [], isOpen: cart.isOpen, lastAdded: cart.lastAdded,
     closeCart: () => {}, openCart: () => {}, updateQuantity: () => {}, removeItem: () => {},
     refreshStock: () => {}, dismissRemovedLines: () => {}, dismissLastAdded: () => {},
   }),
@@ -159,6 +164,8 @@ vi.mock('../../src/lib/supabase', () => ({ API_URL: 'https://admin.example.test'
 const { CartDrawer } = await import('../../src/components/CartDrawer');
 const { CartPage } = await import('../../src/pages/Cart');
 const { AddedBar } = await import('../../src/components/AddedBar');
+const { RemovedLinesNotice } = await import('../../src/components/CartSummary');
+const { CheckDelivery, DeliveryAnswer } = await import('../../src/components/CheckDelivery');
 
 const PHOTO = 'https://res.cloudinary.com/demo/image/upload/v1/salt.jpg';
 const at = (path: string, what: Parameters<typeof createElement>[0]) =>
@@ -170,6 +177,7 @@ const bar = (path = '/shop') => at(path, AddedBar);
 beforeEach(() => {
   cart.items = [line({ image: PHOTO })];
   cart.isOpen = true;
+  cart.stock = null;
   cart.lastAdded = null;
 });
 
@@ -210,6 +218,37 @@ describe.each([['the drawer', drawer], ['/cart', page]])('lines in %s', (_, html
   it('keeps a stock note next to the pack', () => {
     cart.items = [line({ quantity: 6, quantityWas: 10 })];
     expect(html()).toContain('>Changed from 10 to 6<');
+  });
+
+  it('+ at the limit says so and keeps focus: a disabled button would drop it', () => {
+    cart.stock = { available: { s1: 2 }, maxShown: 50 };
+    const plus = html().match(/<button[^>]*aria-label="Increase quantity of[^>]*>/)?.[0];
+    expect(plus).toContain('aria-disabled="true"');
+    expect(plus).not.toContain(' disabled=""');
+    cart.stock = { available: { s1: 3 }, maxShown: 50 };
+    expect(html().match(/<button[^>]*aria-label="Increase quantity of[^>]*>/)?.[0]).toContain('aria-disabled="false"');
+  });
+
+  it('a line can take focus when the one above it goes, so a second Enter removes nothing', () => {
+    expect(html()).toMatch(/<li tabindex="-1"/);
+  });
+});
+
+describe('the bigger targets stop at checkout, which this change leaves alone', () => {
+  const no = { deliverable: false, reason: 'no_zone', message: null } as Parameters<typeof DeliveryAnswer>[0]['result'];
+  const notice = (tall?: boolean) => renderToStaticMarkup(createElement(RemovedLinesNotice, { removed: [line()], onDismiss: () => {}, tall }));
+  const answer = (tall?: boolean) => renderToStaticMarkup(createElement(DeliveryAnswer, { pin: '560001', result: no, tall }));
+
+  it('Dismiss and the waitlist form are 44px where asked for, and as they were otherwise', () => {
+    expect(notice(true)).toContain('size-11');
+    expect(notice()).not.toContain('size-11');
+    expect(answer(true).match(/min-h-11/g)).toHaveLength(2);
+    expect(answer()).toContain('Notify me');
+    expect(answer()).not.toContain('min-h-11');
+  });
+
+  it('Check keeps focus while it is busy', () => {
+    expect(renderToStaticMarkup(createElement(CheckDelivery, {}))).toMatch(/<button type="submit" aria-disabled="false"/);
   });
 });
 
@@ -260,6 +299,10 @@ describe('the wiring (the suite has no DOM; the browser check runs it for real)'
     expect(src).toMatch(/focusAfterClose\(opener, document\.querySelector<HTMLElement>\('\[data-cart-button\]'\)/);
     expect(src).toMatch(/closeButton\.current\?\.focus\(/);
     expect(read('src/components/Navigation.tsx')).toMatch(/aria-label=\{`Open cart[^>]*data-cart-button/);
+  });
+
+  it('/cart behind the open drawer stays silent, so a change is said once', () => {
+    expect(read('src/pages/Cart.tsx')).toContain('quiet={isOpen}');
   });
 
   it('the bar is mounted beside the drawer, and an add asks the screen width before opening the drawer', () => {
