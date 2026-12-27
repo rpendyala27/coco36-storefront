@@ -1,4 +1,4 @@
-import { safeRedirectPath } from './apiAuth';
+import { signUpConfirmRedirectTo } from './apiAuth';
 
 export { isGoogleOAuthReturn } from './authLink';
 
@@ -8,9 +8,7 @@ export { isGoogleOAuthReturn } from './authLink';
  * `returnPath` is the in-app path from `?redirect=`, e.g. /checkout.
  */
 export function googleOAuthRedirectTo(origin: string, returnPath?: string | null): string {
-  const next = safeRedirectPath(returnPath, '/');
-  const url = new URL('/auth', origin.endsWith('/') ? origin : `${origin}/`);
-  if (next !== '/') url.searchParams.set('redirect', next);
+  const url = new URL(signUpConfirmRedirectTo(origin, returnPath));
   url.searchParams.set('oauth', 'google');
   return url.toString();
 }

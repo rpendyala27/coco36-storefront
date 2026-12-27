@@ -33,7 +33,7 @@ describe('first paint (home blank load)', () => {
     expect(account).toContain('loading: authLoading');
     expect(account).toContain('if (authLoading) return;');
     expect(account).toContain('if (authLoading) return <AuthPending />');
-    expect(account).toContain("navigate('/auth')");
+    expect(account).toContain("navigate('/auth?redirect=/account', { replace: true })");
 
     const detail = read('src/pages/AccountOrderDetail.tsx');
     expect(detail).toContain('if (authLoading) return;');

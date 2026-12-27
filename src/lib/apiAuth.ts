@@ -51,6 +51,18 @@ export function safeRedirectPath(next: string | null | undefined, fallback = '/'
 }
 
 /**
+ * Where the sign-up confirmation email brings the shopper back to: /auth, with
+ * the page they came from in `redirect` when it is a safe in-app path. Google's
+ * return address is built on this one (googleAuth.ts).
+ */
+export function signUpConfirmRedirectTo(origin: string, returnPath?: string | null): string {
+  const next = safeRedirectPath(returnPath, '/');
+  const url = new URL('/auth', origin.endsWith('/') ? origin : `${origin}/`);
+  if (next !== '/') url.searchParams.set('redirect', next);
+  return url.toString();
+}
+
+/**
  * Name and phone from auth user_metadata for POST /api/customers/signup.
  * Google stores the display name as `full_name` (and usually `name`); email
  * sign-up stores `name` and optional `phone`. Empty values are omitted so a
