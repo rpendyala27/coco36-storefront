@@ -47,6 +47,7 @@ const { Partnerships } = await import('../../src/pages/Partnerships');
 const { RequestProduct } = await import('../../src/components/RequestProduct');
 const { FormField } = await import('../../src/components/FormField');
 const { FormTextArea } = await import('../../src/components/FormControls');
+const { EnquirySent } = await import('../../src/components/EnquirySent');
 
 type Props = Record<string, unknown> & { children?: unknown };
 const props = (el: ReactElement) => el.props as Props;
@@ -56,6 +57,12 @@ function elements(node: unknown, out: ReactElement[] = []): ReactElement[] {
   if (Array.isArray(node)) node.forEach((n) => elements(n, out));
   else if (isValidElement(node)) { out.push(node); elements(props(node).children, out); }
   return out;
+}
+
+function text(node: unknown): string {
+  if (Array.isArray(node)) return node.map(text).join('');
+  if (isValidElement(node)) return text(props(node).children);
+  return typeof node === 'string' || typeof node === 'number' ? String(node) : '';
 }
 
 type Component<P> = (props: P) => ReactElement | null;
@@ -228,5 +235,64 @@ describe('the counter under the message box', () => {
 
   it.each([['Trade', Trade], ['Partnerships', Partnerships]])('%s shows it, at "0 of 2,900" before anything is typed', (_name, component) => {
     expect(formOf(page(component))).toContain('>0 of 2,900</p>');
+  });
+});
+
+// ── The thank-you (F51) ──────────────────────────────────────────────────
+
+describe('the thank-you that replaces a sent form', () => {
+  const request = (values: Record<string, string>, extra: object = {}) =>
+    send(RequestProduct as Component<{ query: string }>, { query: 'tonka beans', ...extra }, values);
+  const REQUEST = { 'Your name (required)': 'Asha Rao', 'Email (required)': 'asha@example.test' };
+  /** The panel the page shows, and what is inside it. */
+  const panel = (tree: ReactElement | null) => {
+    const [el, ...more] = elements(tree).filter((e) => e.type === EnquirySent);
+    expect(more).toEqual([]);
+    return el;
+  };
+
+  it.each([
+    ['Trade', () => trade({ ...TRADE_REQUIRED, 'Message (required)': 'Hello.' }), 'Enquiry received.', "We've received your enquiry and will reply from sales@coco36.com within 1 business day."],
+    ['Partnerships', () => partnerships({ ...PARTNERSHIPS_REQUIRED, 'Brief (required)': 'A brief.' }), 'Brief received.', "We've received your partnership enquiry and will reply from sales@coco36.com within 1 business day."],
+    ['Request a product', () => request(REQUEST), 'Request sent. Thank you.', "Thanks, we've got your message and will reply from support@coco36.com within 1 business day."],
+    ['Request a product, in the search dropdown', () => request(REQUEST, { compact: true }), 'Request sent. Thank you.', "Thanks, we've got your message and will reply from support@coco36.com within 1 business day."],
+  ])('%s: the heading and the approved sentence are inside the one panel that takes focus', async (_name, sendIt, heading, sentence) => {
+    sent.ok = true;
+    const tree = await sendIt();
+    expect(elements(tree).filter((e) => e.type === 'form')).toEqual([]);
+    const words = text(panel(tree));
+    expect(words).toContain(heading);
+    expect(words).toContain(sentence);
+    // In the page it is one element that can hold focus but is not a Tab stop.
+    const markup = html(tree);
+    expect(markup.match(/tabindex="-1"/g)).toHaveLength(1);
+    expect(markup).toMatch(/<div tabindex="-1" class="scroll-mt-28 [^"]*">/);
+  });
+
+  it('a refused enquiry shows no thank-you', async () => {
+    const tree = await trade({ ...TRADE_REQUIRED, 'Message (required)': 'Hello.' });
+    expect(elements(tree).filter((e) => e.type === EnquirySent)).toEqual([]);
+  });
+
+  it('Request a product no longer says "Request logged"', async () => {
+    sent.ok = true;
+    expect(text(await request(REQUEST))).not.toContain('Request logged');
+  });
+
+  // The suite has no DOM. The effect is what the browser runs once the panel is
+  // on the page; here it is run by hand against a stand-in for the element.
+  it('when it appears it takes focus without scrolling, then comes into view by the shortest move', () => {
+    run(EnquirySent as Component<{ children: string }>, { children: 'Thanks.' });
+    const [ref, effect] = hooks.slots as [{ current: unknown }, () => void];
+    const calls: [string, unknown][] = [];
+    ref.current = {
+      focus: (options: unknown) => calls.push(['focus', options]),
+      scrollIntoView: (options: unknown) => calls.push(['scrollIntoView', options]),
+    };
+    effect();
+    expect(calls).toEqual([
+      ['focus', { preventScroll: true }],
+      ['scrollIntoView', { block: 'nearest', behavior: 'instant' }],
+    ]);
   });
 });
