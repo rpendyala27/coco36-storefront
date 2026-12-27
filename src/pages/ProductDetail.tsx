@@ -219,12 +219,13 @@ export const ProductDetail = () => {
   const handleAddToCart = () => { if (buyable && selectedSize) addToBag(selectedSize, 'page'); };
   const handleStickyAdd = () => { if (buyable && selectedSize) addToBag(selectedSize, 'sticky'); };
   // At the limit nothing is added, but the packs are already in the cart: checkout either way.
-  const handleBuyNow    = () => {
+  const buyNow = (size: ProductSize) => {
     // This page stays up while checkout loads: a double tap must not add a second pack.
-    if (!buyable || !selectedSize || window.location.pathname === '/checkout') return;
-    addItem(product, selectedSize, shownQty, { open: false });
+    if (window.location.pathname === '/checkout') return;
+    addItem(product, size, shownQty, { open: false });
     navigate('/checkout');
   };
+  const handleBuyNow    = () => { if (buyable && selectedSize) buyNow(selectedSize); };
   const step = (delta: number) => { setQuantity(stepQuantity(shownQty, delta, qtyCap)); setShort(null); };
   const toggle = (k: keyof typeof open) => setOpen((s) => ({ ...s, [k]: !s[k] }));
 
