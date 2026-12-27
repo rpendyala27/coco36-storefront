@@ -240,6 +240,15 @@ describe('row, no row, error', () => {
       await shop.settle();
       expect(shop.html()).toContain(there);
       expect(shop.html()).not.toContain(LOAD_FAILED);
+
+      // A Retry that finds no row says so, and only that.
+      tables[table] = broken;
+      const gone = await open(page);
+      tables[table] = none;
+      await gone.retry();
+      expect(gone.html()).toContain(notThere);
+      expect(gone.html()).not.toContain(LOAD_FAILED);
+      tables[table] = good;
     }
   });
 

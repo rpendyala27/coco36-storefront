@@ -138,6 +138,7 @@ export const AccountInvoice = () => {
         }
         if (!orderRes.data) {
           setOrder(null);
+          setFailed(false);
           setError('Order not found.');
           setLoading(false);
           return;

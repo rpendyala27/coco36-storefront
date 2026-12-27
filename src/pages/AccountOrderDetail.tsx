@@ -155,6 +155,7 @@ export const AccountOrderDetail = () => {
         setFailed(true);
       } else if (!data) {
         setOrder(null);
+        setFailed(false);
         setError('Order not found.');
       } else {
         setError(null);
