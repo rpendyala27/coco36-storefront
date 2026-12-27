@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { productService, type SearchProduct } from '../services/productService';
 import { PRODUCTS } from '../data/products';
 import { Product } from '../types';
@@ -10,6 +10,10 @@ interface UseProductsResult {
   loading: boolean;
   /** True when data came from Firestore (not the static fallback) */
   fromFirestore: boolean;
+  /** The newest read failed. Products already on screen stay. */
+  error?: boolean;
+  /** Read again. */
+  retry?: () => void;
 }
 
 /**
@@ -29,18 +33,22 @@ export function useProducts(): UseProductsResult {
   const [products, setProducts]         = useState<Product[]>([]);
   const [loading, setLoading]           = useState(true);
   const [fromSupabase, setFromSupabase] = useState(false);
+  const [error, setError]               = useState(false);
+  const [attempt, setAttempt]           = useState(0);
+
+  const retry = useCallback(() => {
+    setLoading(true);
+    setError(false);
+    setAttempt((n) => n + 1);
+  }, []);
 
   useEffect(() => {
-    let didReceiveFirst = false;
-
     let unsub: (() => void) | undefined;
 
     try {
       unsub = productService.subscribe((dbProducts) => {
-        if (!didReceiveFirst) {
-          didReceiveFirst = true;
-          setLoading(false);
-        }
+        setLoading(false);
+        setError(false);
 
         if (dbProducts.length > 0) {
           // Supabase is the source of truth — all 38 products + variants
@@ -49,9 +57,8 @@ export function useProducts(): UseProductsResult {
           setProducts(dbProducts);
           setFromSupabase(true);
         } else if (isSupabaseConfigured) {
-          // Configured but nothing came back (empty catalogue or a failed
-          // read): show the real empty state. Never flash the static demo
-          // catalogue on the live site (P38, F22).
+          // Configured and really empty: show the real empty state. Never
+          // flash the static demo catalogue on the live site (P38, F22).
           setProducts([]);
           setFromSupabase(false);
         } else {
@@ -59,17 +66,21 @@ export function useProducts(): UseProductsResult {
           setProducts(PRODUCTS);
           setFromSupabase(false);
         }
+      }, () => {
+        setLoading(false);
+        setError(true);
       });
     } catch {
       // Supabase unreachable. Demo data only when it was never configured.
-      setProducts(isSupabaseConfigured ? [] : PRODUCTS);
+      if (isSupabaseConfigured) setError(true);
+      else setProducts(PRODUCTS);
       setLoading(false);
     }
 
     return () => unsub?.();
-  }, []);
+  }, [attempt]);
 
-  return { products, loading, fromFirestore: fromSupabase };
+  return { products, loading, fromFirestore: fromSupabase, error, retry };
 }
 
 /**
@@ -79,20 +90,24 @@ export function useProducts(): UseProductsResult {
  * (lib/productPath.resolveProductParam): a clean slug is `found`; a legacy
  * `<slug>-<uuid>`, bare UUID or static-catalogue slug is a `redirect` to the
  * clean URL; anything else is `gone` or `not-found`. `resolution` stays
- * undefined until the catalogue has loaded.
+ * undefined until the catalogue has loaded, and when it could not be read
+ * (`error`).
  */
 export function useProduct(id: string | undefined): {
   product: Product | undefined;
   resolution: ProductResolution<Product> | undefined;
   loading: boolean;
+  error?: boolean;
+  retry?: () => void;
 } {
-  const { products, loading } = useProducts();
+  const { products, loading, error: readFailed, retry } = useProducts();
+  const error = !!readFailed && products.length === 0;
   const resolution = useMemo(
-    () => (id && !loading ? resolveProductParam(id, products) : undefined),
-    [id, products, loading],
+    () => (id && !loading && !error ? resolveProductParam(id, products) : undefined),
+    [id, products, loading, error],
   );
   const product = resolution && resolution.kind === 'found' ? resolution.product : undefined;
-  return { product, resolution, loading };
+  return { product, resolution, loading, error, retry };
 }
 
 /**
@@ -107,20 +122,44 @@ export function useProduct(id: string | undefined): {
  * "no products" from "not fetched yet". It stays false without Supabase
  * credentials (local dev), where the pages show the demo catalogue.
  *
- * listSearch() answers [] on a read error, so a failed read is kept for the
- * page load like any other answer (as before: the header mounts once).
+ * A failed read is not kept: `retry` reads again, for the header and the
+ * footer both. It does nothing while a read is on its way or once the list is
+ * in, so the header calls it each time search opens.
  */
-let searchIndex: Promise<SearchProduct[]> | null = null;
+interface SearchIndex {
+  products: SearchProduct[];
+  loaded: boolean;
+  loading?: boolean;
+  error?: boolean;
+}
 
-export function useSearchIndex(): { products: SearchProduct[]; loaded: boolean } {
-  const [state, setState] = useState<{ products: SearchProduct[]; loaded: boolean }>({ products: [], loaded: false });
-  useEffect(() => {
-    let active = true;
-    searchIndex ??= productService.listSearch();
-    void searchIndex.then((products) => {
-      if (active) setState({ products, loaded: isSupabaseConfigured });
-    });
-    return () => { active = false; };
-  }, []);
-  return state;
+let searchIndex: SearchIndex = { products: [], loaded: false, loading: true };
+let searchReading = false;
+const searchWatchers = new Set<() => void>();
+
+function setSearchIndex(next: SearchIndex) {
+  searchIndex = next;
+  searchWatchers.forEach((changed) => changed());
+}
+
+function readSearchIndex() {
+  if (searchReading || searchIndex.loaded) return;
+  searchReading = true;
+  setSearchIndex({ products: [], loaded: false, loading: true });
+  productService.listSearch().then(
+    (products) => { searchReading = false; setSearchIndex({ products, loaded: isSupabaseConfigured }); },
+    () => { searchReading = false; setSearchIndex({ products: [], loaded: false, error: true }); },
+  );
+}
+
+const watchSearchIndex = (changed: () => void) => {
+  searchWatchers.add(changed);
+  return () => { searchWatchers.delete(changed); };
+};
+const getSearchIndex = () => searchIndex;
+
+export function useSearchIndex(): SearchIndex & { retry?: () => void } {
+  const index = useSyncExternalStore(watchSearchIndex, getSearchIndex, getSearchIndex);
+  useEffect(readSearchIndex, []);
+  return { ...index, retry: readSearchIndex };
 }

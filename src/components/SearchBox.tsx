@@ -6,6 +6,7 @@ import { imageUrl } from '../lib/img';
 import { productPath } from '../lib/productPath';
 import { RequestProduct } from './RequestProduct';
 import { ShopNotOpen } from './ShopNotOpen';
+import { LoadFailed } from './LoadFailed';
 
 /**
  * Shared catalogue search with typeahead.
@@ -15,6 +16,7 @@ import { ShopNotOpen } from './ShopNotOpen';
  *   by `?q=`, then anchor-scrolls to the grid (no manual scrolling).
  * - Zero matches → inline "Request this product" (RequestProduct → /api/enquiry),
  *   or "The shop opens soon" when the catalogue has no product at all (SF-01).
+ *   Neither shows before the catalogue is in, or when it could not be read (SA-04).
  *
  * Used in two places: the global header overlay (`variant="overlay"`, navigates)
  * and the Shop hero (`variant="hero"`, the parent runs the filter + scroll via
@@ -27,6 +29,11 @@ interface Props {
   products:       SearchProduct[];
   /** The catalogue has loaded and has no product. Not just "still loading". */
   shopEmpty:      boolean;
+  /** The catalogue is still on its way. */
+  loading?:       boolean;
+  /** The catalogue could not be read. */
+  failed?:        boolean;
+  onRetry?:       () => void;
   variant?:       'hero' | 'overlay';
   initialValue?:  string;
   autoFocus?:     boolean;
@@ -37,17 +44,22 @@ interface Props {
 }
 
 /** What the dropdown shows when the query matches nothing. */
-export function SearchNoMatch({ query, shopEmpty, onNavigated }: { query: string; shopEmpty: boolean; onNavigated?: () => void }) {
+export function SearchNoMatch({ query, shopEmpty, loading, failed, onRetry, onNavigated }: {
+  query: string; shopEmpty: boolean; loading?: boolean; failed?: boolean; onRetry?: () => void; onNavigated?: () => void;
+}) {
+  if (loading) return <p className="px-4 py-4 text-[13px] text-brand-muted" role="status">Loading…</p>;
+  if (failed) return <LoadFailed onRetry={() => onRetry?.()} />;
   return shopEmpty ? <ShopNotOpen compact /> : <RequestProduct query={query} compact onNavigated={onNavigated} />;
 }
 
 export function SearchBox({
-  products, shopEmpty, variant = 'hero', initialValue = '', autoFocus, onSubmitQuery, onNavigated,
+  products, shopEmpty, loading, failed, onRetry, variant = 'hero', initialValue = '', autoFocus, onSubmitQuery, onNavigated,
 }: Props) {
   const navigate = useNavigate();
   const [q, setQ]       = useState(initialValue);
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
 
   const matches = useMemo(() => {
     const t = q.trim().toLowerCase();
@@ -87,6 +99,9 @@ export function SearchBox({
     onNavigated?.();
   };
 
+  // The Retry button goes away when it is pressed: put the cursor back in the box.
+  const retry = () => { inputRef.current?.focus(); onRetry?.(); };
+
   return (
     <div ref={wrapRef} className="relative w-full">
       {/* hero: the .co-glow wrapper draws the rotating teal→green ring around
@@ -102,6 +117,7 @@ export function SearchBox({
       >
         <Search size={18} className="text-brand-leaf shrink-0" />
         <input
+          ref={inputRef}
           value={q}
           onChange={(e) => { setQ(e.target.value); setOpen(true); }}
           onFocus={() => setOpen(true)}
@@ -150,7 +166,7 @@ export function SearchBox({
               </li>
             </ul>
           ) : (
-            <SearchNoMatch query={q.trim()} shopEmpty={shopEmpty} onNavigated={onNavigated} />
+            <SearchNoMatch query={q.trim()} shopEmpty={shopEmpty} loading={loading} failed={failed} onRetry={retry} onNavigated={onNavigated} />
           )}
         </div>
       )}

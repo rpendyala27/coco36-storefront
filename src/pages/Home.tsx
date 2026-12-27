@@ -4,6 +4,7 @@ import { ArrowRight } from 'lucide-react';
 import { HeroFilm } from '../components/HeroFilm';
 import { TrustBand } from '../components/TrustBand';
 import { ProductCard } from '../components/ProductCard';
+import { LoadFailed } from '../components/LoadFailed';
 import { ValueProps } from '../components/ValueProps';
 import { useProducts } from '../hooks/useProducts';
 import { useCategories } from '../hooks/useCategories';
@@ -22,8 +23,8 @@ import { GUIDE_LINKS, guidePath } from '../content/guideIndex';
  * duplicating it, so / and /shop are distinct, self-canonical pages.
  */
 export const Home = () => {
-  const { products, loading } = useProducts();
-  const { tree } = useCategories();
+  const { products, loading, error, retry } = useProducts();
+  const { tree, error: treeError, retry: retryTree } = useCategories();
   const cfg = useStoreConfig();
 
   useSeo(useMemo(() => homeMeta(cfg), [cfg]));
@@ -31,7 +32,12 @@ export const Home = () => {
   const featured   = useMemo(() => featuredProducts(products), [products]);
   const categories = useMemo(() => browseCategories(tree, products), [tree, products]);
   // Loaded, and nothing is live: the shop is not open yet (SF-01).
-  const shopEmpty = !loading && products.length === 0;
+  const shopEmpty = !loading && !error && products.length === 0;
+  const failed = !!error && products.length === 0;
+  const retryFailed = () => {
+    retry?.();
+    if (treeError) retryTree?.();
+  };
 
   return (
     <div className="pt-20 bg-brand-paper min-h-screen">
@@ -58,6 +64,8 @@ export const Home = () => {
                 <div key={i} className="card"><div className="aspect-[4/3] skeleton" /><div className="p-5 space-y-3"><div className="h-3 w-2/3 skeleton rounded" /><div className="h-5 w-1/2 skeleton rounded" /></div></div>
               ))}
             </div>
+          ) : failed ? (
+            <LoadFailed onRetry={retryFailed} />
           ) : (
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6">
               {featured.map((p, i) => <ProductCard key={p.id} product={p} index={i} />)}

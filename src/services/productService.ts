@@ -28,6 +28,9 @@ async function loadClaims(): Promise<Claims | null> {
  * instead of hardcoded slug lists.
  *
  * Pricing is paise end-to-end — no conversion happens here.
+ *
+ * A read that failed throws. It is never an empty list, which means the shop
+ * really has no product (SA-04).
  */
 
 /** Minimal product shape for the header search typeahead — no variants, images
@@ -58,10 +61,10 @@ const SEARCH_SELECT = `
 export const productService = {
   /**
    * Subscribes to active products with realtime updates.
-   * Returns an unsubscribe function — matches the old Firestore signature
-   * so `useProducts` works unchanged.
+   * Returns an unsubscribe function. `onError` runs when a read fails; the
+   * next good one goes to `callback` as usual.
    */
-  subscribe(callback: (products: Product[]) => void): () => void {
+  subscribe(callback: (products: Product[]) => void, onError: () => void): () => void {
     // No credentials: report "empty catalogue" once so useProducts drops to the
     // static demo data, and skip the realtime channel — an unconfigured client
     // would otherwise sit in a websocket reconnect loop against a dead host.
@@ -70,22 +73,28 @@ export const productService = {
       return () => {};
     }
 
+    // A good answer counts unless a newer one is already shown; a failure
+    // counts only for the newest read. Reads can answer out of order.
+    let newest = 0;
+    let shown = 0;
+    async function read() {
+      const mine = ++newest;
+      try {
+        const list = await productService.list();
+        if (mine > shown) { shown = mine; callback(list); }
+      } catch {
+        if (mine === newest) onError();
+      }
+    }
+
     // Initial fetch
-    void (async () => {
-      const list = await productService.list();
-      callback(list);
-    })();
+    void read();
 
     let refetchTimer: ReturnType<typeof setTimeout> | null = null;
     function refetch() {
       // Debounce — coalesces multi-row updates into one refetch
       if (refetchTimer) clearTimeout(refetchTimer);
-      refetchTimer = setTimeout(async () => {
-        const list = await productService.list();
-        // list() answers [] on a read error. After the first load, keep what
-        // is on screen rather than flash an empty shop (P38, F22).
-        if (list.length > 0) callback(list);
-      }, 200);
+      refetchTimer = setTimeout(() => void read(), 200);
     }
 
     // Realtime channel — refetches on any product/variant/image OR taxonomy
@@ -106,6 +115,8 @@ export const productService = {
       .subscribe();
 
     return () => {
+      newest = -1; // a read still on its way is dropped
+      shown = Infinity;
       if (refetchTimer) clearTimeout(refetchTimer);
       void supabase.removeChannel(channel);
     };
@@ -128,7 +139,7 @@ export const productService = {
     if (error) {
       // eslint-disable-next-line no-console
       console.error('[productService.list]', error);
-      return [];
+      throw error;
     }
 
     return applyClaims((data ?? []).map(mapSupabaseProduct), claims);
@@ -144,10 +155,12 @@ export const productService = {
       supabase.from('categories').select('id, name, parent_id').is('deleted_at', null),
     ]);
 
-    if (prodRes.error) {
+    // Without the categories, a category word would match nothing.
+    const error = prodRes.error ?? catRes.error;
+    if (error) {
       // eslint-disable-next-line no-console
-      console.error('[productService.listSearch]', prodRes.error);
-      return [];
+      console.error('[productService.listSearch]', error);
+      throw error;
     }
 
     // id → {name, parentId}; walk parents to build "child … root" search text.
@@ -185,7 +198,7 @@ export const productService = {
     });
   },
 
-  /** Lookup a single product by id (UUID). */
+  /** Lookup a single product by id (UUID). Null when there is no such product. */
   async get(id: string): Promise<Product | null> {
     if (!isSupabaseConfigured) return null;
     const [{ data, error }, claims] = await Promise.all([
@@ -199,7 +212,8 @@ export const productService = {
       loadClaims(),
     ]);
 
-    if (error || !data) return null;
+    if (error) throw error;
+    if (!data) return null;
     return applyClaims([mapSupabaseProduct(data)], claims)[0];
   },
 };

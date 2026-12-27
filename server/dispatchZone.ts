@@ -1,5 +1,5 @@
 import { DISPATCH_WINDOW } from '../src/seo/site.js';
-import { serviceCredentials, type ServiceEnv } from './notifyStore.js';
+import { READ_TIMEOUT_MS, serviceCredentials, type ServiceEnv } from './notifyStore.js';
 
 /**
  * India dispatch window from public.delivery_zones.
@@ -38,6 +38,7 @@ export async function readHandlingDaysLive(env: ServiceEnv, fetchImpl: typeof fe
   try {
     const res = await fetchImpl(`${creds.url}/rest/v1/${DISPATCH_ZONE_PATH}`, {
       headers: { apikey: creds.key, Authorization: `Bearer ${creds.key}`, Accept: 'application/json' },
+      signal: AbortSignal.timeout(READ_TIMEOUT_MS),
     });
     if (!res.ok) return null;
     return handlingDaysFromRows(await res.json());

@@ -5,6 +5,7 @@ import { Minus, Plus, ShoppingBag, ChevronDown, Check, Leaf, Truck, HandCoins, F
 import { Link, Navigate, useParams, useNavigate } from 'react-router-dom';
 import { useCart } from '../context/CartContext';
 import { ProductCard } from '../components/ProductCard';
+import { LoadFailed } from '../components/LoadFailed';
 import { CertStamp } from '../components/CertStamp';
 import { isFssaiClaim } from '../lib/fssai';
 import { formatMoney } from '../lib/currency';
@@ -37,9 +38,9 @@ export const ProductDetail = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { addItem, maxQty } = useCart();
-  const { product, resolution } = useProduct(id);
-  const { products } = useProducts();
-  const { tree } = useCategories();
+  const { product, resolution, error, retry } = useProduct(id);
+  const { products, error: listError, retry: retryList } = useProducts();
+  const { tree, error: treeError, retry: retryTree } = useCategories();
   const cfg = useStoreConfig();
   // Live sellable units for this product's packs (R13). Null until known.
   const liveStock = useLiveStock(product ? product.sizes.map((s) => s.id) : []);
@@ -130,6 +131,20 @@ export const ProductDetail = () => {
   // Legacy URL (/shop/<slug>-<uuid>, bare UUID, old static slug): the server
   // already 301s these; this covers in-app links from a stale cart or bookmark.
   if (resolution?.kind === 'redirect') return <Navigate to={resolution.to} replace />;
+
+  // Not a 404: the read failed, so the head stays as the server sent it (SA-04).
+  if (error) {
+    const retryFailed = () => {
+      retry?.();
+      if (listError) retryList?.();
+      if (treeError) retryTree?.();
+    };
+    return (
+      <div className="min-h-screen pt-28 px-6 max-w-7xl mx-auto">
+        <LoadFailed onRetry={retryFailed} />
+      </div>
+    );
+  }
 
   if (!resolution) {
     return (
