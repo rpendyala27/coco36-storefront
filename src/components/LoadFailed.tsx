@@ -17,9 +17,26 @@ function loadingStatus() {
 function focusPlace(button: HTMLElement) {
   const place = button.closest<HTMLElement>('section, main');
   if (!place) return;
-  place.setAttribute('tabindex', '-1');
-  place.addEventListener('blur', () => place.removeAttribute('tabindex'), { once: true });
+  if (!place.hasAttribute('tabindex')) {
+    place.setAttribute('tabindex', '-1');
+    const left = () => {
+      // Another window came to the front: this is still the focused part of the page.
+      if (document.activeElement === place) return;
+      place.removeAttribute('tabindex');
+      place.removeEventListener('blur', left);
+    };
+    place.addEventListener('blur', left);
+  }
   place.focus({ preventScroll: true });
+}
+
+let clearing: ReturnType<typeof setTimeout> | undefined;
+
+function sayLoading() {
+  const status = loadingStatus();
+  status.textContent = 'Loading…';
+  clearTimeout(clearing);
+  clearing = setTimeout(() => { status.textContent = ''; }, 1000);
 }
 
 /** In place of data that could not be read. Never for data that is not there. */
@@ -29,14 +46,13 @@ export function LoadFailed({ onRetry, message = LOAD_FAILED }: { onRetry: () => 
 
   const retry = (e: MouseEvent<HTMLButtonElement>) => {
     const button = e.currentTarget;
-    const before = document.activeElement;
     onRetry();
-    // Search puts focus back in its box and says "Loading…" itself.
-    if (document.activeElement !== before) return;
+    // Focus is on the button, or on nothing in Safari. Anywhere else it is safe:
+    // search puts it back in its box and says "Loading…" itself.
+    const focused = document.activeElement;
+    if (focused !== button && focused !== document.body) return;
     focusPlace(button);
-    const status = loadingStatus();
-    status.textContent = 'Loading…';
-    setTimeout(() => { status.textContent = ''; }, 1000);
+    sayLoading();
   };
 
   return (

@@ -16,20 +16,27 @@ vi.mock('react', async (original) => ({
 class Node {
   id = ''; className = ''; textContent = ''; parent: Node | null = null;
   attrs: Record<string, string> = {};
-  onBlur: (() => void)[] = [];
+  onBlur: ((() => void) & { fn?: () => void })[] = [];
   constructor(public tag: string) {}
   append(child: Node) { child.parent = this; page.nodes.push(child); }
   setAttribute(k: string, v: string) { this.attrs[k] = v; }
   removeAttribute(k: string) { delete this.attrs[k]; }
-  addEventListener(_: 'blur', fn: () => void) { this.onBlur.push(fn); }
+  hasAttribute(k: string) { return k in this.attrs; }
+  addEventListener(_: 'blur', fn: () => void, opts?: { once: boolean }) {
+    const run = () => { if (opts?.once) this.removeEventListener('blur', run); fn(); };
+    run.fn = fn;
+    this.onBlur.push(run);
+  }
+  removeEventListener(_: 'blur', fn: () => void) { this.onBlur = this.onBlur.filter((run) => run !== fn && run.fn !== fn); }
   closest(selector: string): Node | null {
     return selector.split(', ').includes(this.tag) ? this : this.parent?.closest(selector) ?? null;
   }
+  blurred() { [...this.onBlur].forEach((fn) => fn()); }
   focus() {
     if (!['button', 'input'].includes(this.tag) && this.attrs.tabindex === undefined) return;
     const last = page.activeElement;
     page.activeElement = this;
-    if (last !== this) last.onBlur.splice(0).forEach((fn) => fn());
+    if (last !== this) last.blurred();
   }
 }
 
@@ -51,12 +58,12 @@ function elements(node: unknown): ReactElement[] {
 const inside = (parent: Node, tag: string) => { const n = new Node(tag); parent.append(n); return n; };
 const status = () => page.nodes.filter((n) => n.attrs.role === 'status');
 
-/** Show the block in this part of the page, then press its Retry. */
-function show(place: Node, onRetry = () => {}) {
+/** Show the block in this part of the page, then press its Retry. `from`: what has focus then, when not the button. */
+function show(place: Node, onRetry = () => {}, from?: Node) {
   const button = elements(LoadFailed({ onRetry })).find((el) => el.type === 'button')!;
   const node = inside(inside(place, 'div'), 'button');
   return () => {
-    node.focus();
+    (from ?? node).focus();
     (button.props as { onClick: (e: unknown) => void }).onClick({ currentTarget: node });
   };
 }
@@ -89,6 +96,22 @@ describe('Retry', () => {
     expect(main.attrs).toEqual({});
   });
 
+  it('keeps its focus when the shopper goes to another window and back', () => {
+    show(main)();
+    main.blurred(); // the window lost focus; the page's own focus did not move
+    expect(main.attrs).toEqual({ tabindex: '-1' });
+    inside(main, 'button').focus();
+    expect(main.attrs).toEqual({});
+  });
+
+  it('keeps a tabindex the section already had', () => {
+    main.attrs.tabindex = '0';
+    show(main)();
+    expect(page.activeElement).toBe(main);
+    inside(main, 'button').focus();
+    expect(main.attrs).toEqual({ tabindex: '0' });
+  });
+
   it('says loading, in a status that was on the page before the press', () => {
     const press = show(main);
     expect(status().map((n) => n.textContent)).toEqual(['']);
@@ -106,6 +129,17 @@ describe('Retry', () => {
     expect(status()[0].textContent).toBe('Loading…');
   });
 
+  it('a second quick press gets its own full second', () => {
+    const press = show(main);
+    press();
+    vi.advanceTimersByTime(900);
+    press();
+    vi.advanceTimersByTime(900);
+    expect(status()[0].textContent).toBe('Loading…');
+    vi.advanceTimersByTime(100);
+    expect(status()[0].textContent).toBe('');
+  });
+
   it('two blocks share one status', () => {
     show(main);
     show(main);
@@ -117,5 +151,19 @@ describe('Retry', () => {
     show(main, () => box.focus())();
     expect(page.activeElement).toBe(box);
     expect(status()[0].textContent).toBe('');
+  });
+
+  it('leaves the search box alone when focus never left it, as with voice control', () => {
+    const box = inside(main, 'input');
+    show(main, () => box.focus(), box)();
+    expect(page.activeElement).toBe(box);
+    expect(status()[0].textContent).toBe('');
+  });
+
+  it('works when the click gave the button no focus, as in Safari', () => {
+    page.body.attrs.tabindex = ''; // body can always hold focus
+    show(main, () => {}, page.body)();
+    expect(page.activeElement).toBe(main);
+    expect(status()[0].textContent).toBe('Loading…');
   });
 });
