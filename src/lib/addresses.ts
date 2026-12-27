@@ -161,18 +161,19 @@ export async function replaceAddress(
   return created;
 }
 
-/** Soft delete — hides from the book but keeps the row for order history. */
-export async function softDeleteAddress(userId: string, id: string): Promise<void> {
+/** Soft delete — hides from the book but keeps the row for order history. False when it failed. */
+export async function softDeleteAddress(userId: string, id: string): Promise<boolean> {
   const { error } = await supabase
     .from('addresses')
     .update({ deleted_at: new Date().toISOString() })
     .eq('id', id)
     .eq('customer_id', userId);
   if (error) console.error('[addresses] delete', error.message);
+  return !error;
 }
 
-/** Make `id` the customer's default, unsetting the previous default. */
-export async function setDefaultAddress(userId: string, id: string): Promise<void> {
+/** Make `id` the customer's default, unsetting the previous default. False when it failed. */
+export async function setDefaultAddress(userId: string, id: string): Promise<boolean> {
   await clearDefaults(userId);
   const { error } = await supabase
     .from('addresses')
@@ -180,6 +181,7 @@ export async function setDefaultAddress(userId: string, id: string): Promise<voi
     .eq('id', id)
     .eq('customer_id', userId);
   if (error) console.error('[addresses] setDefault', error.message);
+  return !error;
 }
 
 /** One-line summary for compact display. */

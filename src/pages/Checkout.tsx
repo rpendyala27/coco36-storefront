@@ -188,6 +188,9 @@ export const Checkout = () => {
   // previous account's values are never written under the new id.
   const [draftUid, setDraftUid] = useState<string | null>(null);
   const uid = user?.id ?? null;
+  /** Who is on the page now: a save that answers after another shopper took over must not touch it. */
+  const uidNow = useRef(uid);
+  uidNow.current = uid;
   const accountEmail = user?.email ?? profile?.email ?? '';
   const freshAttempt = () => {
     attempt.current = { key: newIdempotencyKey(), signature: '' };
@@ -228,12 +231,16 @@ export const Checkout = () => {
   useEffect(() => { onPage.current = true; return () => { onPage.current = false; }; }, []);
 
   // New (or no) account: start from that account's own draft, and forget the
-  // previous account's address choices.
+  // previous account's address choices and any address form left open.
   useEffect(() => {
     setAddresses([]);
     setBook('loading');
     setShipId(null);
     setBillId(null);
+    setAddingShip(false);
+    setAddingBill(false);
+    setBusyAddr(false);
+    setAddressError(null);
     if (!uid) { setForm(EMPTY_CHECKOUT_DRAFT); setDraftUid(null); return; }
     setForm(readCheckoutDraft(browserStores().session, uid) ?? EMPTY_CHECKOUT_DRAFT);
     setDraftUid(uid);
@@ -351,6 +358,7 @@ export const Checkout = () => {
     setAddressError(null);
     try {
       const created = await addAddress(user.id, input);
+      if (uidNow.current !== uid) return null;
       if (!created) {
         setAddressError(ADDRESS_SAVE_FAILED_MESSAGE);
         return null;
@@ -360,10 +368,10 @@ export const Checkout = () => {
       setBookAttempt((n) => n + 1);
       return created;
     } catch {
-      setAddressError(ADDRESS_SAVE_FAILED_MESSAGE);
+      if (uidNow.current === uid) setAddressError(ADDRESS_SAVE_FAILED_MESSAGE);
       return null;
     } finally {
-      setBusyAddr(false);
+      if (uidNow.current === uid) setBusyAddr(false);
     }
   };
 

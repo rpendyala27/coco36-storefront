@@ -65,10 +65,10 @@ export const AccountOrderDetail = () => {
   const [returnFormOpen, setReturnFormOpen] = useState(false);
   const [returnReason, setReturnReason]   = useState('damaged');
   const [returnNote, setReturnNote]       = useState('');
-  const [returnSubmitting, setReturnSubmitting] = useState(false);
-  /** The order id a return was requested for. */
+  /** The order id a return is being sent for, was requested for, or failed for. */
+  const [returnSubmitting, setReturnSubmitting] = useState<string | null>(null);
   const [returnSubmitted,  setReturnSubmitted]  = useState<string | null>(null);
-  const [returnError, setReturnError]     = useState<string | null>(null);
+  const [returnError, setReturnError]     = useState<{ orderId: string; message: string } | null>(null);
 
   useResetOnChange(`${uid} ${id}`, () => {
     setOrder(null);
@@ -78,6 +78,7 @@ export const AccountOrderDetail = () => {
     setFailed(false);
     setLoading(true);
     setReturnFormOpen(false);
+    setReturnReason('damaged');
     setReturnNote('');
     setReturnError(null);
   });
@@ -89,7 +90,7 @@ export const AccountOrderDetail = () => {
 
   async function submitReturn() {
     if (!order || !user) return;
-    setReturnSubmitting(true);
+    setReturnSubmitting(order.id);
     setReturnError(null);
     try {
       // The API identifies the shopper from this token (never from the body).
@@ -108,9 +109,9 @@ export const AccountOrderDetail = () => {
       if (!res.ok) throw new Error(body.error ?? 'Could not submit return');
       setReturnSubmitted(order.id);
     } catch (err: any) {
-      setReturnError(err.message);
+      setReturnError({ orderId: order.id, message: err.message });
     } finally {
-      setReturnSubmitting(false);
+      setReturnSubmitting((sending) => (sending === order.id ? null : sending));
     }
   }
 
@@ -427,16 +428,16 @@ export const AccountOrderDetail = () => {
                           className="w-full border border-brand-ink/20 bg-transparent px-3 py-2 text-sm focus:outline-none focus:border-brand-leaf"
                         />
                       </div>
-                      {returnError && (
-                        <p className="text-xs text-red-700 bg-red-50 border border-red-200 px-3 py-2">{returnError}</p>
+                      {returnError?.orderId === order.id && (
+                        <p className="text-xs text-red-700 bg-red-50 border border-red-200 px-3 py-2">{returnError.message}</p>
                       )}
                       <div className="flex gap-3">
                         <button
                           onClick={submitReturn}
-                          disabled={returnSubmitting}
+                          disabled={returnSubmitting === order.id}
                           className="px-5 py-3 bg-brand-leaf text-white text-[10px] uppercase tracking-widest font-bold hover:bg-brand-leaf/90 transition-colors disabled:opacity-50"
                         >
-                          {returnSubmitting ? 'Submitting…' : 'Submit Request'}
+                          {returnSubmitting === order.id ? 'Submitting…' : 'Submit Request'}
                         </button>
                         <button
                           onClick={() => setReturnFormOpen(false)}

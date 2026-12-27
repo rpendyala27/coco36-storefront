@@ -31,6 +31,7 @@ vi.mock('react', async (original) => {
       const s = next(() => ({ value: typeof init === 'function' ? init() : init }));
       return [s.value, (v: unknown) => { s.value = typeof v === 'function' ? v(s.value) : v; }];
     },
+    useRef: (init: unknown) => (rt.on ? next(() => ({ value: { current: init } })).value : real.useRef(init)),
     useEffect: (fn: () => unknown, deps?: unknown[]) => {
       if (!rt.on) return real.useEffect(fn as () => void, deps);
       const s = next(() => ({}));
@@ -162,6 +163,10 @@ async function open(page: () => ReactElement | null) {
     async press(label: string, n = 0) {
       const button = elements(tree).filter((el) => el.type === 'button' && renderToStaticMarkup(el).includes(label))[n];
       (props(button).onClick as () => void)();
+      await settle();
+    },
+    async cancelAddress() {
+      (props(elements(tree).find((el) => el.type === AddressForm)!).onCancel as () => void)();
       await settle();
     },
     async saveAddress(input: Record<string, unknown>) {
@@ -418,6 +423,80 @@ describe('saving an address on /account', () => {
     expect(shop.html()).toContain('2 Market Road');
     expect(shop.html()).toContain(LOAD_FAILED);
     expect(shop.html()).not.toContain("couldn't save");
+  });
+});
+
+describe('a write still in flight when the shopper or the order changes', () => {
+  const ravi = () => { auth.user = { id: 'u2', email: 'ravi@example.test' }; };
+  const typed = { ...ADDRESS, line1: '2 Market Road', is_default: false };
+  it.each([['a new', 'Add address'], ['an edited', 'Edit']])('%s address never lands in the next shopper\'s book', async (_name, button) => {
+    for (const answer of [ok({ ...HOME, id: 'addr-2', line1: '2 Market Road' }), failed]) {
+      auth.user = { id: 'u1', email: 'asha@example.test' };
+      const insert = slow();
+      tables.addresses = (f) => (f.insert ? insert.promise : f.update ? ok(null) : ok([HOME]));
+      const shop = await open(Account);
+      await shop.press(button);
+      const saving = shop.saveAddress(typed);
+      await shop.settle();
+      tables.addresses = (f) => (f.insert ? insert.promise : ok(f.customer_id === 'u2' ? [{ ...HOME, id: 'addr-9', line1: '9 Hill View' }] : [HOME]));
+      ravi();
+      await shop.settle();
+      // The next shopper's own form is open when the old save answers.
+      await shop.press('Add address');
+      tables.addresses = () => failed;
+      insert.answer(answer);
+      await saving;
+      expect(shop.html()).not.toContain('2 Market Road');
+      expect(shop.html()).not.toContain("couldn't save");
+      expect(shop.html()).toContain('New address');
+      await shop.cancelAddress();
+      expect(shop.html()).toContain('9 Hill View');
+    }
+  });
+
+  it('a return sent for one order does not hold up or fail the next', async () => {
+    let refuse!: (r: Response) => void;
+    refunds = () => new Promise((resolve) => { refuse = resolve; });
+    tables.orders = (f) => ok(order(f.id as string, f.id === A ? 'SO-A' : 'SO-B', { invoice: [] }));
+    const shop = await open(AccountOrderDetail);
+    await shop.press('Request Return');
+    await shop.press('Submit Request');
+    expect(shop.html()).toContain('Submitting…');
+    route.params = { id: B };
+    await shop.settle();
+    await shop.press('Request Return');
+    expect(shop.html()).not.toContain('Submitting…');
+    refuse(new Response(JSON.stringify({ error: 'Refused by the test.' }), { status: 400 }));
+    await shop.settle();
+    expect(shop.html()).toContain('SO-B');
+    expect(shop.html()).not.toContain('Refused by the test.');
+  });
+});
+
+describe('an address change that worked, then a failed read of the list', () => {
+  const SHOP = { ...HOME, id: 'addr-2', label: 'Shop', line1: '2 Market Road', is_default: false };
+  beforeEach(() => { tables.addresses = () => ok([HOME, SHOP]); vi.stubGlobal('window', { confirm: () => true }); });
+
+  it('a deleted address leaves the screen', async () => {
+    const shop = await open(Account);
+    tables.addresses = (f) => (f.update ? ok(null) : failed);
+    await shop.press('Delete');
+    expect(shop.html()).not.toContain('1 Test Lane');
+    expect(shop.html()).toContain('2 Market Road');
+  });
+
+  it('the new default is shown first', async () => {
+    const shop = await open(Account);
+    tables.addresses = (f) => (f.update ? ok(null) : failed);
+    await shop.press('Set default');
+    expect(shop.html().indexOf('2 Market Road')).toBeLessThan(shop.html().indexOf('1 Test Lane'));
+  });
+
+  it('a delete that failed leaves the address on screen', async () => {
+    const shop = await open(Account);
+    tables.addresses = () => failed;
+    await shop.press('Delete');
+    expect(shop.html()).toContain('1 Test Lane');
   });
 });
 

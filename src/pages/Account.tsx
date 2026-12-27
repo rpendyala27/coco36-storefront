@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type * as React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Package, MapPin, User, LogOut, ChevronRight, Plus, Star, Pencil, Trash2 } from 'lucide-react';
@@ -53,6 +53,9 @@ export const Account = () => {
   const { user, profile, signOut, signingOut, refreshProfile, loading: authLoading } = useAuth();
   const navigate = useNavigate();
   const uid = user?.id;
+  /** Who is on the page now: a save that answers after another shopper took over must not touch it. */
+  const uidNow = useRef(uid);
+  uidNow.current = uid;
   /** Null until read, and after a read that failed. */
   const [orders, setOrders] = useState<OrderRow[] | null>(null);
   const [settlement, setSettlement] = useState<Record<string, SettlementCopy>>({});
@@ -97,12 +100,14 @@ export const Account = () => {
     setProfileBusy(true);
     setProfileError(null);
     const result = await updateOwnProfile({ name: profileName, phone: profilePhone });
+    if (uidNow.current !== uid) return;
     if ('error' in result) {
       setProfileError(result.error);
       setProfileBusy(false);
       return;
     }
     await refreshProfile();
+    if (uidNow.current !== uid) return;
     setProfileBusy(false);
     setEditingProfile(false);
   };
@@ -115,6 +120,7 @@ export const Account = () => {
     setBook('loading');
     setAdding(false);
     setEditing(null);
+    setBusy(false);
     setAddressError(null);
     cancelProfileEdit();
   });
@@ -192,6 +198,7 @@ export const Account = () => {
     setAddressError(null);
     try {
       const created = await addAddress(user.id, input);
+      if (uidNow.current !== uid) return;
       if (!created) {
         setAddressError(ADDRESS_SAVE_FAILED_MESSAGE);
         return;
@@ -201,9 +208,9 @@ export const Account = () => {
       refreshAddresses();
       setAdding(false);
     } catch {
-      setAddressError(ADDRESS_SAVE_FAILED_MESSAGE);
+      if (uidNow.current === uid) setAddressError(ADDRESS_SAVE_FAILED_MESSAGE);
     } finally {
-      setBusy(false);
+      if (uidNow.current === uid) setBusy(false);
     }
   };
 
@@ -214,6 +221,7 @@ export const Account = () => {
     try {
       // Edit = replace (new row + soft-delete old) so issued orders keep their address.
       const created = await replaceAddress(user.id, editing.id, { ...input, is_default: input.is_default ?? editing.is_default });
+      if (uidNow.current !== uid) return;
       if (!created) {
         setAddressError(ADDRESS_SAVE_FAILED_MESSAGE);
         return;
@@ -222,22 +230,27 @@ export const Account = () => {
       refreshAddresses();
       setEditing(null);
     } catch {
-      setAddressError(ADDRESS_SAVE_FAILED_MESSAGE);
+      if (uidNow.current === uid) setAddressError(ADDRESS_SAVE_FAILED_MESSAGE);
     } finally {
-      setBusy(false);
+      if (uidNow.current === uid) setBusy(false);
     }
   };
 
   const handleDelete = async (a: BookAddress) => {
     if (!user) return;
     if (!window.confirm('Remove this address from your book?')) return;
-    await softDeleteAddress(user.id, a.id);
+    const deleted = await softDeleteAddress(user.id, a.id);
+    if (uidNow.current !== uid) return;
+    // As with a save: on screen now, whatever the next read of the list does.
+    if (deleted) setAddresses((shown) => shown.filter((b) => b.id !== a.id));
     refreshAddresses();
   };
 
   const handleSetDefault = async (a: BookAddress) => {
     if (!user) return;
-    await setDefaultAddress(user.id, a.id);
+    const changed = await setDefaultAddress(user.id, a.id);
+    if (uidNow.current !== uid) return;
+    if (changed) setAddresses((shown) => withSavedAddress(shown, { ...a, is_default: true }));
     refreshAddresses();
   };
 

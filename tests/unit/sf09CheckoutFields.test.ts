@@ -23,7 +23,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 type Effect = { fn: () => unknown; deps?: unknown[]; ran?: unknown[]; pending: boolean };
 const hooks = vi.hoisted(() => ({ on: false, at: 0, slots: [] as unknown[] }));
-const book = vi.hoisted(() => ({ list: null as null | (() => Promise<unknown[]>), added: null as Record<string, unknown> | null }));
+const book = vi.hoisted(() => ({ list: null as null | (() => Promise<unknown[]>), added: null as Record<string, unknown> | null | Promise<unknown> }));
 const sent = vi.hoisted(() => ({ requests: [] as { url: string; method?: string; body?: string }[] }));
 
 vi.mock('react', async (original) => {
@@ -64,7 +64,7 @@ vi.mock('react-router-dom', async (original) => ({
 
 const VARIANT = '22222222-2222-4222-8222-222222222222';
 const HOME = { id: 'addr-1', label: 'Home', name: 'Asha Rao', line1: '1 Test Lane', line2: null, city: 'Test City', state: 'Test State', pincode: '500001', gstin: null, is_default: true, created_at: '2026-12-01T06:00:00Z' };
-const account = vi.hoisted(() => ({ signedIn: true, profile: null as Record<string, unknown> | null, returnWindowDays: 7 }));
+const account = vi.hoisted(() => ({ signedIn: true, uid: 'u1', profile: null as Record<string, unknown> | null, returnWindowDays: 7 }));
 
 vi.mock('../../src/context/CartContext', () => ({
   useCart: () => ({
@@ -76,7 +76,7 @@ vi.mock('../../src/context/CartContext', () => ({
 vi.mock('../../src/context/AuthContext', () => ({
   AuthPending: () => null,
   useAuth: () => ({
-    user: account.signedIn ? { id: 'u1', email: 'asha@example.test' } : null, profile: account.profile, loading: false,
+    user: account.signedIn ? { id: account.uid, email: 'asha@example.test' } : null, profile: account.profile, loading: false,
     passwordRecovery: false, authLinkError: null, clearAuthLinkError: () => {},
   }),
 }));
@@ -214,6 +214,7 @@ beforeEach(() => {
   sent.requests = [];
   Object.assign(book, { list: null, added: null });
   account.signedIn = true;
+  account.uid = 'u1';
   account.profile = null;
   account.returnWindowDays = 7;
   vi.stubGlobal('window', { Razorpay: class {}, setTimeout, clearTimeout });
@@ -664,6 +665,35 @@ describe('checkout when the address book cannot be read (SA-03)', () => {
     expect(words).toContain('1 Test Lane');
     expect(words).toContain(FAILED);
     expect(words).not.toContain("couldn't save");
+  });
+
+  it.each([['worked', saved], ['failed', null]])('a save that %s after another shopper took over changes nothing on their page', async (_name, answer) => {
+    let { tree } = await page();
+    button(tree, 'Add a new address').onClick!();
+    let finish!: (v: unknown) => void;
+    book.added = new Promise((resolve) => { finish = resolve; });
+    const open = elements((await page()).tree).find((e) => e.type === AddressForm);
+    const saving = (props(open!).onSubmit as (v: unknown) => Promise<void>)({});
+    await tick();
+    account.uid = 'u2';
+    book.list = async () => [{ ...HOME, id: 'addr-9', line1: '9 Hill View' }];
+    let { words } = await page();
+    // The first shopper's open form went with them.
+    expect(words).not.toContain('New address');
+    ({ tree } = await page());
+    button(tree, 'Add a new address').onClick!();
+    book.list = down;
+    finish(answer);
+    await saving;
+    ({ words } = await page());
+    expect(words).toContain('New address');
+    expect(words).not.toContain("couldn't save");
+    const form = elements(render()).find((e) => e.type === AddressForm);
+    expect(props(form!).busy).toBe(false);
+    (props(form!).onCancel as () => void)();
+    ({ words } = await page());
+    expect(words).not.toContain('2 Market Road');
+    expect(words).toMatch(/border-brand-leaf bg-brand-leaf\/5"[^>]*>(?:(?!<\/button>)[\s\S])*9 Hill View/);
   });
 
   it('a save that failed still says so and keeps the chosen address', async () => {
