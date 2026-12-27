@@ -266,6 +266,12 @@ describe.each([
     }
   });
 
+  it('Print has room for its focus ring above the number on a phone', async () => {
+    const print = button(await open(Page), 'Print / Save PDF');
+    // The ring reaches 4px out of the button; from `sm` up nothing sits below it.
+    expect(print).toMatch(/\bmy-1 sm:my-0\b/);
+  });
+
   it('has no text in the grey that is 2.6:1 on white', async () => {
     expect(await open(Page)).not.toContain('text-gray-400');
   });

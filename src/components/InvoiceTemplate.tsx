@@ -220,7 +220,7 @@ export function InvoicePrintButton() {
     <button
       type="button"
       onClick={() => window.print()}
-      className="btn-primary px-4 min-h-11 text-sm"
+      className="btn-primary px-4 min-h-11 my-1 sm:my-0 text-sm"
     >
       <Printer size={13} /> Print / Save PDF
     </button>
