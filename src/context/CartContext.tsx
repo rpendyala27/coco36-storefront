@@ -10,6 +10,7 @@ import { useStoreConfig } from '../lib/storeConfig';
 import { API_URL } from '../lib/supabase';
 import { readLiveVariants } from '../lib/livePrices';
 import { cartVariantIds, splitArchived } from '../lib/cartReconcile';
+import { addOpensDrawer } from '../lib/cartDialog';
 
 /** What the last add put in the cart. */
 export interface LastAdded {
@@ -30,7 +31,7 @@ interface CartContextType {
   closeCart: () => void;
   /**
    * Returns how many were added: fewer than asked when stock or the per-item limit stops it.
-   * Opens the drawer unless `open` is false.
+   * Opens the drawer unless `open` is false. On a phone the drawer stays shut and AddedBar shows `lastAdded`.
    */
   addItem: (product: Product, size: ProductSize, quantity?: number, opts?: { open?: boolean }) => number;
   /** Null until something is added, and after it is dismissed. */
@@ -194,7 +195,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
       });
       setLastAdded({ name: product.name, sizeLabel: size.label, quantity: addedQty, at: Date.now() });
     }
-    if (open) setIsOpen(true);
+    if (open && addOpensDrawer()) setIsOpen(true);
     return addedQty;
   }, []);
 
