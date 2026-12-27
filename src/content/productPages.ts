@@ -340,9 +340,7 @@ function darkMuscovado(p: Product): ProductPageCopy {
       {
         heading: 'Sizes',
         paragraphs: [
-          status
-            ? status
-            : 'Sizes and prices are listed on this page.',
+          status || 'Sizes and prices are listed on this page.',
         ],
       },
     ],
