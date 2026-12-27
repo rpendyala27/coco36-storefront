@@ -188,4 +188,18 @@ describe('browser refund parse', () => {
       latePayment: true,
     }]);
   });
+
+  it.each([
+    ['signed out', '', async () => json({ orders: [] })],
+    ['a 401', 't', async () => json({ error: 'Please sign in.' }, 401)],
+    ['a 503', 't', async () => json({ error: 'Try again.' }, 503)],
+    ['a dropped connection', 't', async () => { throw new TypeError('Failed to fetch'); }],
+    ['an answer without orders', 't', async () => json({})],
+  ])('%s is "unknown", not "no refund"', async (_case, token, fetchImpl) => {
+    expect(await fetchAccountRefunds([OWN], token, fetchImpl as typeof fetch)).toBeNull();
+  });
+
+  it('a read that finds no refund is an empty map', async () => {
+    expect(await fetchAccountRefunds([OWN], 't', (async () => json({ orders: [] })) as typeof fetch)).toEqual(new Map());
+  });
 });

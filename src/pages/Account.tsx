@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import type * as React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Package, MapPin, User, LogOut, ChevronRight, Plus, Star, Pencil, Trash2 } from 'lucide-react';
@@ -12,11 +12,14 @@ import { customerStatusLabel } from '../lib/orderHeadline';
 import { getOrderStatusMeta } from '../lib/order-status';
 import { loadOwnSettlementLines } from '../lib/accountSettlement';
 import type { SettlementCopy } from '../lib/refundCopy';
+import { LoadFailed } from '../components/LoadFailed';
 import { OrderStatusNotes } from '../components/OrderStatusNotes';
+import { REFUND_STATUS_FAILED } from '../content/accountCopy';
+import { useResetOnChange } from '../hooks/useResetOnChange';
 import { PHONE_INVALID_MESSAGE } from '../lib/phone';
 import { customerNameError, updateOwnProfile } from '../lib/profile';
 import {
-  listAddresses, addAddress, replaceAddress, softDeleteAddress, setDefaultAddress,
+  listAddresses, addAddress, replaceAddress, softDeleteAddress, setDefaultAddress, withSavedAddress,
   ADDRESS_SAVE_FAILED_MESSAGE,
   type BookAddress, type AddressInput,
 } from '../lib/addresses';
@@ -49,10 +52,16 @@ interface OrderRow {
 export const Account = () => {
   const { user, profile, signOut, signingOut, refreshProfile, loading: authLoading } = useAuth();
   const navigate = useNavigate();
-  const [orders, setOrders] = useState<OrderRow[]>([]);
+  const uid = user?.id;
+  /** Null until read, and after a read that failed. */
+  const [orders, setOrders] = useState<OrderRow[] | null>(null);
   const [settlement, setSettlement] = useState<Record<string, SettlementCopy>>({});
   const [addresses, setAddresses] = useState<BookAddress[]>([]);
   const [loading, setLoading] = useState(true);
+  const [ordersAttempt, setOrdersAttempt] = useState(0);
+  /** Until 'ready', `addresses` is not the whole book. */
+  const [book, setBook] = useState<'loading' | 'failed' | 'ready'>('loading');
+  const [bookAttempt, setBookAttempt] = useState(0);
 
   // Address-book edit state
   const [adding, setAdding]   = useState(false);
@@ -98,28 +107,45 @@ export const Account = () => {
     setEditingProfile(false);
   };
 
-  const uid = user?.id;
-  const refreshAddresses = useCallback(async () => {
-    if (!uid) return;
-    setAddresses(await listAddresses(uid));
-  }, [uid]);
+  useResetOnChange(String(uid), () => {
+    setOrders(null);
+    setSettlement({});
+    setLoading(true);
+    setAddresses([]);
+    setBook('loading');
+    setAdding(false);
+    setEditing(null);
+    setAddressError(null);
+    cancelProfileEdit();
+  });
+
+  const retryOrders = () => {
+    setLoading(true);
+    setOrdersAttempt((n) => n + 1);
+  };
+  /** Read the address book again. The list on screen stays until the answer. */
+  const refreshAddresses = () => setBookAttempt((n) => n + 1);
 
   useEffect(() => {
     if (authLoading) return;
-    if (!user) {
+    if (!uid) {
       navigate('/auth?redirect=/account', { replace: true });
       return;
     }
+    // A later run (another user, Retry) wins over a slower earlier one.
+    let cancelled = false;
     (async () => {
       const { data, error } = await supabase
         .from('orders')
         .select('id, order_number, status, total_paise, placed_at, payment_method, cancel_reason, order_items(id), invoice:invoices(id, status)')
-        .eq('customer_id', user.id)
+        .eq('customer_id', uid)
         .order('placed_at', { ascending: false })
         .limit(50);
 
-      if (!error && data) {
-        const rows = data.map((o: any) => ({
+      if (cancelled) return;
+      // After a failed read, orders already on screen stay.
+      if (!error) {
+        const rows = (data ?? []).map((o: any) => ({
           id:             o.id,
           order_number:   o.order_number,
           status:         o.status,
@@ -131,28 +157,27 @@ export const Account = () => {
           has_invoice:    currentInvoice(o.invoice) !== null,
         }));
         setOrders(rows);
-        const cancelled = rows.filter((o) => o.status === 'cancelled');
-        if (cancelled.length) {
-          try {
-            setSettlement(await loadOwnSettlementLines(supabase, cancelled.map((o) => ({
-              id: o.id,
-              cancelReason: o.cancel_reason,
-              totalPaise: o.total_paise,
-            }))));
-          } catch {
-            setSettlement({});
-          }
-        } else {
-          setSettlement({});
-        }
+        const lines = await loadOwnSettlementLines(supabase, rows
+          .filter((o) => o.status === 'cancelled')
+          .map((o) => ({ id: o.id, cancelReason: o.cancel_reason, totalPaise: o.total_paise })));
+        if (cancelled) return;
+        setSettlement(lines);
       }
-
-      // Saved address book: only this customer's live rows.
-      await refreshAddresses();
-
       setLoading(false);
-    })();
-  }, [authLoading, user, navigate]);
+    })().catch(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
+  }, [authLoading, uid, ordersAttempt, navigate]);
+
+  // Saved address book: only this customer's live rows.
+  useEffect(() => {
+    if (!uid) return;
+    let cancelled = false;
+    listAddresses(uid).then(
+      (rows) => { if (!cancelled) { setAddresses(rows); setBook('ready'); } },
+      () => { if (!cancelled) setBook((b) => (b === 'ready' ? b : 'failed')); },
+    );
+    return () => { cancelled = true; };
+  }, [uid, bookAttempt]);
 
   async function handleSignOut() {
     if (signingOut) return;
@@ -171,7 +196,9 @@ export const Account = () => {
         setAddressError(ADDRESS_SAVE_FAILED_MESSAGE);
         return;
       }
-      await refreshAddresses();
+      // Saved: on screen now, whatever the next read of the list does.
+      setAddresses((shown) => withSavedAddress(shown, created));
+      refreshAddresses();
       setAdding(false);
     } catch {
       setAddressError(ADDRESS_SAVE_FAILED_MESSAGE);
@@ -191,7 +218,8 @@ export const Account = () => {
         setAddressError(ADDRESS_SAVE_FAILED_MESSAGE);
         return;
       }
-      await refreshAddresses();
+      setAddresses((shown) => withSavedAddress(shown, created, editing.id));
+      refreshAddresses();
       setEditing(null);
     } catch {
       setAddressError(ADDRESS_SAVE_FAILED_MESSAGE);
@@ -204,17 +232,19 @@ export const Account = () => {
     if (!user) return;
     if (!window.confirm('Remove this address from your book?')) return;
     await softDeleteAddress(user.id, a.id);
-    await refreshAddresses();
+    refreshAddresses();
   };
 
   const handleSetDefault = async (a: BookAddress) => {
     if (!user) return;
     await setDefaultAddress(user.id, a.id);
-    await refreshAddresses();
+    refreshAddresses();
   };
 
   if (authLoading) return <AuthPending />;
   if (!user) return null;
+
+  const refundsUnknown = Object.values<SettlementCopy>(settlement).some((s) => s.refundsUnknown);
 
   return (
     <div className="bg-brand-paper min-h-screen pt-20 md:pt-24">
@@ -296,10 +326,19 @@ export const Account = () => {
 
         {/* ── Orders ───────────────────────────────────────────────────── */}
         <section>
-          <SectionHeader icon={<Package size={14} />} title="Orders" subtitle={`${orders.length} order${orders.length === 1 ? '' : 's'}`} />
+          <SectionHeader icon={<Package size={14} />} title="Orders" subtitle={orders ? `${orders.length} order${orders.length === 1 ? '' : 's'}` : undefined} />
           <div className="bg-white border border-brand-line rounded-xl overflow-hidden">
-            {loading ? (
-              <div className="p-10 text-center text-sm text-brand-muted">Loading orders…</div>
+            {refundsUnknown && (
+              <div className="p-4 border-b border-brand-line">
+                {loading
+                  ? <p className="text-sm text-brand-muted">Loading…</p>
+                  : <LoadFailed message={REFUND_STATUS_FAILED} onRetry={retryOrders} />}
+              </div>
+            )}
+            {!orders ? (
+              loading
+                ? <div className="p-10 text-center text-sm text-brand-muted">Loading orders…</div>
+                : <div className="p-6"><LoadFailed onRetry={retryOrders} /></div>
             ) : orders.length === 0 ? (
               <div className="p-10 text-center">
                 <p className="text-sm text-brand-muted mb-4">You haven't placed an order yet.</p>
@@ -392,7 +431,9 @@ export const Account = () => {
               </div>
             ) : (
               <>
-                {addresses.length === 0 ? (
+                {book === 'failed' && <LoadFailed onRetry={() => { setBook('loading'); refreshAddresses(); }} />}
+                {book === 'loading' && <p className="text-sm text-brand-muted">Loading…</p>}
+                {addresses.length === 0 ? book === 'ready' && (
                   <p className="text-sm text-brand-muted">
                     No saved addresses yet. Add one to speed up checkout.
                   </p>

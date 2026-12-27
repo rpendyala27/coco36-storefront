@@ -11,10 +11,11 @@ import { refreshStoreConfig, useStoreConfig, ORDERING_CLOSED_MESSAGE } from '../
 import { reportIssuesLabel } from '../content/policyLabels';
 import { availableFor, sellableQty, soldOutItems, stockNote } from '../lib/stock';
 import { trackBeginCheckout, trackPurchase } from '../lib/analytics';
-import { listAddresses, addAddress, ADDRESS_SAVE_FAILED_MESSAGE, type BookAddress, type AddressInput } from '../lib/addresses';
+import { listAddresses, addAddress, withSavedAddress, ADDRESS_SAVE_FAILED_MESSAGE, type BookAddress, type AddressInput } from '../lib/addresses';
 import { AddressForm } from '../components/AddressForm';
 import { FormField } from '../components/FormField';
 import { AddressSaveAlert } from '../components/AddressSaveAlert';
+import { LoadFailed } from '../components/LoadFailed';
 import { DeliveryAnswer } from '../components/CheckDelivery';
 import { checkDelivery, pinProblem, rememberPincode, type DeliveryCheck } from '../lib/delivery';
 import { fetchCodEnabled, refuseCodOrder, showCodPayment } from '../lib/codGate';
@@ -163,6 +164,10 @@ export const Checkout = () => {
 
   // ── Address book ──────────────────────────────────────────────────────────
   const [addresses, setAddresses]       = useState<BookAddress[]>([]);
+  // How the last read of the book went. An empty list means "no addresses" only when 'ready'.
+  const [book, setBook]                 = useState<'loading' | 'failed' | 'ready'>('loading');
+  const [bookAttempt, setBookAttempt]   = useState(0);
+  const noAddresses = book === 'ready' && addresses.length === 0;
   const [selectedShipId, setShipId]     = useState<string | null>(null);
   const [selectedBillId, setBillId]     = useState<string | null>(null);
   const [billSameAsShip, setBillSame]   = useState(true);
@@ -226,6 +231,7 @@ export const Checkout = () => {
   // previous account's address choices.
   useEffect(() => {
     setAddresses([]);
+    setBook('loading');
     setShipId(null);
     setBillId(null);
     if (!uid) { setForm(EMPTY_CHECKOUT_DRAFT); setDraftUid(null); return; }
@@ -286,19 +292,21 @@ export const Checkout = () => {
 
   // ── Load the address book ─────────────────────────────────────────────────
   // Only this customer's live rows (listAddresses filters by id). Preselect the default (or first)
-  // for shipping; billing defaults to "same as shipping".
+  // for shipping; billing defaults to "same as shipping". After a failed read the
+  // list on screen and the chosen address stay.
   useEffect(() => {
-    if (!user) return;
+    if (!uid) return;
     let active = true;
     (async () => {
-      const book = await listAddresses(user.id);
+      const rows = await listAddresses(uid);
       if (!active) return;
-      setAddresses(book);
-      const preferred = book.find((a) => a.is_default)?.id ?? book[0]?.id ?? null;
+      setAddresses(rows);
+      setBook('ready');
+      const preferred = rows.find((a) => a.is_default)?.id ?? rows[0]?.id ?? null;
       setShipId((prev) => prev ?? preferred);
-    })();
+    })().catch(() => { if (active) setBook('failed'); });
     return () => { active = false; };
-  }, [user]);
+  }, [uid, bookAttempt]);
 
   // Persist this account's contact + payment draft on every change.
   useEffect(() => {
@@ -347,7 +355,9 @@ export const Checkout = () => {
         setAddressError(ADDRESS_SAVE_FAILED_MESSAGE);
         return null;
       }
-      setAddresses(await listAddresses(user.id));
+      // Saved: on screen now, whatever the next read of the list does.
+      setAddresses((shown) => withSavedAddress(shown, created));
+      setBookAttempt((n) => n + 1);
       return created;
     } catch {
       setAddressError(ADDRESS_SAVE_FAILED_MESSAGE);
@@ -906,7 +916,14 @@ export const Checkout = () => {
                 Shipping Address
               </h2>
 
-              {addresses.length > 0 && !addingShip && (
+              {book === 'failed' && (
+                <div className="mb-3">
+                  <LoadFailed onRetry={() => { setBook('loading'); setBookAttempt((n) => n + 1); }} />
+                </div>
+              )}
+              {book === 'loading' && <p className="mb-3 text-sm text-brand-muted">Loading…</p>}
+
+              {!noAddresses && !addingShip && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
                   {addresses.map((a) => (
                     <AddressPickCard key={a.id} a={a} selected={selectedShipId === a.id} onSelect={() => setShipId(a.id)} />
@@ -925,16 +942,16 @@ export const Checkout = () => {
                 </div>
               )}
 
-              {(addingShip || addresses.length === 0) && (
+              {(addingShip || noAddresses) && (
                 <div className="border border-brand-line rounded-xl p-5 bg-brand-surface">
-                  <h3 className="text-sm font-bold mb-4">{addresses.length === 0 ? 'Add a shipping address' : 'New address'}</h3>
+                  <h3 className="text-sm font-bold mb-4">{noAddresses ? 'Add a shipping address' : 'New address'}</h3>
                   <AddressForm
                     defaultName={defaultName}
                     busy={busyAddr}
                     submitLabel="Save & use this address"
-                    showDefaultToggle={addresses.length > 0}
+                    showDefaultToggle={!noAddresses}
                     onSubmit={addShipAddress}
-                    onCancel={addresses.length > 0 ? () => { setAddingShip(false); setAddressError(null); } : undefined}
+                    onCancel={!noAddresses ? () => { setAddingShip(false); setAddressError(null); } : undefined}
                   />
                   <AddressSaveAlert message={addressError} />
                 </div>
@@ -962,7 +979,7 @@ export const Checkout = () => {
 
                 {!billSameAsShip && (
                   <>
-                    {addresses.length > 0 && !addingBill && (
+                    {!noAddresses && !addingBill && (
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
                         {addresses.map((a) => (
                           <AddressPickCard key={a.id} a={a} selected={selectedBillId === a.id} onSelect={() => setBillId(a.id)} showGstin />
@@ -970,7 +987,7 @@ export const Checkout = () => {
                         <AddNewCard onClick={() => setAddingBill(true)} />
                       </div>
                     )}
-                    {(addingBill || addresses.length === 0) && (
+                    {(addingBill || noAddresses) && (
                       <div className="border border-brand-line rounded-xl p-5 bg-brand-surface">
                         <h3 className="text-sm font-bold mb-4">New billing address</h3>
                         <AddressForm
@@ -979,7 +996,7 @@ export const Checkout = () => {
                           submitLabel="Save & use this address"
                           showDefaultToggle={false}
                           onSubmit={addBillAddress}
-                          onCancel={addresses.length > 0 ? () => { setAddingBill(false); setAddressError(null); } : undefined}
+                          onCancel={!noAddresses ? () => { setAddingBill(false); setAddressError(null); } : undefined}
                         />
                         <AddressSaveAlert message={addressError} />
                       </div>

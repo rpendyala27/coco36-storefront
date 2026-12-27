@@ -16,6 +16,7 @@ let customerRow: { name: string | null; phone: string | null } | null = null;
 let customerError: { message: string } | null = null;
 let insertResults: InsertResult[] = [];
 let addressRows: Array<{ id: string; is_default: boolean }> = [];
+let listError: { message: string } | null = null;
 const inserted: unknown[] = [];
 const customerOps: string[] = [];
 const addressOps: string[] = [];
@@ -52,7 +53,7 @@ vi.mock('../../src/lib/supabase', () => ({
           eq: () => ({
             is: () => ({
               order: () => ({
-                order: async () => ({ data: addressRows, error: null }),
+                order: async () => ({ data: listError ? null : addressRows, error: listError }),
               }),
             }),
           }),
@@ -83,7 +84,7 @@ vi.mock('../../src/lib/supabase', () => ({
   },
 }));
 
-const { addAddress, ADDRESS_SAVE_FAILED_MESSAGE } = await import('../../src/lib/addresses');
+const { addAddress, listAddresses, withSavedAddress, ADDRESS_SAVE_FAILED_MESSAGE } = await import('../../src/lib/addresses');
 const { AddressSaveAlert } = await import('../../src/components/AddressSaveAlert');
 
 const read = (rel: string) => readFileSync(path.resolve(__dirname, '../..', rel), 'utf8');
@@ -125,6 +126,7 @@ beforeEach(() => {
   customerError = null;
   insertResults = [];
   addressRows = [];
+  listError = null;
   inserted.length = 0;
   customerOps.length = 0;
   addressOps.length = 0;
@@ -196,6 +198,48 @@ describe('default address is cleared only after a successful save', () => {
       'insert',
       'update:{"customer_id":"user-1","neq:id":"addr-new"}',
     ]);
+  });
+});
+
+describe('an address list that cannot be read', () => {
+  beforeEach(() => {
+    listError = { message: 'made-up failure' };
+    insertResults = [{ data: { ...saved, id: 'addr-new' }, error: null }];
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('{}', { status: 200 }));
+  });
+
+  it('is an error, not an empty book', async () => {
+    await expect(listAddresses('user-1')).rejects.toThrow();
+    listError = null;
+    expect(await listAddresses('user-1')).toEqual([]);
+  });
+
+  it('does not make a new address the default on its own', async () => {
+    expect((await addAddress('user-1', input))?.id).toBe('addr-new');
+    expect(inserted[0]).toMatchObject({ is_default: false });
+    expect(addressOps).toEqual(['insert']);
+  });
+
+  it("the form's own tick still sets it, and the old default is cleared", async () => {
+    await addAddress('user-1', { ...input, is_default: true });
+    expect(inserted[0]).toMatchObject({ is_default: true });
+    expect(addressOps).toEqual(['insert', 'update:{"customer_id":"user-1","neq:id":"addr-new"}']);
+  });
+});
+
+describe('the saved row on the list already on screen', () => {
+  const row = (id: string, is_default = false) => ({ ...saved, id, is_default });
+  const shown = [row('a', true), row('b')];
+  const ids = (rows: { id: string; is_default: boolean }[]) => rows.map((r) => `${r.id}${r.is_default ? '*' : ''}`);
+
+  it('goes first among the others, after the default', () => {
+    expect(ids(withSavedAddress(shown, row('new')))).toEqual(['a*', 'new', 'b']);
+  });
+  it('as the new default, takes the mark from the old one', () => {
+    expect(ids(withSavedAddress(shown, row('new', true)))).toEqual(['new*', 'a', 'b']);
+  });
+  it('replaces the row it was edited from', () => {
+    expect(ids(withSavedAddress(shown, row('new'), 'b'))).toEqual(['a*', 'new']);
   });
 });
 

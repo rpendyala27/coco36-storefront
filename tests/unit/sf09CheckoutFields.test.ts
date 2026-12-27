@@ -23,6 +23,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 type Effect = { fn: () => unknown; deps?: unknown[]; ran?: unknown[]; pending: boolean };
 const hooks = vi.hoisted(() => ({ on: false, at: 0, slots: [] as unknown[] }));
+const book = vi.hoisted(() => ({ list: null as null | (() => Promise<unknown[]>), added: null as Record<string, unknown> | null }));
 const sent = vi.hoisted(() => ({ requests: [] as { url: string; method?: string; body?: string }[] }));
 
 vi.mock('react', async (original) => {
@@ -90,7 +91,8 @@ vi.mock('../../src/lib/storeConfig', async (original) => {
 });
 vi.mock('../../src/lib/addresses', async (original) => ({
   ...(await original<typeof import('../../src/lib/addresses')>()),
-  listAddresses: async () => [HOME],
+  listAddresses: async () => (book.list ? book.list() : [HOME]),
+  addAddress: async () => book.added,
 }));
 vi.mock('../../src/lib/delivery', async (original) => ({
   ...(await original<typeof import('../../src/lib/delivery')>()),
@@ -210,6 +212,7 @@ const posted = (path: string) => sent.requests.filter((r) => r.url === `https://
 beforeEach(() => {
   Object.assign(hooks, { on: false, at: 0, slots: [] });
   sent.requests = [];
+  Object.assign(book, { list: null, added: null });
   account.signedIn = true;
   account.profile = null;
   account.returnWindowDays = 7;
@@ -597,5 +600,80 @@ describe('sign-in and sign-up fields', () => {
     expect(inputFor(markup, 'Phone (optional)')).toMatchObject({ type: 'tel', autocomplete: 'tel' });
     expect(inputFor(markup, 'Email address')).toMatchObject({ type: 'email', autocomplete: 'email' });
     expect(inputFor(markup, 'Password')).toMatchObject({ type: 'password', autocomplete: 'new-password' });
+  });
+});
+
+describe('checkout when the address book cannot be read (SA-03)', () => {
+  const FAILED = "We couldn't load this. Try again.";
+  const down = async (): Promise<unknown[]> => { throw new Error('made-up failure'); };
+  const button = (tree: ReactElement | null, label: string) => {
+    const el = elements(tree).find((e) => (props(e).onClick || props(e).onRetry) && (html(e).includes(label)));
+    return props(el!) as { onClick?: () => void; onRetry?: () => void };
+  };
+  const page = async () => { const tree = await settle(); return { tree, words: html(tree).replace(/&#x27;/g, "'") }; };
+  const chosen = (words: string) => /border-brand-leaf bg-brand-leaf\/5"[^>]*>(?:(?!<\/button>)[\s\S])*1 Test Lane/.test(words);
+  const saved = { ...HOME, id: 'addr-2', label: 'Shop', line1: '2 Market Road', is_default: false };
+  const save = async () => {
+    const form = elements(await settle()).find((e) => e.type === AddressForm);
+    await (props(form!).onSubmit as (v: unknown) => Promise<void>)({});
+  };
+
+  it('says so with Retry, not "add an address", and the form is one press away', async () => {
+    book.list = down;
+    let { tree, words } = await page();
+    expect(words).toContain(FAILED);
+    expect(words).not.toContain('Add a shipping address');
+    button(tree, 'Add a new address').onClick!();
+    ({ words } = await page());
+    expect(words).toContain('New address');
+    expect(words).toContain('Set as my default address');
+  });
+
+  it('Retry reads again and picks the default address', async () => {
+    book.list = down;
+    let { tree, words } = await page();
+    book.list = null;
+    button(tree, 'Retry').onRetry!();
+    ({ words } = await page());
+    expect(words).not.toContain(FAILED);
+    expect(chosen(words)).toBe(true);
+  });
+
+  it('while the read is still going, it says it is loading and the form can be opened', async () => {
+    book.list = () => new Promise(() => {});
+    const { tree, words } = await page();
+    expect(words).toContain('Loading…');
+    expect(words).not.toContain('Add a shipping address');
+    expect(button(tree, 'Add a new address').onClick).toBeTypeOf('function');
+  });
+
+  it('no saved address still opens the form at once', async () => {
+    book.list = async () => [];
+    const { words } = await page();
+    expect(words).toContain('Add a shipping address');
+    expect(words).not.toContain(FAILED);
+  });
+
+  it('a save that worked is chosen and shown when the list cannot be read again, and the other address stays', async () => {
+    let { tree } = await page();
+    button(tree, 'Add a new address').onClick!();
+    Object.assign(book, { list: down, added: saved });
+    await save();
+    const { words } = await page();
+    expect(words).toMatch(/border-brand-leaf bg-brand-leaf\/5"[^>]*>(?:(?!<\/button>)[\s\S])*2 Market Road/);
+    expect(words).toContain('1 Test Lane');
+    expect(words).toContain(FAILED);
+    expect(words).not.toContain("couldn't save");
+  });
+
+  it('a save that failed still says so and keeps the chosen address', async () => {
+    const { tree } = await page();
+    button(tree, 'Add a new address').onClick!();
+    await save();
+    const { words } = await page();
+    expect(words).toContain("We couldn't save this address. Please try again.");
+    const form = elements(render()).find((e) => e.type === AddressForm);
+    (props(form!).onCancel as () => void)();
+    expect(chosen((await page()).words)).toBe(true);
   });
 });

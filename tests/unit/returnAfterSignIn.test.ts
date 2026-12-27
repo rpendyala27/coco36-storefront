@@ -107,6 +107,8 @@ let signUpUrls: URL[];
 /** The provider's own profile reads (the customers-row sync reads other columns). */
 let profileReads: number;
 let readProfile: (n: number) => Response;
+/** Order reads by the page on screen. */
+let orderReads: number;
 let close: (() => void) | null;
 
 const memoryStorage = (map: Map<string, string>) => ({
@@ -129,6 +131,7 @@ beforeEach(() => {
   userAnswer = async () => json(200, session(3600).user);
   signUpUrls = [];
   profileReads = 0;
+  orderReads = 0;
   readProfile = () => json(200, [ASHA]);
   const localStorage = memoryStorage(store);
   const sessionStorage = memoryStorage(new Map());
@@ -150,6 +153,7 @@ beforeEach(() => {
     if (url.pathname === '/rest/v1/customers' && url.searchParams.get('select')?.includes('type')) {
       return readProfile(++profileReads);
     }
+    if (url.pathname === '/rest/v1/orders') orderReads += 1;
     return json(200, []);
   });
   vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -432,5 +436,46 @@ describe('a profile read that fails', () => {
     await shop.wait(1_000);
     expect(shop.auth().user?.id).toBe('u2');
     expect(shop.auth().profile).toBeNull();
+  });
+});
+
+describe('the user object (SA-03)', () => {
+  /** On an order page, signed in as u1. */
+  async function onOrderPage() {
+    storeSession(3600);
+    const shop = await open(ORDER);
+    await shop.wait(1_000);
+    expect(shop.auth().user?.id).toBe('u1');
+    expect(orderReads).toBe(1);
+    return shop;
+  }
+
+  it('stays the same through an auth event for the same shopper, and the page does not read again', async () => {
+    const shop = await onOrderPage();
+    const before = shop.auth().user;
+    await shop.supabase.auth.refreshSession();
+    await shop.wait(1_000);
+    expect(shop.auth().user).toBe(before);
+    expect(orderReads).toBe(1);
+  });
+
+  it('is the new one after a change to the account, still without a second read', async () => {
+    const shop = await onOrderPage();
+    readProfile = () => json(200, [{ ...ASHA, name: 'Asha Rao', email: 'new@example.test' }]);
+    userAnswer = async () => json(200, { ...session(3600).user, email: 'new@example.test' });
+    await shop.supabase.auth.updateUser({ email: 'new@example.test' });
+    await shop.wait(1_000);
+    expect(shop.auth().user?.email).toBe('new@example.test');
+    expect(shop.auth().profile?.name).toBe('Asha Rao');
+    expect(orderReads).toBe(1);
+  });
+
+  it('is replaced by another shopper, and the page reads for them', async () => {
+    const shop = await onOrderPage();
+    token = async () => json(200, session(3600, 'u2'));
+    await shop.supabase.auth.signInWithPassword({ email: 'ravi@example.test', password: 'made-up-Passw0rd' });
+    await shop.wait(1_000);
+    expect(shop.auth().user?.id).toBe('u2');
+    expect(orderReads).toBe(2);
   });
 });

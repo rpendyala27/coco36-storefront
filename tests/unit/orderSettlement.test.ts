@@ -213,7 +213,27 @@ describe('account settlement read', () => {
       [{ id: ORDER, cancelReason: 'Changed my mind', totalPaise: 100 }],
       async () => { throw new Error('down'); },
     );
-    expect(lines[ORDER]).toEqual({ reason: CANCEL_REASON_BY_YOU, refunds: [] });
+    expect(lines[ORDER]).toEqual({ reason: CANCEL_REASON_BY_YOU, refunds: [], refundsUnknown: true });
+  });
+
+  it.each([
+    ['throws', async () => { throw new Error('down'); }],
+    ['could not be read', async () => null],
+  ])('a late-paid order whose refund read %s does not say the refund will be reviewed', async (_case, refundsFor) => {
+    const client = {
+      from: () => ({
+        select: () => ({
+          eq: (_column: string, type: string) => ({
+            in: async () => ({ data: type === 'payment_after_cancel' ? [{ order_id: ORDER }] : [], error: null }),
+          }),
+        }),
+      }),
+    };
+    const lines = await loadSettlementLines(client, [{ id: ORDER, cancelReason: null, totalPaise: 315400 }], refundsFor);
+    expect(lines[ORDER]).toEqual({ reason: null, refunds: [], refundsUnknown: true });
+    // The same order, read and found to have no refund row yet, still says it.
+    const read = await loadSettlementLines(client, [{ id: ORDER, cancelReason: null, totalPaise: 315400 }], async () => new Map());
+    expect(read[ORDER]).toEqual({ reason: null, refunds: [refundProcessingMessage('₹3,154')] });
   });
 });
 

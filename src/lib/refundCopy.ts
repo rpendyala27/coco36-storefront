@@ -154,6 +154,8 @@ export interface SettlementInput {
   cancelReason?: string | null;
   reasonCode?: string | null;
   refunds?: CustomerRefund[];
+  /** The refund read failed, so no sentence about a refund can be trusted. */
+  refundsUnknown?: boolean;
   /** orders.total_paise, used only when the payment arrived and no refund row exists yet. */
   totalPaise?: number | null;
   paymentAfterCancel?: boolean;
@@ -162,10 +164,13 @@ export interface SettlementInput {
 export interface SettlementCopy {
   reason: string | null;
   refunds: string[];
+  /** The refund read failed: the page says so in place of the refund line. */
+  refundsUnknown?: true;
 }
 
 /** A small cancel reason, then at most one refund line per status. */
 export function settlementCopy(input: SettlementInput): SettlementCopy {
+  if (input.refundsUnknown) return { reason: cancelReasonPlain(input), refunds: [], refundsUnknown: true };
   const refunds = refundStatusLines(input.refunds ?? []);
   const total = input.totalPaise ?? 0;
   if (input.paymentAfterCancel && refunds.length === 0 && total > 0) {
