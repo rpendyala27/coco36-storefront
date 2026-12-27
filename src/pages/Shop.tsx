@@ -670,7 +670,7 @@ export const Shop = () => {
                 {[...tagSlugs].map((s) => <Chip key={s} label={tagLabel(s)} onRemove={() => toggleTag(s)} />)}
               </div>
               <div className="flex items-center gap-4 flex-shrink-0">
-                <span className="eyebrow whitespace-nowrap">{filtered.length} of {PRODUCTS.length}</span>
+                {!gridLoading && <span className="eyebrow whitespace-nowrap">{filtered.length} of {PRODUCTS.length}</span>}
                 <div className="relative">
                   <button onClick={() => setSortOpen(!sortOpen)} className="flex items-center gap-2 px-4 py-2 border border-brand-line rounded-full text-[13px] font-medium hover:border-brand-forest transition-all">
                     Sort · {SORT_LABELS[sortKey]} <ChevronDown size={13} className={sortOpen ? 'rotate-180' : ''} />

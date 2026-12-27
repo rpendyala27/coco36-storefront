@@ -226,6 +226,7 @@ describe('/shop', () => {
     expect(page.html()).toContain('skeleton');
     expect(page.html()).not.toContain(FAILED);
     expect(page.html()).not.toContain(OPENS_SOON);
+    expect(page.html()).not.toContain('0 of 0');
     again.answer(ok([VANILLA]));
     await page.settle();
     expect(page.html()).toContain('Test Vanilla Beans');
