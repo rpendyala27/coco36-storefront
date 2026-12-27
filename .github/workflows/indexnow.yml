@@ -1,11 +1,16 @@
 name: IndexNow
 
-# After Vercel marks a Production deployment successful, or when someone runs
-# this workflow by hand from main. Preview deployments skip the job.
+# Two jobs. When Vercel marks a Production deployment successful, after-deploy
+# starts this same workflow on main and does nothing else: the production route
+# accepts only a token from refs/heads/main, and a deployment run may have no
+# ref. ping runs for that start, or when someone runs the workflow by hand from
+# main. Preview deployments skip both.
 # The key stays in the Vercel Production env; this workflow never sees it.
 # The last successful sitemap snapshot is an Actions artifact (indexnow-state).
 # That uses the built-in GITHUB_TOKEN. Rohan does not create a secret for it.
-# IndexNow errors are warnings. They do not fail the Vercel build.
+# A run is red only when a person must act: the key is not set on Vercel, the
+# route refused this caller, or IndexNow answered 400, 403 or 422. Everything
+# that heals by itself is a warning. Neither touches the Vercel deployment.
 
 on:
   deployment_status:
@@ -18,22 +23,33 @@ on:
 
 permissions:
   id-token: write
-  contents: read
-  actions: write
+  actions: read
 
 jobs:
-  ping:
+  after-deploy:
     if: >-
-      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
-      (github.event_name == 'deployment_status' &&
-       github.event.deployment_status.state == 'success' &&
-       github.event.deployment.environment == 'Production')
+      github.event_name == 'deployment_status' &&
+      github.event.deployment_status.state == 'success' &&
+      github.event.deployment.environment == 'Production'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Start the ping on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run indexnow.yml --repo "$GITHUB_REPOSITORY" --ref main
+
+  ping:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - name: Ask production to submit changed sitemap URLs
         env:
           INDEXNOW_FULL: ${{ inputs.full }}
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           set +e
           mkdir -p .indexnow/upload
@@ -153,6 +169,23 @@ jobs:
                   echo "::warning::IndexNow did not succeed (HTTP ${status:-none}). Stored state was not updated. The Vercel build is unaffected."
                 fi
                 rm -f "$hdr" "$body"
+                # Red only when a person must act.
+                case "$reason" in
+                  unset-key)
+                    echo "::error::IndexNow: unset-key. INDEXNOW_KEY is missing or not valid in the storefront's Vercel Production settings."
+                    exit 1
+                    ;;
+                  unauthorized|not-production)
+                    echo "::error::IndexNow: ${reason}. The production route refused this workflow. See authorizeSubmit in server/indexnow.ts."
+                    exit 1
+                    ;;
+                esac
+                case "$status" in
+                  400|403|422)
+                    echo "::error::IndexNow answered HTTP ${status}. 400 is a bad request, 403 a refused key file, 422 URLs that do not match the host or key."
+                    exit 1
+                    ;;
+                esac
                 exit 0
                 ;;
             esac

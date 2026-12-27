@@ -3,6 +3,7 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
 import { defineConfig } from 'vite';
+import { missingBuildEnv } from './scripts/buildEnv';
 import { removeSourceMaps, sentryViteSettings } from './scripts/sentryViteOptions';
 
 // No `define` of server secrets: anything defined here is inlined into the
@@ -11,7 +12,14 @@ import { removeSourceMaps, sentryViteSettings } from './scripts/sentryViteOption
 // scripts/check-bundle-secrets.mjs enforces this after every build.
 // __SENTRY_RELEASE__ and __SENTRY_ENVIRONMENT__ are the commit SHA and
 // VERCEL_ENV. They are not secrets. SENTRY_AUTH_TOKEN is never defined here.
-export default defineConfig(() => {
+export default defineConfig(({ command }) => {
+  // Production deploys only: CI, previews and local builds may lack these.
+  if (command === 'build' && process.env.VERCEL_ENV === 'production') {
+    const missing = missingBuildEnv(process.env);
+    if (missing.length > 0) {
+      throw new Error(`Production build stopped. Not set on Vercel: ${missing.join(', ')}`);
+    }
+  }
   const sentry = sentryViteSettings(process.env);
   return {
     define: {

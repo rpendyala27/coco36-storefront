@@ -1,4 +1,4 @@
-import { SITE_ORIGIN } from '../seo/site';
+import { SITE_ORIGIN } from '../seo/site.js';
 
 /**
  * The only page address analytics may see: origin, cleaned path, and the query

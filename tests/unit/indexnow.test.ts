@@ -1,6 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { generateKeyPairSync, createSign, type KeyObject } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import keyHandler from '../../api/indexnow-key';
@@ -493,4 +494,120 @@ describe('routes that must stay as they are', () => {
     expect(workflow).toContain('exit 0');
     expect(workflow).not.toContain('npm run build');
   });
+});
+
+describe('the ping workflow', () => {
+  const workflow = readFileSync(path.join(ROOT, '.github/workflows/indexnow.yml'), 'utf8').replace(/\r\n/g, '\n');
+  const jobsAt = workflow.indexOf('\njobs:\n');
+  const pingAt = workflow.indexOf('\n  ping:\n');
+  const afterDeploy = workflow.slice(workflow.indexOf('\n  after-deploy:\n', jobsAt), pingAt);
+  const ping = workflow.slice(pingAt);
+
+  it('gives the ping step the built-in token', () => {
+    expect(ping).toContain('GITHUB_TOKEN: ${{ github.token }}');
+    expect(workflow).not.toContain('secrets.');
+  });
+
+  it('gives each job only the rights it uses', () => {
+    const rights = (text: string) => [...text.matchAll(/^ +(id-token|contents|actions): (\w+)$/gm)].map((m) => `${m[1]}: ${m[2]}`);
+    expect(rights(workflow.slice(0, jobsAt))).toEqual(['id-token: write', 'actions: read']);
+    expect(rights(afterDeploy)).toEqual(['actions: write']);
+    expect(rights(ping)).toEqual([]);
+  });
+
+  it('a production deploy only starts this workflow on main', () => {
+    expect(afterDeploy).toContain("github.event_name == 'deployment_status'");
+    expect(afterDeploy).toContain("github.event.deployment_status.state == 'success'");
+    expect(afterDeploy).toContain("github.event.deployment.environment == 'Production'");
+    expect(afterDeploy).toContain('GH_TOKEN: ${{ github.token }}');
+    expect(afterDeploy).toContain('gh workflow run indexnow.yml --repo "$GITHUB_REPOSITORY" --ref main');
+    expect(afterDeploy).not.toContain('coco36.com/api');
+  });
+
+  it('pings on workflow_dispatch from main only', () => {
+    const condition = ping.slice(ping.indexOf('    if:'), ping.indexOf('    runs-on:'));
+    expect(condition.trim()).toBe("if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'");
+  });
+
+  // The step itself, run in bash. curl and sleep are stand-ins: no network.
+  // Without jq (Windows) these cases skip. On CI they always run.
+  const canRun = Boolean(process.env.CI) || spawnSync('bash', ['-c', 'command -v jq']).status === 0;
+
+  function runPing(answer: { code: string; type: string; body: string }) {
+    const dir = mkdtempSync(path.join(tmpdir(), 'indexnow-'));
+    try {
+      const stub = (name: string, text: string) => {
+        writeFileSync(path.join(dir, name), text);
+        chmodSync(path.join(dir, name), 0o755);
+      };
+      stub('sleep', '#!/bin/bash\nexit 0\n');
+      stub('curl', [
+        '#!/bin/bash',
+        'out=/dev/null; hdr=/dev/null; url="${@: -1}"',
+        'while [ $# -gt 0 ]; do case "$1" in -o) out="$2"; shift;; -D) hdr="$2"; shift;; esac; shift; done',
+        'case "$url" in',
+        '  */sitemap.xml) printf 200;;',
+        '  *audience=*) echo \'{"value":"made-up"}\';;',
+        '  *artifacts*) echo \'{"artifacts":[]}\' > "$out"; printf 200;;',
+        '  */api/indexnow-submit) echo post >> posts; printf "content-type: %s\\r\\n" "$ANSWER_TYPE" > "$hdr"; printf "%s" "$ANSWER_BODY" > "$out"; printf "%s" "$ANSWER_CODE";;',
+        '  *) echo "unexpected $url" >&2; exit 99;;',
+        'esac',
+        '',
+      ].join('\n'));
+      const script = ping.slice(ping.indexOf('        run: |\n') + '        run: |\n'.length, ping.indexOf('\n      - name: Store the sitemap snapshot'));
+      writeFileSync(path.join(dir, 'step.sh'), `PATH="$PWD:$PATH"\n${script.replace(/^ {10}/gm, '')}\n`);
+      const run = spawnSync('bash', ['-e', 'step.sh'], {
+        cwd: dir,
+        encoding: 'utf8',
+        env: {
+          ...process.env,
+          ACTIONS_ID_TOKEN_REQUEST_URL: 'https://oidc.example.test/?x=1',
+          ACTIONS_ID_TOKEN_REQUEST_TOKEN: 'made-up',
+          GITHUB_TOKEN: 'made-up',
+          GITHUB_REPOSITORY: 'example/repo',
+          INDEXNOW_FULL: 'false',
+          ANSWER_CODE: answer.code,
+          ANSWER_TYPE: answer.type,
+          ANSWER_BODY: answer.body,
+        },
+      });
+      return { status: run.status, output: run.stdout + run.stderr, posts: readFileSync(path.join(dir, 'posts'), 'utf8').trim().split('\n').length };
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+
+  const json = (code: string, reason: string, status: number | null, over = {}) =>
+    ({ code, type: 'application/json; charset=utf-8', body: JSON.stringify({ pinged: false, reason, status, count: 0, ...over }) });
+  const nextState = { submittedAt: '2026-12-27T00:00:00.000Z', entries: [] };
+
+  it.skipIf(!canRun).each([
+    ['unset-key', json('404', 'unset-key', null)],
+    ['unauthorized', json('401', 'unauthorized', null)],
+    ['not-production', json('404', 'not-production', null)],
+    ['IndexNow 400', json('200', 'error', 400)],
+    ['IndexNow 403', json('200', 'error', 403)],
+    ['IndexNow 422', json('200', 'error', 422)],
+  ])('%s is red', (name, answer) => {
+    const run = runPing(answer);
+    expect(run.output).toContain('::error::');
+    expect(run.output).toContain(name.replace('IndexNow ', 'HTTP '));
+    expect(run.status).toBe(1);
+    expect(run.posts).toBe(1);
+  }, 60_000);
+
+  it.skipIf(!canRun).each([
+    ['unchanged', json('200', 'unchanged', null)],
+    ['IndexNow 200', json('200', 'submitted', 200, { pinged: true, nextState })],
+    ['IndexNow 202', json('200', 'submitted', 202, { pinged: true, nextState })],
+    ['IndexNow 429', json('200', 'error', 429)],
+    ['IndexNow 500', json('200', 'error', 500)],
+    ['network error', json('200', 'error', null)],
+    ['no answer', { code: '000', type: 'text/html', body: '' }],
+  ])('%s stays green', (name, answer) => {
+    const run = runPing(answer);
+    expect(run.output).not.toContain('::error::');
+    expect(run.status).toBe(0);
+    expect(run.posts).toBe(name === 'no answer' ? 6 : 1);
+  }, 60_000);
 });
