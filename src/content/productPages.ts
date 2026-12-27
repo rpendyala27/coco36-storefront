@@ -121,7 +121,7 @@ function heritage(p: Product): ProductPageCopy {
       : 'Ships across India.';
   const whenBack = sizes.some((s) => s.inStock)
     ? 'You can order it from this page. Shipping times and fees are on the [shipping](/shipping) page.'
-    : 'This page shows the live price and when it can be ordered again.';
+    : 'This page shows the live price.';
   const orderLine = sizes.some((s) => s.inStock)
     ? 'You can order it from this page and we ship across India.'
     : 'When it is back in stock, you can order it from this page and we ship across India.';
