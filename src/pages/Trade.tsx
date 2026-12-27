@@ -138,7 +138,7 @@ export const Trade = () => {
             Bulk pricing, supplier papers and consistent lots for kitchens, cafés, bakeries and brands.
           </p>
           <a href="#enquire" className="btn-primary !px-8 !py-4">
-            Request trade pricing <ArrowRight size={14} aria-hidden />
+            Request trade pricing <ArrowRight size={14} />
           </a>
         </div>
       </section>
@@ -165,7 +165,7 @@ export const Trade = () => {
                 className={look.card}
               >
                 <div className={look.icon}>
-                  <v.icon size={20} strokeWidth={1.5} aria-hidden />
+                  <v.icon size={20} strokeWidth={1.5} />
                 </div>
                 <h3 className={`${look.h3} mb-2`}>{v.title}</h3>
                 <p className={look.body}>{v.description}</p>
@@ -210,7 +210,7 @@ export const Trade = () => {
           {submitted ? (
             <EnquirySent className="max-w-2xl py-8">
               <div className={look.sentMark}>
-                <Check size={28} strokeWidth={2} aria-hidden />
+                <Check size={28} strokeWidth={2} />
               </div>
               <h2 className={`${look.h2OnForest} mb-4`}>Enquiry received.</h2>
               <p className={look.ledeOnForest}>
@@ -262,7 +262,7 @@ export const Trade = () => {
                   disabled={submitting}
                   className="w-full py-4 rounded-full bg-white text-brand-forest font-semibold flex items-center justify-center gap-2 hover:bg-brand-band transition-colors disabled:opacity-50"
                 >
-                  {submitting ? 'Sending…' : <>Send trade enquiry <Send size={14} aria-hidden /></>}
+                  {submitting ? 'Sending…' : <>Send trade enquiry <Send size={14} /></>}
                 </button>
                 <EnquiryPrivacyLine onDark />
               </form>

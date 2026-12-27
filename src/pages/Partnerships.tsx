@@ -129,7 +129,7 @@ export const Partnerships = () => {
             href="#discuss"
             className="btn-primary !px-8 !py-4"
           >
-            Discuss a project <ArrowRight size={14} aria-hidden />
+            Discuss a project <ArrowRight size={14} />
           </a>
         </div>
       </section>
@@ -156,7 +156,7 @@ export const Partnerships = () => {
                 className={look.card}
               >
                 <div className={look.icon}>
-                  <o.icon size={20} strokeWidth={1.5} aria-hidden />
+                  <o.icon size={20} strokeWidth={1.5} />
                 </div>
                 <h3 className={`${look.h3} mb-2`}>{o.title}</h3>
                 <p className={look.body}>{o.description}</p>
@@ -185,7 +185,7 @@ export const Partnerships = () => {
                 className={look.card}
               >
                 <div className={look.icon}>
-                  <ind.icon size={20} strokeWidth={1.5} aria-hidden />
+                  <ind.icon size={20} strokeWidth={1.5} />
                 </div>
                 <h3 className={`${look.h3} mb-2`}>{ind.title}</h3>
                 <p className="eyebrow">{ind.stat}</p>
@@ -240,13 +240,15 @@ export const Partnerships = () => {
         </div>
       </section>
 
-      {/* CONTACT FORM */}
-      <section id="discuss" className={`${look.section} scroll-mt-20 bg-brand-forest text-brand-paper`}>
+      {/* CONTACT FORM. The last band of the page, and the footer under it is forest too.
+          The footer starts 32px lower (`mt-8` in App.tsx), which between two forest bands
+          shows as a white stripe; so this band reaches the footer and ends in a hairline. */}
+      <section id="discuss" className={`${look.section} scroll-mt-20 -mb-8 bg-brand-forest text-brand-paper border-b border-brand-paper/15`}>
         <div className={look.container}>
           {submitted ? (
             <EnquirySent className="max-w-2xl py-8">
               <div className={look.sentMark}>
-                <Check size={28} strokeWidth={2} aria-hidden />
+                <Check size={28} strokeWidth={2} />
               </div>
               <h2 className={`${look.h2OnForest} mb-4`}>Brief received.</h2>
               <p className={look.ledeOnForest}>
@@ -291,7 +293,7 @@ export const Partnerships = () => {
                   disabled={submitting}
                   className="w-full py-4 rounded-full bg-white text-brand-forest font-semibold flex items-center justify-center gap-2 hover:bg-brand-band transition-colors disabled:opacity-50"
                 >
-                  {submitting ? 'Sending…' : <>Submit brief <Send size={14} aria-hidden /></>}
+                  {submitting ? 'Sending…' : <>Submit brief <Send size={14} /></>}
                 </button>
                 <EnquiryPrivacyLine onDark />
               </form>

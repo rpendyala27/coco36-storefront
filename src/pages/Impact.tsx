@@ -86,7 +86,7 @@ export const Impact = () => {
                 className={look.card}
               >
                 <div className={look.icon}>
-                  <c.icon size={20} strokeWidth={1.5} aria-hidden />
+                  <c.icon size={20} strokeWidth={1.5} />
                 </div>
                 <h3 className={`${look.h3} mb-2`}>{c.title}</h3>
                 <p className={look.body}>
@@ -130,7 +130,7 @@ export const Impact = () => {
           <h2 className={`${look.h2} mb-6`}>See it for yourself.</h2>
           <div className="flex flex-wrap items-center gap-4">
             <Link to="/36-steps" className="btn-primary !px-8 !py-4">
-              <Network size={15} aria-hidden /> Read about our 36 steps
+              <Network size={15} /> Read about our 36 steps
             </Link>
             <Link to="/" className="inline-flex items-center gap-2 text-sm font-medium text-brand-forest border border-brand-line rounded-full px-7 py-4 hover:border-brand-forest transition-colors">
               Shop ingredients <ArrowRight size={14} />
