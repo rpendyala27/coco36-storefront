@@ -153,11 +153,11 @@ describe('Retry', () => {
     expect(status()[0].textContent).toBe('');
   });
 
-  it('leaves the search box alone when focus never left it, as with voice control', () => {
-    const box = inside(main, 'input');
-    show(main, () => box.focus(), box)();
-    expect(page.activeElement).toBe(box);
-    expect(status()[0].textContent).toBe('');
+  it('leaves a field its focus, and still says loading, when the press never took focus from it', () => {
+    const field = inside(main, 'input'); // a screen reader's own cursor, or voice control
+    show(main, () => {}, field)();
+    expect(page.activeElement).toBe(field);
+    expect(status()[0].textContent).toBe('Loading…');
   });
 
   it('works when the click gave the button no focus, as in Safari', () => {

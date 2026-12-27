@@ -46,12 +46,13 @@ export function LoadFailed({ onRetry, message = LOAD_FAILED }: { onRetry: () => 
 
   const retry = (e: MouseEvent<HTMLButtonElement>) => {
     const button = e.currentTarget;
+    const before = document.activeElement;
     onRetry();
-    // Focus is on the button, or on nothing in Safari. Anywhere else it is safe:
-    // search puts it back in its box and says "Loading…" itself.
     const focused = document.activeElement;
-    if (focused !== button && focused !== document.body) return;
-    focusPlace(button);
+    // Search puts focus back in its box and says "Loading…" itself.
+    if (focused !== before) return;
+    // On the button, or on nothing in Safari. A field that kept its focus keeps it.
+    if (focused === button || focused === document.body) focusPlace(button);
     sayLoading();
   };
 
