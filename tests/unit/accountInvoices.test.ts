@@ -289,7 +289,7 @@ describe('credit notes follow the invoice they name', () => {
 describe('invoice columns', () => {
   // Admin P25r: a signed-in customer may read named columns only. `*` or
   // cancelled_by is "permission denied", and the whole page read fails.
-  const READABLE = ['id', 'order_id', 'invoice_number', 'gst_breakup', 'issued_at', 'status', 'cancel_reason', 'cancelled_at', 'buyer_name', 'buyer_gstin', 'buyer_state', 'buyer_state_code'];
+  const READABLE = ['id', 'order_id', 'invoice_number', 'gst_breakup', 'issued_at', 'status', 'is_test', 'cancel_reason', 'cancelled_at', 'buyer_name', 'buyer_gstin', 'buyer_state', 'buyer_state_code'];
   const root = path.resolve(__dirname, '../..');
   const sources = ['src', 'api', 'server'].flatMap((dir) =>
     readdirSync(path.join(root, dir), { recursive: true, encoding: 'utf8' })
@@ -386,5 +386,36 @@ describe('payment line on the tax invoice (A7a)', () => {
     setOrder([OLD]);
     await open(AccountInvoice);
     expect(pay.asked).toEqual([]);
+  });
+});
+
+describe('test invoice banner (SA-23)', () => {
+  const BANNER = 'TEST INVOICE: not a GST document';
+  const bannerTag = (page: string, text: string) => new RegExp(`<p class="([^"]*)">${text}</p>`).exec(page);
+
+  it('starts the sheet of a test invoice, once, and prints', async () => {
+    setOrder([invoice('INV-1', 'issued', { is_test: true })]);
+    const page = await open(AccountInvoice);
+    expect(page.split(BANNER)).toHaveLength(2);
+    expect(page.indexOf(BANNER)).toBeLessThan(page.indexOf('Tax Invoice'));
+    const banner = bannerTag(page, BANNER);
+    expect(banner?.[1]).toBeTruthy();
+    expect(banner?.[1]).not.toContain('print:hidden');
+    // The first thing on the sheet.
+    expect(page.slice(0, banner?.index)).toMatch(/<div class="bg-white p-10 [^"]*">$/);
+
+    // It looks like the credit note's.
+    db.notes = [note('cn1', 'CN-1', 'INV-1')];
+    setOrder([invoice('INV-1', 'issued', { buyer_name: 'Frozen Traders', buyer_gstin: FROZEN_GSTIN })]);
+    expect(banner?.[1]).toBe(bannerTag(await open(AccountCreditNote), 'TEST CREDIT NOTE: not a GST document')?.[1]);
+  });
+
+  it('is not on a live invoice, nor on one that does not say', async () => {
+    for (const extra of [{ is_test: false }, {}]) {
+      setOrder([invoice('INV-1', 'issued', extra)]);
+      const page = await open(AccountInvoice);
+      expect(page).toContain('Tax Invoice');
+      expect(page).not.toContain('TEST INVOICE');
+    }
   });
 });

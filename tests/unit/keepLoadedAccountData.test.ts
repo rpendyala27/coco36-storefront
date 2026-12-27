@@ -83,7 +83,7 @@ vi.mock('../../src/lib/supabase', () => {
     isSupabaseConfigured: true,
     supabase: {
       from,
-      rpc: async () => ({ data: { legal_name: 'COCO36 Foods', gstin: '37AAAAA0000A1Z5', address_line1: '12 Harbour Road' }, error: null }),
+      rpc: async () => ({ data: { legal_name: 'COCO36 Foods', gstin: '37AAAAA0000A1Z5', address_line1: '12 Harbour Road', city: 'Test City', state: 'Test State', pincode: '500001' }, error: null }),
       auth: { getSession: async () => ({ data: { session: { access_token: 'made-up' } } }) },
     },
   };

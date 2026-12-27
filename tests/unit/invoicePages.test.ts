@@ -226,6 +226,57 @@ describe.each([
   });
 });
 
+describe.each([
+  ['invoice', AccountInvoice, INVOICE_NO],
+  ['credit note', AccountCreditNote, NOTE_NO],
+])('the %s needs the same seller details as our own copy (SA-23)', (_name, Page, number) => {
+  const REQUIRED = ['legal_name', 'address_line1', 'city', 'state', 'pincode', 'gstin'];
+
+  it.each(REQUIRED.flatMap((field) => [[field, ''], [field, '   ']]))('no %s ("%s"): refused, with no Print button', async (field, value) => {
+    db.seller = { ...SELLER, address_line2: 'Sample Estate', [field]: value };
+    const page = await open(Page);
+    expect(page).toContain('Seller details couldn&#x27;t load. Please refresh the page.');
+    expect(page).not.toContain('Print / Save PDF');
+    expect(page).not.toContain(number);
+  });
+
+  it.each(['address_line2', 'fssai_lic_no'])('no %s: printed', async (field) => {
+    db.seller = { ...SELLER, address_line2: 'Sample Estate', fssai_lic_no: '10000000000000', [field]: '' };
+    const page = await open(Page);
+    expect(page).toContain('Print / Save PDF');
+    expect(page).toContain(number);
+    expect(page).toContain(SELLER.legal_name);
+  });
+});
+
+describe.each([
+  ['invoice', AccountInvoice],
+  ['credit note', AccountCreditNote],
+])('the %s page is readable and easy to press (SA-23)', (_name, Page) => {
+  const button = (page: string, words: string) => tag(page, new RegExp(`<button[^>]*>(?=(?:<svg[^>]*>.*?</svg> )?${words}</button>)`));
+
+  it('Print, and Retry on the refusal, are 44px tall with 14px text', async () => {
+    const print = button(await open(Page), 'Print / Save PDF');
+    db.seller = null;
+    const retry = button(await open(Page), 'Retry');
+    for (const b of [print, retry]) {
+      expect(b).toMatch(/\bbtn-primary\b/);
+      expect(b).toMatch(/\bmin-h-11\b/);
+      expect(b).toMatch(/\btext-sm\b/);
+    }
+  });
+
+  it('Print has room for its focus ring above the number on a phone', async () => {
+    const print = button(await open(Page), 'Print / Save PDF');
+    // The ring reaches 4px out of the button; from `sm` up nothing sits below it.
+    expect(print).toMatch(/\bmy-1 sm:my-0\b/);
+  });
+
+  it('has no text in the grey that is 2.6:1 on white', async () => {
+    expect(await open(Page)).not.toContain('text-gray-400');
+  });
+});
+
 describe('only the document prints', () => {
   const read = (file: string) => readFileSync(path.join(process.cwd(), file), 'utf8');
 

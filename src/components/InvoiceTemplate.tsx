@@ -10,11 +10,21 @@ import { placeOfSupplyName } from '../lib/gst-states';
  *
  * Line items come from `invoices.gst_breakup`. The seller block comes from
  * public.customer_invoice_header() (legal name, address, GSTIN, FSSAI when
- * set). PAN and bank details are not printed. Without a legal name, an
- * address, and a GSTIN this does not render a tax invoice.
+ * set). PAN and bank details are not printed. Without a legal name, address
+ * line 1, city, state, PIN and GSTIN this does not render a tax invoice.
  *
  * Print-safe: the `.print:hidden` toolbar in the parent page disappears
  * on browser print; this template prints exactly as-rendered.
+ *
+ * ⚠️ MIRROR: coco36-next/app/(admin)/admin/orders/[id]/invoice/page.tsx is the
+ * admin copy. Change both copies together. Different on purpose, here and in
+ * CreditNoteTemplate.tsx:
+ *  - "Authorised Signatory" (both documents) is only on the admin copy: the
+ *    customer's is computer-generated, no signature (Rohan, 27 Nov).
+ *  - The CANCELLED banner (invoice) is only on the admin copy: the customer's
+ *    page never opens a cancelled invoice (lib/invoices.ts).
+ *  - "Invoice line N" (credit note) is only on the admin copy: it is for our
+ *    own checking.
  */
 
 export const SELLER_DETAILS_UNAVAILABLE = "Seller details couldn't load. Please refresh the page.";
@@ -25,6 +35,8 @@ interface Props {
   invoiceDate:   Date;
   orderNumber:   string;
   orderDate:     Date;
+  /** From the test series (live series switched off): the sheet starts with the test banner. */
+  isTest:        boolean;
   /** A7a: invoicePaymentLabel (gateway + method), the same line as the admin invoice. */
   paymentLabel:  string;
   customer:      { name: string; email: string; phone: string; gstin: string | null };
@@ -37,7 +49,7 @@ const inr = (paise: number) =>
   `₹${(paise / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 export function InvoiceTemplate({
-  invoiceNumber, invoiceDate, orderNumber, orderDate,
+  invoiceNumber, invoiceDate, orderNumber, orderDate, isTest,
   paymentLabel, customer, ship, breakup, settings,
 }: Props) {
   if (!sellerHeaderReady(settings.seller)) return null;
@@ -45,6 +57,12 @@ export function InvoiceTemplate({
 
   return (
     <div className="bg-white p-10 print:p-0 print:m-0 max-w-4xl mx-auto text-gray-900 text-[13px] leading-relaxed">
+
+      {isTest && (
+        <p className="mb-4 border-2 border-amber-700 text-center font-bold text-amber-800 py-2">
+          TEST INVOICE: not a GST document
+        </p>
+      )}
 
       {/* ── Header ──────────────────────────────────────────────────────── */}
       <header className="flex justify-between items-start pb-6 border-b-2 border-gray-900">
@@ -132,11 +150,11 @@ export function InvoiceTemplate({
                 <td className="py-3 text-right font-mono">{inr(l.lineNetPaise)}</td>
                 {breakup.isIntraState ? (
                   <>
-                    <td className="py-3 text-right font-mono text-xs">{inr(l.lineCgstPaise)}<br /><span className="text-gray-400">{(l.gstRatePct/2).toFixed(1)}%</span></td>
-                    <td className="py-3 text-right font-mono text-xs">{inr(l.lineSgstPaise)}<br /><span className="text-gray-400">{(l.gstRatePct/2).toFixed(1)}%</span></td>
+                    <td className="py-3 text-right font-mono text-xs">{inr(l.lineCgstPaise)}<br /><span className="text-gray-600">{(l.gstRatePct/2).toFixed(1)}%</span></td>
+                    <td className="py-3 text-right font-mono text-xs">{inr(l.lineSgstPaise)}<br /><span className="text-gray-600">{(l.gstRatePct/2).toFixed(1)}%</span></td>
                   </>
                 ) : (
-                  <td className="py-3 text-right font-mono text-xs">{inr(l.lineIgstPaise)}<br /><span className="text-gray-400">{l.gstRatePct.toFixed(1)}%</span></td>
+                  <td className="py-3 text-right font-mono text-xs">{inr(l.lineIgstPaise)}<br /><span className="text-gray-600">{l.gstRatePct.toFixed(1)}%</span></td>
                 )}
                 <td className="py-3 text-right font-mono font-bold">{inr(l.lineTotalPaise)}</td>
               </tr>
@@ -171,7 +189,7 @@ export function InvoiceTemplate({
       </section>
 
       {/* ── Footer note ──────────────────────────────────────────────────── */}
-      <footer className="text-center text-[10px] text-gray-400 mt-8 pt-4 border-t border-gray-100">
+      <footer className="text-center text-[10px] text-gray-600 mt-8 pt-4 border-t border-gray-100">
         {INVOICE_FOOTER}
       </footer>
     </div>
@@ -188,7 +206,7 @@ export function SellerDetailsUnavailable({ onRetry, message = SELLER_DETAILS_UNA
       <button
         type="button"
         onClick={onRetry}
-        className="px-4 py-2 bg-brand-leaf text-white text-[11px] uppercase tracking-widest font-bold hover:bg-brand-leaf/90 transition-colors"
+        className="btn-primary px-4 min-h-11 text-sm"
       >
         Retry
       </button>
@@ -202,7 +220,7 @@ export function InvoicePrintButton() {
     <button
       type="button"
       onClick={() => window.print()}
-      className="flex items-center gap-2 px-4 py-2 bg-brand-leaf text-white text-[11px] uppercase tracking-widest font-bold hover:bg-brand-leaf/90 transition-colors"
+      className="btn-primary px-4 min-h-11 my-1 sm:my-0 text-sm"
     >
       <Printer size={13} /> Print / Save PDF
     </button>
