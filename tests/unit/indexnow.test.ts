@@ -523,8 +523,8 @@ describe('the ping workflow', () => {
   });
 
   // The step itself, run in bash. curl and sleep are stand-ins: no network.
-  // jq is on the CI runner; where it is missing (Windows) these cases skip.
-  const hasTools = spawnSync('bash', ['-c', 'command -v jq && command -v unzip']).status === 0;
+  // Without jq (Windows) these cases skip. On CI they always run.
+  const canRun = Boolean(process.env.CI) || spawnSync('bash', ['-c', 'command -v jq']).status === 0;
 
   function runPing(answer: { code: string; type: string; body: string }) {
     const dir = mkdtempSync(path.join(tmpdir(), 'indexnow-'));
@@ -574,7 +574,7 @@ describe('the ping workflow', () => {
     ({ code, type: 'application/json; charset=utf-8', body: JSON.stringify({ pinged: false, reason, status, count: 0, ...over }) });
   const nextState = { submittedAt: '2026-12-27T00:00:00.000Z', entries: [] };
 
-  it.skipIf(!hasTools).each([
+  it.skipIf(!canRun).each([
     ['unset-key', json('404', 'unset-key', null)],
     ['unauthorized', json('401', 'unauthorized', null)],
     ['not-production', json('404', 'not-production', null)],
@@ -589,7 +589,7 @@ describe('the ping workflow', () => {
     expect(run.posts).toBe(1);
   }, 60_000);
 
-  it.skipIf(!hasTools).each([
+  it.skipIf(!canRun).each([
     ['unchanged', json('200', 'unchanged', null)],
     ['IndexNow 200', json('200', 'submitted', 200, { pinged: true, nextState })],
     ['IndexNow 202', json('200', 'submitted', 202, { pinged: true, nextState })],
