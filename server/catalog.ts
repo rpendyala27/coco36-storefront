@@ -1,7 +1,7 @@
 import type { Product } from '../src/types';
 import type { ConcealedProduct } from '../src/lib/productPath.js';
 import { PRODUCT_SELECT, mapSupabaseProduct } from '../src/services/productMapper.js';
-import { serviceCredentials } from './notifyStore.js';
+import { READ_TIMEOUT_MS, serviceCredentials } from './notifyStore.js';
 import {
   CATEGORY_SELECT, buildTree, mapCategoryRow, type CategoryRow, type CategoryTree,
 } from '../src/lib/categoryTree.js';
@@ -39,7 +39,6 @@ export interface Catalog {
 }
 
 const TTL_MS = 60_000;          // per warm instance; the CDN caches pages too
-const TIMEOUT_MS = 4_000;
 
 let cached: { at: number; value: Catalog } | null = null;
 let inflight: Promise<Catalog> | null = null;
@@ -55,7 +54,7 @@ async function rest<T>(path: string): Promise<T> {
   const { url, key } = env();
   const res = await fetch(`${url}/rest/v1/${path}`, {
     headers: { apikey: key, Authorization: `Bearer ${key}`, Accept: 'application/json' },
-    signal: AbortSignal.timeout(TIMEOUT_MS),
+    signal: AbortSignal.timeout(READ_TIMEOUT_MS),
   });
   if (!res.ok) throw new Error(`[catalog] PostgREST ${res.status} on ${path.split('?')[0]}: ${(await res.text()).slice(0, 200)}`);
   return res.json() as Promise<T>;
@@ -168,7 +167,7 @@ function policyFrom(rows: { key: string; value: unknown }[] | null): StorePolicy
 }
 
 async function fetchCatalog(): Promise<Catalog> {
-  const [rows, cats, settings, claimRows] = await Promise.all([
+  const [rows, cats, settings, claimRows, liveDays] = await Promise.all([
     // order=name,id mirrors productService.list(): slug collisions resolve the same way.
     rest<unknown[]>(`products?select=${compact(PRODUCT_SELECT)}&status=eq.active&deleted_at=is.null&order=name.asc,id.asc`),
     rest<CategoryRow[]>(`categories?select=${compact(CATEGORY_SELECT)}&deleted_at=is.null&order=sort_order.asc,name.asc`),
@@ -177,9 +176,9 @@ async function fetchCatalog(): Promise<Catalog> {
     // Certification badges only where a certificate is valid today; if this
     // fails or is not configured, no claim is shown (null).
     readClaimRows(),
+    readHandlingDaysLive(process.env, fetch),
   ]);
   const policy = policyFrom(settings);
-  const liveDays = await readHandlingDaysLive(process.env, fetch);
   policy.handlingDays = liveDays ?? DEFAULT_POLICY.handlingDays;
   if (policy.sourced) policy.sourced.handlingDays = liveDays != null;
   return {
@@ -222,7 +221,7 @@ async function readClaimRows(): Promise<ClaimRow[] | null> {
   try {
     const res = await fetch(`${creds.url}/rest/v1/rpc/product_claims`, {
       headers: { apikey: creds.key, Authorization: `Bearer ${creds.key}`, Accept: 'application/json' },
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      signal: AbortSignal.timeout(READ_TIMEOUT_MS),
     });
     if (!res.ok) {
       await res.arrayBuffer().catch(() => undefined);
@@ -265,7 +264,7 @@ async function readConcealed(creds: { url: string; key: string }): Promise<Conce
         Authorization: `Bearer ${creds.key}`,
         Accept: 'application/json',
       },
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      signal: AbortSignal.timeout(READ_TIMEOUT_MS),
     });
     if (!res.ok) {
       await res.arrayBuffer().catch(() => undefined);

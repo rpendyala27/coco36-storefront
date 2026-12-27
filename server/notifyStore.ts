@@ -9,6 +9,9 @@ export interface ServiceEnv extends NotifyEnv {
   SUPABASE_SERVICE_ROLE_KEY?: string;
 }
 
+/** The longest one database read may take. Vercel stops the function at 10 seconds. */
+export const READ_TIMEOUT_MS = 4_000;
+
 export function serviceCredentials(env: ServiceEnv): { url: string; key: string } | null {
   const url = (env.SUPABASE_URL || env.VITE_SUPABASE_URL || '').replace(/\/+$/, '');
   const key = env.SUPABASE_SERVICE_ROLE_KEY?.trim() || '';
@@ -23,7 +26,9 @@ async function rest(env: ServiceEnv, path: string, init: RequestInit, fetchImpl:
   headers.set('apikey', creds.key);
   headers.set('Authorization', `Bearer ${creds.key}`);
   headers.set('Accept', 'application/json');
-  const res = await fetchImpl(`${creds.url}/rest/v1/${path}`, { ...init, headers });
+  // Reads only: an update that is cut off may still have run, and a send could go out twice.
+  const signal = init.method === 'GET' ? AbortSignal.timeout(READ_TIMEOUT_MS) : undefined;
+  const res = await fetchImpl(`${creds.url}/rest/v1/${path}`, { ...init, headers, signal });
   if (!res.ok) throw new Error(`postgrest ${res.status}`);
   const text = await res.text();
   return text ? JSON.parse(text) : null;
@@ -132,6 +137,7 @@ export async function lookupAuthEmail(env: NotifyEnv, jwt: string, fetchImpl: ty
   try {
     const res = await fetchImpl(`${url}/auth/v1/user`, {
       headers: { apikey: key, Authorization: `Bearer ${jwt}` },
+      signal: AbortSignal.timeout(READ_TIMEOUT_MS),
     });
     if (!res.ok) return null;
     const body = await res.json() as { email?: string };

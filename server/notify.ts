@@ -3,7 +3,7 @@ import {
   NOTIFY_EMAIL_INVALID, NOTIFY_PHONE_INVALID, NOTIFY_RATE_LIMIT, NOTIFY_UNAVAILABLE,
 } from '../src/content/notifyCopy.js';
 import { UUID_RE } from '../src/lib/productPath.js';
-import { serviceCredentials } from './notifyStore.js';
+import { READ_TIMEOUT_MS, serviceCredentials } from './notifyStore.js';
 
 /**
  * Back-in-stock sign-ups. The browser posts here; this module validates,
@@ -199,6 +199,8 @@ export async function insertSignup(env: NotifyEnv, row: SignupInsert, fetchImpl:
         Prefer: 'resolution=ignore-duplicates,return=representation',
       },
       body: JSON.stringify(signupPayload(row)),
+      // Safe to cut off: trying again finds the row and answers "already on the list".
+      signal: AbortSignal.timeout(READ_TIMEOUT_MS),
     });
     const text = await res.text();
     if (res.ok) {
