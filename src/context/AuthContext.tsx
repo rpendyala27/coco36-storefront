@@ -152,7 +152,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setLoading(false);
       clearTimeout(safety);
       void loadProfile(session?.user ?? null);
-    })();
+    })().catch(stopWaiting); // The session could not be read: nothing left to wait for.
 
     // Create/refresh the customers row once per signed-in user per tab: on
     // sign-in, on signup without email confirmation, and when an email

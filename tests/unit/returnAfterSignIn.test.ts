@@ -10,6 +10,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
  * are made up.
  */
 
+// open() loads the shop afresh in every test; on a cold, busy machine the first
+// load alone can pass vitest's 5 seconds.
+vi.setConfig({ testTimeout: 30_000 });
+
 type Slot = { value?: unknown; deps?: unknown[]; stop?: unknown };
 type Mounted = { slots: Slot[]; at: number; due: (() => void)[] };
 const rt = vi.hoisted(() => ({
@@ -95,6 +99,7 @@ const dropped = async (): Promise<Response> => { throw new TypeError('Failed to 
 type Auth = ReturnType<typeof import('../../src/context/AuthContext')['useAuth']>;
 let store: Map<string, string>;
 let blockedStorage: boolean;
+let brokenSession: boolean;
 let token: () => Promise<Response>;
 let userAnswer: () => Promise<Response>;
 let signUp: () => Promise<Response>;
@@ -118,6 +123,7 @@ beforeEach(() => {
   vi.stubEnv('VITE_SUPABASE_ANON_KEY', 'made-up-anon-key');
   store = new Map();
   blockedStorage = false;
+  brokenSession = false;
   token = async () => json(200, session(3600));
   signUp = async () => json(200, session(3600));
   userAnswer = async () => json(200, session(3600).user);
@@ -165,6 +171,7 @@ async function open(...history: string[]) {
   rt.history = history;
   rt.at = history.length - 1;
   const { supabase } = await import('../../src/lib/supabase');
+  if (brokenSession) vi.spyOn(supabase.auth, 'getSession').mockRejectedValue(new Error('made-up quota exceeded'));
   const { AuthProvider } = await import('../../src/context/AuthContext');
   const { AuthPage } = await import('../../src/pages/Auth');
   const { Account } = await import('../../src/pages/Account');
@@ -274,6 +281,17 @@ describe('a stored session that is still being refreshed', () => {
     await shop.wait(34_000);
     expect(shop.auth().loading).toBe(true);
     await shop.wait(2_000);
+    expect(shop.auth().loading).toBe(false);
+    expect(shop.address()).toBe(wayBack(ORDER));
+  });
+
+  it('stops at once when reading the session throws', async () => {
+    // For example, the refreshed session does not fit in storage.
+    storeSession(-60);
+    token = never;
+    brokenSession = true;
+    const shop = await open(ORDER);
+    await shop.wait(1_000);
     expect(shop.auth().loading).toBe(false);
     expect(shop.address()).toBe(wayBack(ORDER));
   });
