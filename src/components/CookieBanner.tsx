@@ -71,7 +71,7 @@ export function CookieBannerView({ onDecide }: { onDecide: (choice: 'accepted' |
         className="fixed z-40 inset-x-0 bottom-0 md:inset-x-auto md:left-auto md:right-6 md:bottom-[calc(1.5rem+var(--sticky-buy-offset,0px))] md:max-w-md
                    bg-white border-t border-black/10 md:border-0 md:ring-1 md:ring-black/5
                    md:rounded-2xl shadow-[0_-2px_12px_rgba(0,0,0,0.10)] md:shadow-2xl
-                   px-4 py-3 md:p-5"
+                   px-4 py-3 md:p-5 print:hidden"
         role="dialog"
         aria-label="Cookie preferences"
       >

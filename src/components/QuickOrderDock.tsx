@@ -33,7 +33,7 @@ export function QuickOrderDock() {
       to="/quick-order"
       aria-label="Quick order"
       data-quick-order
-      className={quickOrderDockClass({ cartOpen: isOpen, footerVisible, cookieOpen, stickyBuy })}
+      className={`${quickOrderDockClass({ cartOpen: isOpen, footerVisible, cookieOpen, stickyBuy })} print:hidden`}
     >
       <ClipboardList size={18} strokeWidth={1.75} aria-hidden="true" />
       <span className="sr-only">Quick order</span>

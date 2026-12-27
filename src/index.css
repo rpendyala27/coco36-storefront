@@ -183,8 +183,9 @@ select:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
 }
 
 /* The phone cookie bar is position:fixed. Reserve its measured height so it
-   does not cover the bottom of the page at a narrow width. */
-@media (max-width: 767px) {
+   does not cover the bottom of the page at a narrow width. Not on paper,
+   where the bar is hidden. */
+@media screen and (max-width: 767px) {
   #root {
     padding-bottom: var(--cookie-banner-offset, 0px);
   }
