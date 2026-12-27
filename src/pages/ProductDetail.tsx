@@ -327,7 +327,7 @@ export const ProductDetail = () => {
                   <span className="min-w-8 text-center font-semibold tabular-nums">{shownQty}</span>
                   <button type="button" onClick={() => step(1)} disabled={atQtyCap} className="size-10 flex items-center justify-center text-brand-forest hover:text-brand-leaf disabled:opacity-30" aria-label="Increase quantity"><Plus size={15} strokeWidth={2.5} /></button>
                 </div>
-                <button onClick={handleAddToCart} className="btn-primary flex-1 min-w-[200px] max-sm:!px-4 whitespace-nowrap !py-3.5">
+                <button onClick={handleAddToCart} className="btn-primary flex-1 min-w-[200px] max-sm:gap-1 max-sm:!px-2 whitespace-nowrap !py-3.5">
                   <ShoppingBag size={15} /> Add to bag · {formatMoney(totalPricePaise)}
                 </button>
                 <button onClick={handleBuyNow} className="btn-ghost !py-3.5 px-7">Buy now</button>

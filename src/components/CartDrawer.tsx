@@ -138,7 +138,7 @@ export const CartDrawer: React.FC = () => {
                           )}
                         </p>
 
-                        <div className="flex items-center justify-between">
+                        <div className="flex flex-wrap items-center justify-between">
                           <div className="flex items-center bg-brand-surface rounded-lg">
                             <button
                               onClick={() => updateQuantity(item.productId, item.sizeId, item.quantity - 1)}
@@ -157,7 +157,7 @@ export const CartDrawer: React.FC = () => {
                               <Plus size={12} strokeWidth={2.5} />
                             </button>
                           </div>
-                          <span className={`font-bold ${soldOut ? 'text-brand-muted line-through' : 'text-brand-ink'}`}>
+                          <span className={`ml-auto font-bold ${soldOut ? 'text-brand-muted line-through' : 'text-brand-ink'}`}>
                             {formatMoney(lineTotal)}
                           </span>
                         </div>
