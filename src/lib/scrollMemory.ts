@@ -111,9 +111,12 @@ export function useScrollMemory(visit: Visit, type: string): RefObject<boolean> 
       try { sessionStorage.setItem(STORAGE_KEY, JSON.stringify([...places])); } catch { /* private mode */ }
     };
     window.addEventListener('scroll', onScroll, { passive: true });
+    // On Back and Forward the old page is still up: take its place now, a scroll event can lag behind.
+    window.addEventListener('popstate', onScroll);
     window.addEventListener('pagehide', onLeave);
     return () => {
       window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('popstate', onScroll);
       window.removeEventListener('pagehide', onLeave);
       window.history.scrollRestoration = 'auto';
     };

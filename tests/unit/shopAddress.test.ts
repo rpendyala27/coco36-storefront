@@ -111,7 +111,7 @@ function settle() {
 }
 function visit(address: string) {
   const url = new URL(address, 'https://shop.example.test');
-  Object.assign(route, { path: url.pathname, search: url.search.slice(1), went: [] });
+  Object.assign(route, { path: url.pathname, search: url.search.slice(1), visits: route.visits + 1, went: [] });
   settle();
 }
 function open(address: string) { Object.assign(rt, { slots: [], at: 0, due: [] }); visit(address); }
@@ -119,12 +119,12 @@ function open(address: string) { Object.assign(rt, { slots: [], at: 0, due: [] }
 const shown = () => elements(tree).filter((el) => el.type === ProductCard).map((el) => (props(el).product as Product).id);
 const html = () => renderToStaticMarkup(createElement(MemoryRouter, null, tree)).replaceAll('&amp;', '&');
 /** Press a row, chip or pill: whatever carries this label (or `to`) with a handler. */
-function press(label: string, handler: 'onToggle' | 'onRemove' | 'onClick') {
+function press(label: string, handler: 'onToggle' | 'onRemove' | 'onClick', rendered = true) {
   const el = elements(tree).find((e) => typeof props(e)[handler] === 'function'
     && (props(e).label === label || [props(e).children].flat().includes(label) || [props(e).children].flat().includes(` ${label}`)));
   if (!el) throw new Error(`nothing to press: ${label}`);
   (props(el)[handler] as (e: object) => void)({});
-  settle();
+  if (rendered) settle();
 }
 const linkTo = (text: string) => {
   const el = elements(tree).find((e) => typeof props(e).to === 'string'
@@ -136,7 +136,7 @@ const address = () => route.path + (route.search ? `?${route.search}` : '');
 beforeEach(() => {
   Object.assign(shop, { products: [LIGHT, DARK, PYRAMID], tree: TREE });
   vi.stubGlobal('document', { getElementById: () => null, querySelector: () => null, addEventListener: () => {}, removeEventListener: () => {} });
-  vi.stubGlobal('window', { addEventListener: () => {}, removeEventListener: () => {} });
+  vi.stubGlobal('window', { addEventListener: () => {}, removeEventListener: () => {}, location: { get search() { return route.search && `?${route.search}`; } } });
 });
 
 describe('search follows the address', () => {
@@ -214,6 +214,16 @@ describe('filters and sort are in the address', () => {
     expect(address()).toBe('/shop?origin=Mauritius');
   });
 
+  it('a second tap before the page has caught up keeps the first', () => {
+    open('/shop');
+    press('Sort · ', 'onClick');
+    press('India', 'onToggle', false);
+    press('Mauritius', 'onToggle', false);
+    press('Baking', 'onToggle', false);
+    press('Name A–Z', 'onClick');
+    expect(address()).toBe('/shop?origin=India&origin=Mauritius&tag=baking&sort=name');
+  });
+
   it('unknown values are ignored', () => {
     open('/shop?origin=Atlantis&max=abc&sort=cheapest&designation=coming-soon');
     expect(shown()).toEqual(['p1', 'p2', 'p3']);
@@ -265,6 +275,11 @@ describe('filters and sort are in the address', () => {
       vi.runAllTimers();
       settle();
       expect(address()).toBe('/shop');
+      slide('500'); // a category opened before it rests: its link already says what is kept
+      visit('/shop/category/flours');
+      vi.runAllTimers();
+      settle();
+      expect(address()).toBe('/shop/category/flours');
     } finally { vi.useRealTimers(); }
   });
 

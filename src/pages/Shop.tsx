@@ -141,10 +141,10 @@ export const Shop = () => {
   const wantedMax = priceDraft ?? filters.maxRupees;
   const maxRupees = wantedMax !== null && wantedMax < priceCeil ? wantedMax : null;
   const priceVal = maxRupees ?? priceCeil;
-  useEffect(() => setPriceDraft(null), [searchParams]);
+  useEffect(() => setPriceDraft(null), [visitKey]);
   useEffect(() => {
     if (priceDraft === null) return;
-    const t = setTimeout(() => setFilters({}), PRICE_REST_MS);
+    const t = setTimeout(() => change((now) => now), PRICE_REST_MS);
     return () => clearTimeout(t);
   }, [priceDraft]);
 
@@ -241,21 +241,16 @@ export const Shop = () => {
     return list;
   }, [searchable, subtree, designation, search, origins, tagSlugs, slugKind, maxRupees, sortKey]);
 
-  // The address with what the slider shows, also while it is still moving.
-  const current = withShopFilters(searchParams, { maxRupees });
-  const setFilters = (change: Partial<ShopFilters>) => setSearchParams(withShopFilters(current, change), { replace: true });
-  const toggleOrigin = (origin: string) =>
-    setFilters({ origins: origins.has(origin) ? [...origins].filter((o) => o !== origin) : [...origins, origin] });
-  const toggleTag = (slug: string) => {
-    const next = new Set<string>(tagSlugs);
-    if (next.has(slug)) next.delete(slug); else next.add(slug);
-    setSearchParams(withTagSlugs(current, next), { replace: true });
-  };
-  const clearSearch = () => {
-    const next = new URLSearchParams(current);
-    next.delete('q');
-    setSearchParams(next, { replace: true });
-  };
+  /** The address bar, with what the slider shows while it is still moving. Not
+   *  the address of the last render: that comes a moment later, and a second
+   *  quick tap must keep the first. */
+  const addressNow = () => withShopFilters(new URLSearchParams(window.location.search), priceDraft === null ? {} : { maxRupees });
+  const change = (edit: (now: URLSearchParams) => URLSearchParams) => setSearchParams(edit(addressNow()), { replace: true });
+  const setFilters = (next: Partial<ShopFilters>) => change((now) => withShopFilters(now, next));
+  const flip = (list: string[], value: string) => (list.includes(value) ? list.filter((v) => v !== value) : [...list, value]);
+  const toggleOrigin = (origin: string) => change((now) => withShopFilters(now, { origins: flip(readShopFilters(now).origins, origin) }));
+  const toggleTag = (slug: string) => change((now) => withTagSlugs(now, flip(readTagSlugs(now), slug)));
+  const clearSearch = () => change((now) => { now.delete('q'); return now; });
 
   /** URL for a category view (null = all). Keeps search, sort, tags, origins
    *  and price, but PRUNED to what that category actually offers, so the
@@ -283,7 +278,7 @@ export const Shop = () => {
   // Browse by designation (bestseller / new-arrival) — the tile analogue of a
   // category. It starts from the whole shop, without the search and the tags.
   const selectDesignation = (slug: string) => {
-    const params = withTagSlugs(withShopFilters(current, { designation: slug }), []);
+    const params = withTagSlugs(withShopFilters(addressNow(), { designation: slug }), []);
     params.delete('q');
     navigate(shopHref('/shop', params), { replace: !categorySlug && !search });
     scrollToCatalog();
