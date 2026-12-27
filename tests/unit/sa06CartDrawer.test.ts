@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
@@ -242,5 +244,26 @@ describe('the "Added" bar', () => {
     const cls = bar().match(/class="([^"]*)"/)?.[1] ?? '';
     expect(cls).toContain('md:hidden');
     expect(cls).toContain('print:hidden');
+  });
+});
+
+describe('the wiring (the suite has no DOM; the browser check runs it for real)', () => {
+  const read = (file: string) => readFileSync(path.resolve(__dirname, '../..', file), 'utf8');
+
+  it('the drawer locks the page, handles its keys, closes on Back and a new page, and gives focus back', () => {
+    const src = read('src/components/CartDrawer.tsx');
+    expect(src).toContain('lockBodyScroll()');
+    expect(src).toContain('dialogKey({');
+    expect(src).toContain("document.querySelector('dialog[open]')");
+    expect(src).toContain("window.addEventListener('popstate', closeCart)");
+    expect(src).toMatch(/closeCart\(\); \}, \[pathname, closeCart\]/);
+    expect(src).toMatch(/focusAfterClose\(opener, document\.querySelector<HTMLElement>\('\[data-cart-button\]'\)/);
+    expect(src).toMatch(/closeButton\.current\?\.focus\(/);
+    expect(read('src/components/Navigation.tsx')).toMatch(/aria-label=\{`Open cart[^>]*data-cart-button/);
+  });
+
+  it('the bar is mounted beside the drawer, and an add asks the screen width before opening the drawer', () => {
+    expect(read('src/App.tsx')).toMatch(/<CartDrawer \/>\s*<AddedBar \/>/);
+    expect(read('src/context/CartContext.tsx')).toContain('if (open && addOpensDrawer()) setIsOpen(true);');
   });
 });
