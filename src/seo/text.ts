@@ -10,11 +10,11 @@ export function stripMarkdown(md: string): string {
     .trim();
 }
 
-/** Sentences, terminator included. A trailing fragment with no terminator is kept. */
+/** Sentences, terminator included. A trailing fragment with no terminator is kept. The dot in ₹99.50 does not end one. */
 export function sentences(text: string): string[] {
   const t = text.replace(/\s+/g, ' ').trim();
   if (!t) return [];
-  return (t.match(/[^.!?…]+[.!?…]+(?:\s|$)|[^.!?…]+$/g) ?? []).map((s) => s.trim()).filter(Boolean);
+  return (t.match(/(?:₹[\d,]+\.\d|[^.!?…])+(?:[.!?…]+(?:\s|$)|$)/g) ?? []).map((s) => s.trim()).filter(Boolean);
 }
 
 /**

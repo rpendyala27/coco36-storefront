@@ -171,7 +171,7 @@ export const Navigation: React.FC = () => {
               )}
 
               {/* Cart */}
-              <button onClick={() => { leaveMenu(); openCart(); }} className="relative inline-flex size-11 items-center justify-center text-brand-forest hover:text-brand-leaf transition-colors" aria-label={`Open cart (${itemCount} items)`}>
+              <button onClick={() => { leaveMenu(); openCart(); }} className="relative inline-flex size-11 items-center justify-center text-brand-forest hover:text-brand-leaf transition-colors" aria-label={`Open cart (${itemCount} items)`} aria-haspopup="dialog" data-cart-button>
                 <ShoppingBag size={18} strokeWidth={1.75} />
                 <AnimatePresence>
                   {itemCount > 0 && (

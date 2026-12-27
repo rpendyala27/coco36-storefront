@@ -34,7 +34,7 @@ export function CardSizePicker({ sizes, href, onPick }: {
     <>
       <div className="font-display font-bold text-xs uppercase tracking-wide text-brand-muted px-2 py-1.5">Pick a size</div>
       {sizes.map((s) => (
-        <button key={s.id} onClick={(e) => onPick(s, e)} className="w-full min-h-11 flex justify-between items-center gap-3 px-2 py-2 rounded hover:bg-brand-surface text-left">
+        <button key={s.id} onClick={(e) => onPick(s, e)} className="w-full min-h-11 flex flex-wrap justify-between items-center gap-x-3 px-2 py-2 rounded hover:bg-brand-surface text-left">
           <span className="text-sm text-brand-forest">{s.label}</span>
           <span className="text-sm font-semibold text-brand-forest tabular-nums">{formatMoney(s.priceInPaise)}</span>
         </button>
