@@ -1,4 +1,4 @@
-import { BrowserRouter as Router, Routes, Route, Link, useLocation, Navigate } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Link, useLocation, useNavigationType, Navigate } from 'react-router-dom';
 import { lazy, Suspense, useEffect, useRef } from 'react';
 import { Navigation } from './components/Navigation';
 import { CartDrawer } from './components/CartDrawer';
@@ -14,6 +14,7 @@ import { applyMeta, useSeo } from './lib/seo';
 import { notFoundMeta, staticPageMeta } from './seo/meta';
 import { useStoreConfig } from './lib/storeConfig';
 import { setPageAddress, trackPageView } from './lib/analytics';
+import { useScrollMemory } from './lib/scrollMemory';
 import { onPageTitle } from './lib/pageTitle';
 import { browserChunkStorage, clearChunkReloadGuard } from './lib/chunkLoad';
 import { GUIDE_LINKS, guidePath } from './content/guideIndex';
@@ -52,7 +53,10 @@ const BakingNote         = lazy(() => import('./pages/BakingNote').then(m => ({ 
 const CartPage           = lazy(() => import('./pages/Cart').then(m => ({ default: m.CartPage })));
 
 function ScrollToTop() {
-  const { pathname, hash, search } = useLocation();
+  const visit = useLocation();
+  const { pathname, hash, search } = visit;
+  // Back and Forward return to the same place; the rules below are for links.
+  const wentBack = useScrollMemory(visit, useNavigationType());
   const cfg = useStoreConfig();
 
   // Head for static routes (content, legal, utility pages) from the shared
@@ -71,7 +75,7 @@ function ScrollToTop() {
     const isListing = (p: string) => p === '/shop' || p.startsWith('/shop/category/');
     const withinShop = isListing(prevPath.current) && isListing(pathname);
     prevPath.current = pathname;
-    if (withinShop && !hash) return;
+    if (wentBack.current || (withinShop && !hash)) return;
 
     // Honor a #hash anchor (e.g. /36-steps#quality).
     // Routes are lazy-loaded, so poll briefly for the target to exist,
@@ -125,7 +129,7 @@ function ChunkReloadSettled() {
 
 // Lightweight branded fallback while a route chunk loads
 const RouteFallback = () => (
-  <div className="min-h-[60vh] flex items-center justify-center pt-20">
+  <div data-loading className="min-h-[60vh] flex items-center justify-center pt-20">
     <div className="flex flex-col items-center gap-4">
       <div className="size-10 rounded-full border-2 border-brand-leaf/30 border-t-brand-leaf animate-spin" />
       <p className="text-xs uppercase tracking-widest font-bold text-brand-muted">Loading…</p>

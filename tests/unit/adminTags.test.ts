@@ -174,7 +174,7 @@ describe('good for chips', () => {
 });
 
 describe('designation browse tiles', () => {
-  it('is driven by live designation tags, including sold-out products, and skips status slugs', () => {
+  it('is driven by live designation tags, including sold-out products and ones without a photo, and skips status slugs', () => {
     const tiles = designationBrowseTiles([
       product({
         id: 'oos', name: 'Dark Muscovado',
@@ -197,6 +197,7 @@ describe('designation browse tiles', () => {
       }),
     ]);
     expect(tiles.map((t) => [t.slug, t.label])).toEqual([
+      ['bestseller', 'Bestsellers'],
       ['new-arrival', 'New arrivals'],
       ['limited-edition', 'Limited Edition'],
     ]);

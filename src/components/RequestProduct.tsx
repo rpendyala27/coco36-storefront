@@ -20,12 +20,15 @@ export function RequestProduct({
   onClear,
   compact = false,
   onNavigated,
+  children,
 }: {
   query: string;
   onClear?: () => void;
   compact?: boolean;
   /** Called when the visitor follows the privacy link, so the search overlay can close. */
   onNavigated?: () => void;
+  /** Other places to look, above the form. Full card only. */
+  children?: React.ReactNode;
 }) {
   const [name, setName]   = useState('');
   const [email, setEmail] = useState('');
@@ -86,6 +89,7 @@ export function RequestProduct({
       {!compact && (
         <p className="font-display italic text-2xl text-brand-leaf mb-1">No match for “{query}”.</p>
       )}
+      {!compact && children}
       <p className={`text-brand-muted ${compact ? 'text-[12px] mb-3' : 'text-sm mb-5'}`}>
         {compact ? `Can't find “${query}”?` : "Looking for something specific?"} Request it and our sourcing team will follow up.
       </p>

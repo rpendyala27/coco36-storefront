@@ -29,6 +29,7 @@ describe('clean page address', () => {
     ['a return path', `/auth?redirect=%2Faccount%2Forders%2F${ORDER}`, '/auth'],
     ['a return path next to an allowed name', `/auth?oauth=google&redirect=%2Ftrack%2FSR123456789&next=%2Faccount`, '/auth?oauth=google'],
     ['a search with two tags', '/shop?q=vanilla&tag=a&tag=b', '/shop?q=vanilla&tag=a&tag=b'],
+    ['shop filters', '/shop?origin=India&origin=Sri+Lanka&max=900&sort=price-asc&designation=bestseller', '/shop?origin=India&origin=Sri+Lanka&max=900&sort=price-asc&designation=bestseller'],
     ['campaign and ad-click names', '/?utm_source=insta&utm_campaign=x%20y&gclid=g1&gbraid=g2&wbraid=g3&fbclid=f1&msclkid=m1', '/?utm_source=insta&utm_campaign=x%20y&gclid=g1&gbraid=g2&wbraid=g3&fbclid=f1&msclkid=m1'],
     ['a name nobody listed', '/shop?q=a&phone=made-up&Q=b', '/shop?q=a'],
     ['an escaped name', '/shop?%71=a&%63ode=made-up', '/shop?%71=a'],
@@ -50,7 +51,7 @@ describe('clean page address', () => {
 
   it('has one list of allowed names', () => {
     expect([...ALLOWED_QUERY_NAMES].sort()).toEqual([
-      'cat', 'category', 'fbclid', 'gbraid', 'gclid', 'mode', 'msclkid', 'oauth', 'q', 'src', 'tab', 'tag', 'wbraid',
+      'cat', 'category', 'designation', 'fbclid', 'gbraid', 'gclid', 'max', 'mode', 'msclkid', 'oauth', 'origin', 'q', 'sort', 'src', 'tab', 'tag', 'wbraid',
     ]);
   });
 });
