@@ -5,19 +5,22 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
  * uses as the saved PDF's name.
  *
  * The suite has no DOM: `document` is a stand-in, and an effect runs when its
- * dependencies change, as React runs it.
+ * dependencies change, after the cleanup of its last run, as React runs it.
  */
 
-const fx = vi.hoisted(() => ({ deps: null as unknown[] | null, cfg: {} as object }));
+const fx = vi.hoisted(() => ({ deps: null as unknown[] | null, cleanup: undefined as (() => void) | undefined, cfg: {} as object }));
 
 vi.mock('react', async (original) => {
   const real = await original<typeof import('react')>();
   return {
     ...real,
-    useEffect: (fn: () => void, deps: unknown[]) => {
+    useEffect: (fn: () => void | (() => void), deps: unknown[]) => {
       const same = fx.deps !== null && deps.length === fx.deps.length && deps.every((d, i) => Object.is(d, fx.deps![i]));
       fx.deps = deps;
-      if (!same) fn();
+      if (same) return;
+      fx.cleanup?.();
+      const cleanup = fn();
+      fx.cleanup = typeof cleanup === 'function' ? cleanup : undefined;
     },
   };
 });
@@ -27,8 +30,12 @@ const { DocumentTabTitle, documentTitle } = await import('../../src/lib/document
 
 const FIXED = 'Your Order | COCO36';
 
+/** The document leaves the screen: React runs the effect's cleanup. */
+const unmount = () => { fx.cleanup?.(); fx.cleanup = undefined; fx.deps = null; };
+
 beforeEach(() => {
   fx.deps = null;
+  fx.cleanup = undefined;
   fx.cfg = {};
   vi.stubGlobal('document', { title: FIXED });
 });
@@ -57,5 +64,23 @@ describe('DocumentTabTitle', () => {
     DocumentTabTitle({ title });
 
     expect(document.title).toBe(title);
+  });
+
+  it('puts the fixed title back when the document leaves the screen', () => {
+    // The next page may set its own title late or never (a slow or failed
+    // read). Analytics reads the tab title there, so the number must not stay.
+    DocumentTabTitle({ title: 'Invoice TEST-W2627-00003 | COCO36' });
+    document.title = FIXED;
+    fx.cfg = {};
+    DocumentTabTitle({ title: 'Invoice TEST-W2627-00003 | COCO36' });
+    unmount();
+    expect(document.title).toBe(FIXED);
+  });
+
+  it('leaves alone a title the next page has already set', () => {
+    DocumentTabTitle({ title: 'Invoice TEST-W2627-00003 | COCO36' });
+    document.title = 'Shop | COCO36';
+    unmount();
+    expect(document.title).toBe('Shop | COCO36');
   });
 });
