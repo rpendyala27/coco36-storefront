@@ -208,7 +208,7 @@ export const Partnerships = () => {
 
           <div className="relative">
             <div aria-hidden className="absolute left-2 md:left-1/2 top-0 bottom-0 w-px bg-brand-line md:-translate-x-1/2" />
-            <ol className="space-y-10 md:space-y-12">
+            <ol role="list" className="space-y-10 md:space-y-12">
               {PROCESS.map((step, i) => {
                 // On a wide screen the steps take turns either side of the line. A
                 // right-hand step is right-aligned, heading and paragraph alike.

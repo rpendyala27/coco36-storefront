@@ -191,6 +191,8 @@ describe('/partnerships: the five steps (F135)', () => {
   it('are a numbered list, in order', () => {
     expect(steps().map((s) => s.label)).toEqual(['Step 01', 'Step 02', 'Step 03', 'Step 04', 'Step 05']);
     expect(PAGES[1][2]).not.toMatch(/<ul\b/);
+    // The CSS reset takes the markers off, and Safari then stops calling it a list.
+    expect(PAGES[1][2]).toMatch(/<ol role="list"/);
   });
 
   it('a right-hand step moves its paragraph right with its heading', () => {
