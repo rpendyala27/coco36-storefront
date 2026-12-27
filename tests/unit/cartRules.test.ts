@@ -119,6 +119,20 @@ describe('adding', () => {
     expect(cart.items[0].quantity).toBe(3);
   });
 
+  it('on a phone an add leaves the drawer shut and still remembers what was added (SA-06)', async () => {
+    await open();
+    const narrow = { matchMedia: () => ({ matches: false }) };
+    vi.stubGlobal('window', { ...window, ...narrow });
+    expect(cart.addItem(cocoa, pack, 2)).toBe(2);
+    draw();
+    expect(cart.isOpen).toBe(false);
+    expect(cart.lastAdded).toMatchObject({ name: 'Cocoa', sizeLabel: '250 g' });
+    // The header bag and Quick order still open it.
+    cart.openCart();
+    draw();
+    expect(cart.isOpen).toBe(true);
+  });
+
   it('remembers the last add, only when something was added, until dismissed', async () => {
     net.stock = left(3);
     await open(save([line({ quantity: 1 })]));

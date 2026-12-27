@@ -2,6 +2,7 @@ import { BrowserRouter as Router, Routes, Route, Link, useLocation, useNavigatio
 import { lazy, Suspense, useEffect, useRef } from 'react';
 import { Navigation } from './components/Navigation';
 import { CartDrawer } from './components/CartDrawer';
+import { AddedBar } from './components/AddedBar';
 import { CookieBanner, CookieSettingsButton } from './components/CookieBanner';
 import { StorefrontAnalytics } from './components/StorefrontAnalytics';
 import { QuickOrderDock } from './components/QuickOrderDock';
@@ -174,6 +175,7 @@ export default function App() {
       <div className="min-h-screen selection:bg-brand-leaf selection:text-brand-paper">
         <Navigation />
         <CartDrawer />
+        <AddedBar />
         <CookieBanner />
         <StorefrontAnalytics />
         <QuickOrderDock />
