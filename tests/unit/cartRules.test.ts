@@ -261,6 +261,20 @@ describe('the saved cart', () => {
     expect(cart.items).toEqual([good]);
   });
 
+  it('rubbish from another tab does not stay saved: a reload or a new tab still finds this cart', async () => {
+    await open(save([good]));
+    box.set('coco36-cart', '"x"');
+    hear.forEach((f) => f({ key: 'coco36-cart', newValue: '"x"' }));
+    expect(JSON.parse(box.get('coco36-cart')!)).toEqual([good]);
+    await open();
+    expect(cart.items).toEqual([good]);
+    // The news of the rubbish comes late: a newer cart saved since is not written over.
+    const newer = save([line({ quantity: 3 })]);
+    box.set('coco36-cart', newer);
+    hear.forEach((f) => f({ key: 'coco36-cart', newValue: '"x"' }));
+    expect(box.get('coco36-cart')).toBe(newer);
+  });
+
   it('keeps the good line beside a bad one', async () => {
     await open(save([null, good, { ...good, quantity: 0 }]));
     expect(cart.items).toEqual([good]);

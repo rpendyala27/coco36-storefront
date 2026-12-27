@@ -103,6 +103,7 @@ const cartHas = (before: number, stock: Stock | null, added: number) =>
 beforeEach(() => {
   hooks.slots = [];
   Object.assign(shop, { items: [], stock: null, maxQty: 20, added: 1, calls: [], went: [], live: null, product: cocoa() });
+  vi.stubGlobal('window', { location: { pathname: '/shop/cocoa' } });
 });
 
 describe('a card', () => {
@@ -145,6 +146,18 @@ describe('the product page', () => {
     press(/^Buy now$/);
     expect(shop.calls).toEqual([[shop.product, pack, 1, { open: false }]]);
     expect(shop.went).toEqual(['/checkout']);
+  });
+
+  it('a second tap while checkout loads adds nothing; back on the page it works again', () => {
+    see();
+    press(/^Buy now$/);
+    window.location.pathname = '/checkout'; // the address moves at once, this page stays until checkout has loaded
+    press(/^Buy now$/);
+    expect(shop.calls).toHaveLength(1);
+    expect(shop.went).toEqual(['/checkout']);
+    window.location.pathname = '/shop/cocoa';
+    press(/^Buy now$/);
+    expect(shop.calls).toHaveLength(2);
   });
 
   it('Buy now at the limit still goes to checkout', () => {

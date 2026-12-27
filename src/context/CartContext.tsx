@@ -83,12 +83,17 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [items]);
 
   // Another tab changed the cart (paid for it, say): follow it, or this tab
-  // could pay for the same things again. Text that is no cart is ignored.
+  // could pay for the same things again. Text that is no cart is replaced by
+  // this cart, or the next page load would start empty.
   useEffect(() => {
     const onStorage = (e: StorageEvent) => {
       if (e.key !== STORAGE_KEY) return;
       const next = e.newValue === null ? [] : readSavedCart(e.newValue);
-      if (next) setItems(next);
+      if (next) { setItems(next); return; }
+      try {
+        // Only while it is still what is saved: a tab may have written a good cart since.
+        if (localStorage.getItem(STORAGE_KEY) === e.newValue) localStorage.setItem(STORAGE_KEY, JSON.stringify(itemsRef.current));
+      } catch { /* quota or private mode */ }
     };
     window.addEventListener('storage', onStorage);
     return () => window.removeEventListener('storage', onStorage);
