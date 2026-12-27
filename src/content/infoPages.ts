@@ -1,5 +1,5 @@
 import { SUPPORT_EMAIL, SUPPORT_PHONE_DISPLAY } from '../lib/supportContact.js';
-import { businessDayPhrase, DEFAULT_POLICY, dispatchWindow, LEGAL_NAME, type StorePolicy } from '../seo/site.js';
+import { businessDayPhrase, DEFAULT_POLICY, dispatchWindow, LEGAL_NAME, rupees, type StorePolicy } from '../seo/site.js';
 import { GRIEVANCE_OFFICER_ID, grievanceOfficerLines, sellerDetailLines } from './statutory.js';
 import {
   businessDaysLine, cancellationLine, changeOfMindLine, contactLine, cutoffLine,
@@ -204,7 +204,7 @@ export const INFO_PAGES: InfoPage[] = [
   {
     path: '/faq',
     title: 'Frequently Asked Questions about COCO36 Orders | COCO36',
-    description: (policy) => `How COCO36 shipping works: dispatch within ${businessDayPhrase(dispatchWindow(policy))}, ships across India, free on orders of ${rupeesLabel(policy)} or more, and the ${policy.returnWindowDays}-day report window.`,
+    description: (policy) => `How COCO36 shipping works: dispatch within ${businessDayPhrase(dispatchWindow(policy))}, ships across India, free on orders of ${rupees(policy.freeShippingPaise)} or more, and the ${policy.returnWindowDays}-day report window.`,
     crumb: 'FAQ',
     eyebrow: 'Help',
     h1: 'Orders, shipping and returns',
@@ -222,7 +222,7 @@ export const INFO_PAGES: InfoPage[] = [
     path: '/shipping',
     title: shippingPageTitle(DEFAULT_POLICY),
     titleFor: shippingPageTitle,
-    description: (policy) => `COCO36 ships across India within ${businessDayPhrase(dispatchWindow(policy))} via our courier partners. Free on orders of ${rupeesLabel(policy)} or more; ${feeLabel(policy)} below that.`,
+    description: (policy) => `COCO36 ships across India within ${businessDayPhrase(dispatchWindow(policy))} via our courier partners. Free on orders of ${rupees(policy.freeShippingPaise)} or more; ${rupees(policy.flatShippingPaise)} below that.`,
     crumb: 'Shipping',
     eyebrow: 'Delivery',
     h1: 'Shipping across India',
@@ -318,13 +318,4 @@ export function infoTodos(path: string): string[] {
   return page.sections(DEFAULT_POLICY)
     .map((s) => s.todo)
     .filter((t): t is string => !!t);
-}
-
-function rupeesLabel(policy: StorePolicy): string {
-  return shippingPriceLine(policy).match(/₹[\d,]+/)?.[0] ?? '';
-}
-
-function feeLabel(policy: StorePolicy): string {
-  const found = shippingPriceLine(policy).match(/₹[\d,]+/g);
-  return found?.[1] ?? '';
 }
