@@ -8,6 +8,7 @@ import { LoadFailed } from '../components/LoadFailed';
 import { SupportContactLink } from '../components/SupportContact';
 import { useResetOnChange } from '../hooks/useResetOnChange';
 import { trackView } from '../lib/trackStatus';
+import { isOwnReference } from '../lib/shipments';
 import {
   TRACK_CANCELLED, TRACK_MANUAL_NOTE, TRACK_NOT_FOUND, TRACK_RETURNED, TRACK_SIGN_IN,
 } from '../content/accountCopy';
@@ -30,7 +31,8 @@ interface Shipment {
  *
  * RLS (customers_read_own_shipments) returns the row only to the signed-in
  * customer who placed the order. A manual AWB (no Shiprocket shipment id)
- * follows the order status (F55) and has no Shiprocket link.
+ * follows the order status (F55) and has no Shiprocket link. Our own pickup and
+ * hand-delivery references are not AWBs: they are answered without a read.
  */
 export const Track = () => {
   const { awb } = useParams<{ awb: string }>();
@@ -50,6 +52,10 @@ export const Track = () => {
   useEffect(() => {
     if (authLoading) return;
     if (!awb) return;
+    if (isOwnReference(awb)) {
+      setLoading(false);
+      return;
+    }
     let live = true;
     (async () => {
       const { data, error } = await supabase
@@ -81,6 +87,7 @@ export const Track = () => {
   const manual = !!shipment && shipment.shiprocket_shipment_id == null;
   const view = trackView({ shipmentStatus: shipment?.status, orderStatus: orderRow?.status, manual });
   const activeIndex = view.activeIndex;
+  const statusLine = view.cancelled ? TRACK_CANCELLED : view.problem ?? (view.returned ? TRACK_RETURNED : null);
 
   return (
     <div className="bg-brand-paper min-h-screen pt-20 md:pt-24">
@@ -138,9 +145,9 @@ export const Track = () => {
               )}
             </div>
 
-            {(view.cancelled || view.returned) && (
+            {statusLine && (
               <p className="bg-white border border-brand-ink/10 p-4 text-sm text-brand-ink" role="status">
-                {view.cancelled ? TRACK_CANCELLED : TRACK_RETURNED}
+                {statusLine}
               </p>
             )}
 
@@ -149,7 +156,7 @@ export const Track = () => {
               <ol className="space-y-6">
                 {STATES.map((s, i) => {
                   const reached = activeIndex >= i;
-                  const current = activeIndex === i;
+                  const current = activeIndex === i && !view.problem;
                   return (
                     <li key={s.id} className="flex items-start gap-4">
                       <div
