@@ -74,7 +74,8 @@ describe('recipes batch 1', () => {
     const text = visible(r.body);
     expect(text).toContain(RECIPES_HUB.h1);
     expect(text).toContain('These recipes are written in metric weights for home bakers in India');
-    expect(text).toContain('not a claim that COCO36 has tested every batch');
+    expect(text).toContain('These are standard methods.');
+    expect(text).not.toContain('tested every batch');
     expect(text).toContain('coming soon to the COCO36 shop');
     for (const link of RECIPE_INDEX_LINKS) {
       expect(r.body).toContain(`href="${link.href}"`);
