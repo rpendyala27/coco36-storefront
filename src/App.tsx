@@ -244,7 +244,7 @@ export default function App() {
         </main>
 
         {/* FOOTER */}
-        <footer id="site-footer" className="bg-brand-forest text-white px-6 md:px-12 lg:px-20 pt-16 pb-10 mt-8">
+        <footer id="site-footer" className="bg-brand-forest text-white px-6 md:px-12 lg:px-20 pt-16 pb-10 mt-8 print:hidden">
           <div className="max-w-7xl mx-auto">
             <div className="grid grid-cols-2 md:grid-cols-6 gap-10 mb-12" onClick={(e) => footerLinkToTop(e)}>
               {/* Brand col */}

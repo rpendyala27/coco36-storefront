@@ -12,11 +12,17 @@ import { InvoicePrintButton, SellerDetailsUnavailable } from '../components/Invo
 import { CreditNoteTemplate } from '../components/CreditNoteTemplate';
 import { buyerSnapshot, type Embed } from '../lib/invoices';
 import type { InvoiceSettings } from '../lib/invoice-types';
+import { DocumentTabTitle, documentTitle } from '../lib/documentTitle';
+import { DOCUMENT_HEADING_CLASS, DocumentScrollBox } from '../components/DocumentScrollBox';
 
 type Party = { name?: string | null; email?: string | null; phone?: string | null; gstin?: string | null };
 type Addr = { gstin?: string | null; name?: string | null; line1?: string | null; line2?: string | null; city?: string | null; state?: string | null; pincode?: string | null };
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const HEADING_ID = 'credit-note-heading';
+/** The page's heading wherever the credit note itself, with its number, is not on screen. */
+const PAGE_HEADING = <h1 className="sr-only">Credit note</h1>;
 
 /**
  * /account/orders/:id/credit-notes/:cnId — the shopper's printable GST credit
@@ -120,6 +126,7 @@ export const AccountCreditNote = () => {
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-brand-paper">
+        {PAGE_HEADING}
         <p className="text-sm text-brand-muted">Loading credit note…</p>
       </div>
     );
@@ -127,6 +134,7 @@ export const AccountCreditNote = () => {
   if (failed && !doc) {
     return (
       <div className="min-h-screen pt-24 px-6 max-w-2xl mx-auto text-center">
+        {PAGE_HEADING}
         <div className="mb-6">
           <LoadFailed onRetry={() => { setLoading(true); setAttempt((n) => n + 1); }} />
         </div>
@@ -139,6 +147,7 @@ export const AccountCreditNote = () => {
   if (!doc || !party || !settings || !creditNoteReconciles(doc)) {
     return (
       <div className="min-h-screen pt-24 px-6 max-w-2xl mx-auto text-center">
+        {PAGE_HEADING}
         <p className="text-sm text-brand-ink bg-brand-surface border border-brand-ink/10 px-4 py-3 mb-6">
           Credit note not available here. For a copy, contact support with your order number.
         </p>
@@ -153,37 +162,41 @@ export const AccountCreditNote = () => {
   const c = party.customer;
   const a = party.addr;
   return (
-    <>
-      <div className="print:hidden bg-brand-paper border-b border-brand-ink/10 px-6 py-3 flex items-center justify-between sticky top-0 z-10">
-        <Link to={`/account/orders/${id}`} className="flex items-center gap-2 text-sm text-brand-muted hover:text-brand-ink transition-colors">
+    // The site header is fixed and 80px tall: the page starts below it, and the bar sticks below it.
+    <div className="pt-20 print:pt-0">
+      {canPrint ? <DocumentTabTitle title={documentTitle('Credit note', doc.number)} /> : PAGE_HEADING}
+      <div className="print:hidden bg-brand-paper border-b border-brand-ink/10 px-6 py-3 flex items-center justify-between sticky top-20 z-10">
+        <Link to={`/account/orders/${id}`} className="flex items-center gap-2 min-h-11 text-sm text-brand-muted hover:text-brand-ink transition-colors">
           <ArrowLeft size={14} /> Back to order
         </Link>
         {canPrint ? (
           <div className="flex items-center gap-3">
-            <span className="text-xs text-brand-muted">
+            <h1 id={HEADING_ID} className={DOCUMENT_HEADING_CLASS}>
               Credit note <span className="font-mono font-bold text-brand-ink">{doc.number}</span>
-            </span>
+            </h1>
             <InvoicePrintButton />
           </div>
         ) : null}
       </div>
       {canPrint && settings.seller ? (
-        <CreditNoteTemplate
-          doc={doc}
-          seller={settings.seller}
-          customer={{
-            name: c.name ?? a.name ?? '', email: c.email ?? '', phone: c.phone ?? '', gstin: c.gstin ?? null,
-            line1: a.line1 ?? '', line2: a.line2 ?? '', city: a.city ?? '', state: a.state ?? '', pincode: a.pincode ?? '',
-          }}
-          ship={{
-            name: party.ship.name ?? '', line1: party.ship.line1 ?? '', line2: party.ship.line2 ?? '',
-            city: party.ship.city ?? '', state: party.ship.state ?? '', pincode: party.ship.pincode ?? '',
-          }}
-          codes={party.codes}
-        />
+        <DocumentScrollBox labelledBy={HEADING_ID}>
+          <CreditNoteTemplate
+            doc={doc}
+            seller={settings.seller}
+            customer={{
+              name: c.name ?? a.name ?? '', email: c.email ?? '', phone: c.phone ?? '', gstin: c.gstin ?? null,
+              line1: a.line1 ?? '', line2: a.line2 ?? '', city: a.city ?? '', state: a.state ?? '', pincode: a.pincode ?? '',
+            }}
+            ship={{
+              name: party.ship.name ?? '', line1: party.ship.line1 ?? '', line2: party.ship.line2 ?? '',
+              city: party.ship.city ?? '', state: party.ship.state ?? '', pincode: party.ship.pincode ?? '',
+            }}
+            codes={party.codes}
+          />
+        </DocumentScrollBox>
       ) : (
         <SellerDetailsUnavailable onRetry={() => window.location.reload()} />
       )}
-    </>
+    </div>
   );
 };

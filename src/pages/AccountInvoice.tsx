@@ -12,8 +12,14 @@ import { invoicePaymentLabel, type InvoicePayment } from '../lib/invoicePaymentL
 import { buyerSnapshot, currentInvoice, type Embed } from '../lib/invoices';
 import type { InvoiceBreakup, InvoiceSettings } from '../lib/invoice-types';
 import { INVOICE_CANCELLED_NONE, INVOICE_CANCELLED_NOTE, INVOICE_NOT_YET } from '../content/accountCopy';
+import { DocumentTabTitle, documentTitle } from '../lib/documentTitle';
+import { DOCUMENT_HEADING_CLASS, DocumentScrollBox } from '../components/DocumentScrollBox';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const HEADING_ID = 'invoice-heading';
+/** The page's heading wherever the invoice itself, with its number, is not on screen. */
+const PAGE_HEADING = <h1 className="sr-only">Invoice</h1>;
 
 interface InvoiceRow {
   id:             string;
@@ -179,6 +185,7 @@ export const AccountInvoice = () => {
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-brand-paper">
+        {PAGE_HEADING}
         <p className="text-sm text-brand-muted">Loading invoice…</p>
       </div>
     );
@@ -188,6 +195,7 @@ export const AccountInvoice = () => {
   if (failed && !order) {
     return (
       <div className="min-h-screen pt-24 px-6 max-w-2xl mx-auto text-center">
+        {PAGE_HEADING}
         <div className="mb-6">
           <LoadFailed onRetry={() => { setLoading(true); setAttempt((n) => n + 1); }} />
         </div>
@@ -202,6 +210,7 @@ export const AccountInvoice = () => {
   if (error || !order || !settings) {
     return (
       <div className="min-h-screen pt-24 px-6 max-w-2xl mx-auto text-center">
+        {PAGE_HEADING}
         <p className="text-sm text-red-700 bg-red-50 border border-red-200 px-4 py-3 mb-6">
           {error ?? 'Could not load invoice.'}
         </p>
@@ -245,21 +254,23 @@ export const AccountInvoice = () => {
   // Null on an invoice issued before the snapshot: print the profile, as then.
   const buyer = buyerSnapshot(invoice);
   return (
-    <>
+    // The site header is fixed and 80px tall: the page starts below it, and the bar sticks below it.
+    <div className="pt-20 print:pt-0">
+      {canPrint ? <DocumentTabTitle title={documentTitle('Invoice', invoice.invoice_number)} /> : PAGE_HEADING}
       {/* Toolbar — hidden on print */}
-      <div className="print:hidden bg-brand-paper border-b border-brand-ink/10 px-6 py-3 flex items-center justify-between sticky top-0 z-10">
+      <div className="print:hidden bg-brand-paper border-b border-brand-ink/10 px-6 py-3 flex items-center justify-between sticky top-20 z-10">
         <Link
           to={`/account/orders/${order.id}`}
-          className="flex items-center gap-2 text-sm text-brand-muted hover:text-brand-ink transition-colors"
+          className="flex items-center gap-2 min-h-11 text-sm text-brand-muted hover:text-brand-ink transition-colors"
         >
           <ArrowLeft size={14} /> Back to order
         </Link>
         <div className="flex items-center gap-3">
           {canPrint ? (
             <>
-              <span className="text-xs text-brand-muted">
+              <h1 id={HEADING_ID} className={DOCUMENT_HEADING_CLASS}>
                 Invoice <span className="font-mono font-bold text-brand-ink">{invoice.invoice_number}</span>
-              </span>
+              </h1>
               <InvoicePrintButton />
             </>
           ) : null}
@@ -273,35 +284,37 @@ export const AccountInvoice = () => {
       )}
 
       {canPrint ? (
-        <InvoiceTemplate
-          invoiceNumber={invoice.invoice_number}
-          invoiceDate={new Date(invoice.issued_at)}
-          orderNumber={order.order_number}
-          orderDate={new Date(order.placed_at)}
-          paymentLabel={invoicePaymentLabel({ payment_method: order.payment_method }, payments ?? [])}
-          customer={{
-            name:  buyer?.name ?? order.customer?.name ?? '',
-            email: order.customer?.email ?? '',
-            phone: order.customer?.phone ?? '',
-            gstin: buyer ? buyer.gstin : order.customer?.gstin ?? null,
-          }}
-          ship={{
-            name:    order.ship?.name    ?? '',
-            line1:   order.ship?.line1   ?? '',
-            line2:   order.ship?.line2   ?? '',
-            city:    order.ship?.city    ?? '',
-            state:   order.ship?.state   ?? '',
-            pincode: order.ship?.pincode ?? '',
-          }}
-          breakup={invoice.gst_breakup}
-          settings={settings}
-        />
+        <DocumentScrollBox labelledBy={HEADING_ID}>
+          <InvoiceTemplate
+            invoiceNumber={invoice.invoice_number}
+            invoiceDate={new Date(invoice.issued_at)}
+            orderNumber={order.order_number}
+            orderDate={new Date(order.placed_at)}
+            paymentLabel={invoicePaymentLabel({ payment_method: order.payment_method }, payments ?? [])}
+            customer={{
+              name:  buyer?.name ?? order.customer?.name ?? '',
+              email: order.customer?.email ?? '',
+              phone: order.customer?.phone ?? '',
+              gstin: buyer ? buyer.gstin : order.customer?.gstin ?? null,
+            }}
+            ship={{
+              name:    order.ship?.name    ?? '',
+              line1:   order.ship?.line1   ?? '',
+              line2:   order.ship?.line2   ?? '',
+              city:    order.ship?.city    ?? '',
+              state:   order.ship?.state   ?? '',
+              pincode: order.ship?.pincode ?? '',
+            }}
+            breakup={invoice.gst_breakup}
+            settings={settings}
+          />
+        </DocumentScrollBox>
       ) : (
         <SellerDetailsUnavailable
           onRetry={() => window.location.reload()}
           message={sellerHeaderReady(settings.seller) ? PAYMENT_DETAILS_UNAVAILABLE : undefined}
         />
       )}
-    </>
+    </div>
   );
 };
