@@ -31,8 +31,25 @@ export function applyChanges(items: readonly CartItem[], changes: readonly LineC
   return items.flatMap((i) => {
     const c = changes.find((x) => x.sizeId === i.sizeId);
     if (!c) return [i];
-    return c.qty > 0 ? [{ ...i, quantity: Math.min(i.quantity, c.qty) }] : [];
+    const { quantityWas: _was, ...line } = i;
+    return c.qty > 0 ? [{ ...line, quantity: Math.min(i.quantity, c.qty) }] : [];
   });
+}
+
+/**
+ * Lines above what can be sold come down to it and remember what the shopper
+ * asked for. A sold-out line (0) stays so the shopper sees why; it counts for
+ * nothing and blocks checkout.
+ */
+export function capToStock(items: CartItem[], stock: Stock): CartItem[] {
+  let changed = false;
+  const next = items.map((i) => {
+    const n = availableFor(stock, i.sizeId);
+    if (n === undefined || n <= 0 || i.quantity <= n) return i;
+    changed = true;
+    return { ...i, quantity: n, quantityWas: i.quantityWas ?? i.quantity };
+  });
+  return changed ? next : items;
 }
 
 const listNames = (names: string[]) =>
@@ -84,7 +101,9 @@ export function agreePrices(items: CartItem[]): CartItem[] {
 /** Take what was paid for out of the cart. Anything added since the payment stays. */
 export function takePaid(items: readonly CartItem[], paid: readonly CheckoutLine[]): CartItem[] {
   return items.flatMap((i) => {
-    const left = i.quantity - (paid.find((p) => p.variantId === i.sizeId)?.qty ?? 0);
-    return left > 0 ? [{ ...i, quantity: left }] : [];
+    const qty = paid.find((p) => p.variantId === i.sizeId)?.qty ?? 0;
+    if (qty <= 0) return [i];
+    const { quantityWas: _was, ...line } = i;
+    return i.quantity > qty ? [{ ...line, quantity: i.quantity - qty }] : [];
   });
 }
