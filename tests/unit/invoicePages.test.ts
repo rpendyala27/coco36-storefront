@@ -199,6 +199,12 @@ describe.each([
     expect(tag(page, /<a [^>]*>(?=<svg[^>]*>.*?<\/svg> Back to order)/)).toContain('min-h-11');
   });
 
+  it('keeps the document wide enough on a phone that its columns do not touch, and not on paper', async () => {
+    const box = tag(await open(Page), /<div[^>]*overflow-x-auto[^>]*>/);
+    expect(box).toContain(' *:min-w-3xl ');
+    expect(box).toContain(' print:*:min-w-0');
+  });
+
   it('scrolls the document sideways in its own box, reachable by keyboard and named by the heading', async () => {
     const page = await open(Page);
     const box = tag(page, /<div[^>]*overflow-x-auto[^>]*>/);
