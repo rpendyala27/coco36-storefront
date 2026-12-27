@@ -175,6 +175,9 @@ describe('payment line', () => {
     ['prepaid', [{ ...cash, method: 'bank_transfer' }], 'Paid by bank transfer'],
     ['credit', [owed], 'Credit · Unpaid'],
     ['credit', [{ ...owed, status: 'cancelled' }, { ...cash, method: 'upi' }], 'Credit · Paid by UPI'],
+    // Refunded in full after it was paid.
+    ['credit', [{ ...cash, method: 'upi', status: 'refunded' }], 'Credit · Paid by UPI'],
+    ['prepaid', [{ ...cash, status: 'refunded' }], 'Paid by cash'],
   ])('a manual %s order with %j reads "%s"', async (payment_method, list, line) => {
     payments = () => rows(list);
     for (const channel of ['M', 'B', null]) {
