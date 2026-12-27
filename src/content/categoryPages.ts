@@ -52,14 +52,14 @@ const PAGES: CategoryPageCopy[] = [
   {
     slug: 'flours-grains',
     intro: [
-      'Flours and grains are the base of bread, pastry, cakes and batters. What changes from bag to bag is the plant, how much of it remains in the flour, and how fine it was ground. Wheat flours are talked about by protein. In wheat, protein is a rough guide to gluten: more of it can hold the gas a loaf needs, and less of it suits short crust and many cakes. That is about how dough behaves. It is not a health claim.',
-      'Buckwheat is not wheat. It is a seed, it contains no gluten, and its taste is deeper and more bitter, which is why it turns up in galettes and pancakes. Rye bakes denser and more aromatic than a typical wheat loaf. Spelt is a wheat relative with a nutty flavour, and it still contains gluten, so it cannot stand in where a formula has to be free of gluten. That limit is about the bake, not a diet claim.',
+      'Flours and grains are the base of bread, pastry, cakes and batters. What changes from bag to bag is the plant, how much of it remains in the flour, and how fine it was ground. Wheat flours are talked about by protein. In wheat, protein is a rough guide to gluten: more of it can hold the gas a loaf needs, and less of it suits short crust and many cakes.',
+      'Buckwheat is not wheat. It is a seed, it contains no gluten, and its taste is deeper and more bitter, which is why it turns up in galettes and pancakes. Rye bakes denser and more aromatic than a typical wheat loaf. Spelt is a wheat relative with a nutty flavour, and it still contains gluten, so it cannot stand in where a formula has to be free of gluten.',
       'Keep flour sealed, cool and dry, and off the stove. Wholegrain flours keep more of the germ and go stale sooner than white flours, so buy what you will use. If a bag smells oily, or harshly bitter in a way it did not when you opened it, it is past its best for baking. COCO36 groups these speciality flours and grains here, as specialty baking ingredients from select origins, bought direct from the maker. The flours guide goes further into protein, milling and storage.',
     ],
     faqs: [
       {
         q: 'What does protein mean in a wheat flour?',
-        a: 'In wheat, protein is a rough guide to gluten strength. Higher-protein flours make doughs that can hold gas, which is what bread usually wants. Lower-protein flours are the usual choice for cakes and short pastry. This describes how the dough behaves, not a health effect.',
+        a: 'In wheat, protein is a rough guide to gluten strength. Higher-protein flours make doughs that can hold gas, which is what bread usually wants. Lower-protein flours are the usual choice for cakes and short pastry.',
       },
       {
         q: 'Is buckwheat a kind of wheat?',
@@ -105,7 +105,7 @@ const PAGES: CategoryPageCopy[] = [
     slug: 'spices-pantry',
     intro: [
       'Spices and pantry staples are the small amounts that finish a bake: salt on a caramel, pepper in a shortbread, a pod or a piece of bark infused into cream. Salt sharpens sweetness, keeps bread from tasting flat, and makes chocolate taste more like itself. Flaky sea salt is a finishing salt. The crystals stay visible and crunchy if you add them after baking. Stirred into a batter, they dissolve.',
-      'Whole spices keep their aroma longer than ground ones, because less surface meets the air. Buy them whole when the recipe allows, and grind what you need. True cinnamon and cassia are both sold as cinnamon. They come from related trees and do not taste the same. Nothing here is offered as a health effect. These ingredients are for flavour and, with flaky salt, for texture.',
+      'Whole spices keep their aroma longer than ground ones, because less surface meets the air. Buy them whole when the recipe allows, and grind what you need. True cinnamon and cassia are both sold as cinnamon. They come from related trees and do not taste the same. These ingredients are for flavour and, with flaky salt, for texture.',
       'Keep jars closed, dry and out of the sun, and off the stove, where heat and steam fade them. When a ground spice has lost its smell, replace it. This is the COCO36 pantry category: specialty baking ingredients, including finishing salt and whole spices, from select origins, bought direct from the maker. The spices and salt guide explains how finishing salt is made and how to tell cinnamon from cassia.',
     ],
     faqs: [

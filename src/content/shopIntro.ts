@@ -21,6 +21,6 @@ export function shopPromises(policy: StorePolicy = DEFAULT_POLICY) {
 /** Descriptive catalogue copy, rendered under the product grid. */
 export function shopSeoBelowGrid(): string[] {
   return [
-    'COCO36 is the full catalogue of specialty baking and pastry ingredients we sell to bakers, pastry chefs and chocolatiers across India. The range comes from select origins: whole vanilla, unrefined cane sugars, speciality flours, finishing salt and kits, bought direct from named makers and estates, never through anonymous brokers.',
+    'COCO36 is the full catalogue of specialty baking and pastry ingredients we sell to bakers, pastry chefs and chocolatiers across India. The range comes from select origins: whole vanilla, unrefined cane sugars, speciality flours and finishing salt, bought direct from named makers and estates, never through anonymous brokers.',
   ];
 }

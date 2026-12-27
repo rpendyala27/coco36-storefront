@@ -6,7 +6,8 @@ import { bakingNoteMeta } from '../../src/seo/bakingNoteMeta';
 import { bakingNoteSnapshot } from '../../server/snapshot';
 import { WHOLESALE_GUIDE_PATH, WHOLESALE_MINIMUMS, WHOLESALE_PAYMENT, wholesaleDispatchSentence } from '../../src/content/wholesaleGuide';
 import { bulkGuideHref } from '../../src/content/bulkGuideLink';
-import { PRODUCT_PAGE_SLUGS } from '../../src/content/productPages';
+import { PRODUCT_PAGE_SLUGS, productPage } from '../../src/content/productPages';
+import { CATEGORY_PAGE_SLUGS, categoryPage } from '../../src/content/categoryPages';
 import { filterIndexNowUrls } from '../../server/indexnow';
 import { DESCRIPTION_MAX, TITLE_MAX, stripMarkdown } from '../../src/seo/text';
 import { render, setTemplate } from '../../server/render';
@@ -406,7 +407,7 @@ describe('ingredient notes', () => {
     expect(faq.mainEntity.map((q) => q.acceptedAnswer.text)).toEqual(note!.faqs.map((f) => stripMarkdown(f.a)));
     const text = visible(r.body);
     const faqAt = text.indexOf('Frequently asked questions');
-    const sourcesAt = text.indexOf('Sources for search intent');
+    const sourcesAt = text.indexOf('Sources Checked on 10 November 2026.');
     expect(faqAt).toBeGreaterThan(-1);
     expect(sourcesAt).toBeGreaterThan(faqAt);
     expect(text.indexOf('For Christmas baking in India, use')).toBeGreaterThan(-1);
@@ -506,5 +507,59 @@ describe('ingredient notes', () => {
     expect(bulkGuideHref({ name: 'White Couverture 32%', category: 'Cocoa & Chocolate' })).toBeNull();
     expect(bulkGuideHref({ name: 'Dark muscovado cane sugar', category: 'Sugars & Sweeteners' })).toBeNull();
     for (const slug of PRODUCT_PAGE_SLUGS) expect(bulkGuideHref({ name: slug.replace(/-/g, ' ') })).toBeNull();
+  });
+
+  it('public pages carry no drafting notes, no passed opening date and no talk about themselves', async () => {
+    // Read from what a visitor and Google get (HTML, descriptions, FAQ and
+    // Recipe data), not from source files, where comments may use these words.
+    const BANNED: [string, RegExp][] = [
+      ['reel', /\breels?\b/i],
+      ['cluster', /cluster/i],
+      ['invent stock', /invent(?:ing)? stock/i],
+      ['search intent', /search intent/i],
+      ['pre-script', /pre-script/i],
+      ['pre-written', /pre-written/i],
+      ['early December', /early December/i],
+      ['first week of December', /first week of December/i],
+      ['launch stock', /launch stock/i],
+      ['live page', /live page/i],
+      ['live catalogue', /live catalogue/i],
+      ['this draft', /this draft/i],
+      ['health claim', /health claim/i],
+      ['health effect', /health effect/i],
+      ['diet claim', /diet claim/i],
+      ['Coco36', /Coco36/],
+    ];
+    const found: string[] = [];
+    const check = (text: string, where: string) => {
+      for (const [word, re] of BANNED) if (re.test(text)) found.push(`${where}: ${word}`);
+    };
+
+    const paths = [...BAKING_NOTES.map((n) => n.path), '/trade', '/recipes', '/about', '/contact', '/faq'];
+    for (const p of paths) {
+      const r = await render(p, '', 'coco36.com');
+      expect(r.status, p).toBe(200);
+      check(decode(r.body), p);
+    }
+
+    for (const slug of CATEGORY_PAGE_SLUGS) check(JSON.stringify(categoryPage(slug)), `category ${slug}`);
+
+    // Product copy changes with stock, so read it in each state.
+    const size = (label: string, inStock: boolean) => ({ id: label, label, priceInPaise: 74300, inStock, sku: label });
+    const stockStates = [
+      [],
+      [size('250 g', true)],
+      [size('250 g', false)],
+      [size('250 g', true), size('750 g', false)],
+      [size('250 g', false), size('750 g', false)],
+    ];
+    for (const slug of PRODUCT_PAGE_SLUGS) {
+      for (const sizes of stockStates) {
+        const copy = productPage({ id: slug, name: slug.replace(/-/g, ' '), sizes });
+        expect(copy, slug).toBeDefined();
+        check(JSON.stringify(copy), `product ${slug}`);
+      }
+    }
+    expect([...new Set(found)]).toEqual([]);
   });
 });

@@ -121,7 +121,7 @@ function heritage(p: Product): ProductPageCopy {
       : 'Ships across India.';
   const whenBack = sizes.some((s) => s.inStock)
     ? 'You can order it from this page. Shipping times and fees are on the [shipping](/shipping) page.'
-    : 'This page shows the live price and when it can be ordered again. It does not give a restock date.';
+    : 'This page shows the live price and when it can be ordered again.';
   const orderLine = sizes.some((s) => s.inStock)
     ? 'You can order it from this page and we ship across India.'
     : 'When it is back in stock, you can order it from this page and we ship across India.';
@@ -136,19 +136,19 @@ function heritage(p: Product): ProductPageCopy {
     ]),
     intro: [
       `This heritage sourdough starter kit pairs a living starter from a 100-year SF culture with a heritage flour blend and a banneton, so you can mix, ferment and proof sourdough at home in India.${listed ? ` ${listed}` : ''}`,
-      `The kit is not a jar-and-tools set. The live page lists three things: the living starter, the flour blend and a banneton (a proofing basket for the loaf's final rise). ${orderLine} For flour types and how speciality flours behave in dough, see the [speciality flours guide](/ingredients/flours). Other kits sit in [Mixes & Kits](/shop/category/mixes-kits).`,
+      `The kit has three things: the living starter, the flour blend and a banneton (a proofing basket for the loaf's final rise). ${orderLine} For flour types and how speciality flours behave in dough, see the [speciality flours guide](/ingredients/flours). Other kits sit in [Mixes & Kits](/shop/category/mixes-kits).`,
     ],
     sections: [
       {
         heading: 'What is in the kit',
         paragraphs: [
-          'A living sourdough starter from a 100-year SF culture, a heritage flour blend, and a banneton. The live page does not list any other components.',
+          'A living sourdough starter from a 100-year SF culture, a heritage flour blend, and a banneton.',
         ],
       },
       {
         heading: 'How it differs from a jar-and-tools kit',
         paragraphs: [
-          'Most pages competing for "sourdough starter kit" sell empty jars, spatulas and feeding bands, and you still have to start or buy a culture. This kit is a living culture plus flour and a proofing basket.',
+          'Many sourdough kits are empty jars, spatulas and feeding bands, and you still have to start or buy a culture. This kit is a living culture plus flour and a proofing basket.',
         ],
       },
       {
@@ -161,10 +161,10 @@ function heritage(p: Product): ProductPageCopy {
     faqs: [
       {
         q: 'What is in the heritage sourdough starter kit?',
-        a: 'A living sourdough starter from a 100-year SF culture, a heritage flour blend, and a banneton. The live page does not list any other components.',
+        a: 'A living sourdough starter from a 100-year SF culture, a heritage flour blend, and a banneton.',
       },
       {
-        q: 'Is this the same as the jar-and-tools kits sold as "sourdough starter kits"?',
+        q: 'Is it the same as a jar-and-tools kit?',
         a: 'No. Those kits are usually a jar, a scraper and a feeding band, and you still have to start or buy a culture. This kit is a living starter with flour and a proofing basket.',
       },
       {
@@ -267,7 +267,7 @@ function maldon(p: Product): ProductPageCopy {
       },
       {
         q: 'Where is Maldon salt from?',
-        a: 'The live catalogue lists Maldon Salt Co., origin England, Essex. The maker\'s site says the flakes are hand-harvested in the coastal town of Maldon.',
+        a: 'Maldon, in Essex, England. The maker\'s site says the flakes are hand-harvested in the coastal town of Maldon.',
       },
       {
         q: 'How should I store flaky salt?',
@@ -341,7 +341,7 @@ function darkMuscovado(p: Product): ProductPageCopy {
         heading: 'Sizes',
         paragraphs: [
           status
-            ? `${status} This page does not give a restock date.`
+            ? status
             : 'Sizes and prices are listed on this page.',
         ],
       },
@@ -366,8 +366,8 @@ function darkMuscovado(p: Product): ProductPageCopy {
       {
         q: 'Which sizes are in stock?',
         a: sizes.length
-          ? `On this page, ${listedStatus(sizes)}. Re-check the page before ordering.`
-          : 'Re-check this page for the live price and stock of each size.',
+          ? `On this page, ${listedStatus(sizes)}.`
+          : 'The price and stock of each size are shown on this page.',
       },
       {
         q: 'How do I soften muscovado that has hardened?',
@@ -394,7 +394,7 @@ function lightMuscovado(p: Product): ProductPageCopy {
     : packStatus(sizes);
   const inStockAnswer = sizes.length === 1
     ? `It is listed at ${rupees(sizes[0].priceInPaise)} and is ${stockPhrase(sizes[0])}.`
-    : (listedStatus(sizes) ? `${listedStatus(sizes)}.` : 'Re-check this page for the live price and stock.');
+    : (listedStatus(sizes) ? `${listedStatus(sizes)}.` : 'The price and stock of each size are shown on this page.');
 
   return {
     slug: 'light-muscovado-cane-sugar',
