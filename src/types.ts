@@ -76,6 +76,8 @@ export interface CartItem {
   /** Variant ID — matches Supabase `product_variants.id` when sourced from DB. */
   sizeId: string;
   quantity: number;
+  /** What the shopper asked for, when stock cut the line. Set until they change the line or agree. */
+  quantityWas?: number;
   // denormalized for display
   name: string;
   sizeLabel: string;

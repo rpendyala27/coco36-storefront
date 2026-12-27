@@ -9,7 +9,7 @@ import { authHeader } from '../lib/apiAuth';
 import { newIdempotencyKey } from '../lib/checkout';
 import { refreshStoreConfig, useStoreConfig, ORDERING_CLOSED_MESSAGE } from '../lib/storeConfig';
 import { reportIssuesLabel } from '../content/policyLabels';
-import { availableFor, sellableQty, soldOutItems, stockNote } from '../lib/stock';
+import { availableFor, lineNote, sellableQty, soldOutItems } from '../lib/stock';
 import { trackBeginCheckout, trackPurchase } from '../lib/analytics';
 import { listAddresses, addAddress, withSavedAddress, ADDRESS_SAVE_FAILED_MESSAGE, type BookAddress, type AddressInput } from '../lib/addresses';
 import { AddressForm } from '../components/AddressForm';
@@ -1075,7 +1075,7 @@ export const Checkout = () => {
                       <p className="font-display italic text-base leading-tight">{item.name}</p>
                       <p className="text-[10px] uppercase tracking-widest text-brand-muted font-bold">{item.sizeLabel}</p>
                       {(() => {
-                        const note = stockNote(stock, item.sizeId, item.quantity);
+                        const note = lineNote(item, stock);
                         return note ? (
                           <p className={`text-[11px] font-bold mt-1 ${note === 'Sold out' ? 'text-red-600' : 'text-amber-700'}`}>{note}</p>
                         ) : null;

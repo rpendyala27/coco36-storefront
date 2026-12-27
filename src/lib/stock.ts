@@ -105,6 +105,24 @@ export function limitNote(stock: Stock | null, sizeId: string, qty: number, maxQ
   return n === undefined || n > maxQty ? `You can order at most ${maxQty}` : null;
 }
 
+/**
+ * The note under a cart line, the same in the drawer, /cart and checkout.
+ * A quantity cut to stock stays said until the shopper changes the line.
+ */
+export function lineNote(item: CartItem, stock: Stock | null, maxQty?: number): string | null {
+  if (availableFor(stock, item.sizeId) === 0) return 'Sold out';
+  if (item.quantityWas !== undefined) return `Changed from ${item.quantityWas} to ${item.quantity}`;
+  return limitNote(stock, item.sizeId, item.quantity, maxQty) ?? stockNote(stock, item.sizeId, item.quantity);
+}
+
+/** Why fewer were added than asked, or null when all were. `inCart` is what the cart holds after the add. */
+export function shortAddNote({ asked, added, stock, sizeId, inCart, maxQty }: {
+  asked: number; added: number; stock: Stock | null; sizeId: string; inCart: number; maxQty: number | undefined;
+}): string | null {
+  if (!(added < asked)) return null;
+  return limitNote(stock, sizeId, inCart, maxQty) ?? stockNote(stock, sizeId, inCart);
+}
+
 /** Ids worth asking about: real variant UUIDs only, de-duplicated, sorted (stable cache key). */
 export function stockIds(items: CartItem[]): string[] {
   return [...new Set(items.map((i) => i.sizeId).filter((id) => UUID_RE.test(id)))].sort();
