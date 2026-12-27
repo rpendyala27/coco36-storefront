@@ -1,6 +1,7 @@
 import { useId, type ReactNode } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { fieldTone } from './fieldTone';
+import { count } from '../lib/enquiryForm';
 
 /**
  * A labelled select and a labelled textarea, for the enquiry forms. They take
@@ -18,13 +19,14 @@ type Shared = {
   onDark?: boolean;
 };
 
-/** The label above, the underline around the control, the error below. */
-function Labelled({ id, label, error, onDark, children }: Pick<Shared, 'label' | 'error' | 'onDark'> & { id: string; children: ReactNode }) {
+/** The label above, the underline around the control, then a note (the counter) and the error below. */
+function Labelled({ id, label, error, onDark, note, children }: Pick<Shared, 'label' | 'error' | 'onDark'> & { id: string; note?: ReactNode; children: ReactNode }) {
   const tone = fieldTone(onDark);
   return (
     <div className="space-y-1">
       <label htmlFor={id} className={`block text-[13px] font-medium ${tone.label}`}>{label}</label>
       <div className={`relative border-b ${tone.line}`}>{children}</div>
+      {note}
       {error ? <p id={`${id}-error`} role="alert" className={`text-sm ${tone.error}`}>{error}</p> : null}
     </div>
   );
@@ -37,7 +39,7 @@ export function FormSelect({ label, value, onChange, name, required, error, onDa
 }) {
   const id = useId();
   // The list a browser opens takes each option's own colours, not the page's.
-  const option = onDark ? 'bg-brand-ink text-brand-paper' : undefined;
+  const option = onDark ? 'bg-brand-forest text-brand-paper' : undefined;
   return (
     <Labelled id={id} label={label} error={error} onDark={onDark}>
       <select
@@ -58,13 +60,25 @@ export function FormSelect({ label, value, onChange, name, required, error, onDa
   );
 }
 
-export function FormTextArea({ label, value, onChange, name, required, error, onDark, rows = 5, placeholder }: Shared & {
+/**
+ * `limit` shows a counter under the box ("120 of 2,900"). It does not stop the
+ * typing: a `maxLength` would cut a pasted brief without a word, so the page
+ * checks the length when the form is sent. The box is described by the
+ * counter, or by the error alone once there is one.
+ */
+export function FormTextArea({ label, value, onChange, name, required, error, onDark, rows = 5, placeholder, limit }: Shared & {
   rows?: number;
   placeholder?: string;
+  limit?: number;
 }) {
   const id = useId();
+  const tone = fieldTone(onDark);
+  const counterId = `${id}-count`;
+  const counter = limit === undefined ? null : (
+    <p id={counterId} className={`text-xs ${value.length > limit ? tone.error : tone.aside}`}>{count(value.length)} of {count(limit)}</p>
+  );
   return (
-    <Labelled id={id} label={label} error={error} onDark={onDark}>
+    <Labelled id={id} label={label} error={error} onDark={onDark} note={counter}>
       <textarea
         id={id}
         name={name}
@@ -73,9 +87,9 @@ export function FormTextArea({ label, value, onChange, name, required, error, on
         rows={rows}
         required={required}
         placeholder={placeholder}
-        aria-describedby={error ? `${id}-error` : undefined}
+        aria-describedby={error ? `${id}-error` : counter ? counterId : undefined}
         aria-invalid={error ? true : undefined}
-        className={`block w-full min-w-0 resize-none bg-transparent py-3 text-base focus:outline-none ${fieldTone(onDark).placeholder} placeholder:not-italic`}
+        className={`block w-full min-w-0 resize-none bg-transparent py-3 text-base focus:outline-none ${tone.placeholder} placeholder:not-italic`}
       />
     </Labelled>
   );

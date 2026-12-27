@@ -1,6 +1,7 @@
 import { motion } from 'motion/react';
 import { Link } from 'react-router-dom';
 import { Leaf, Handshake, Eye, ArrowRight, Network } from 'lucide-react';
+import { look } from '../components/businessPageLook';
 
 /**
  * /impact — our commitments page.
@@ -30,32 +31,32 @@ const COMMITMENTS = [
 
 const PRINCIPLES = [
   { n: '01', t: 'Source direct', d: 'We buy from named estates and collectives, not anonymous commodity channels, so the people who grew it are part of the story.' },
-  { n: '02', t: 'Measured, not estimated', d: 'We share numbers only once they are measured, not estimates made to look good.' },
+  { n: '02', t: 'Measured, not estimated', d: 'No estimates made to look good.' },
 ];
 
 export const Impact = () => {
   return (
     <div className="bg-brand-paper">
       {/* HERO */}
-      <section className="relative pt-36 pb-24 px-6 md:px-12 lg:px-20 border-b border-brand-ink/10 overflow-hidden">
-        <div className="max-w-6xl mx-auto">
-          <p className="text-[10px] uppercase tracking-[0.4em] text-brand-leaf font-bold mb-6">
+      <section className={look.hero}>
+        <div className={look.container}>
+          <p className={`${look.eyebrow} mb-4`}>
             Our commitments
           </p>
-          <h1 className="text-5xl md:text-7xl lg:text-9xl mb-10 leading-[0.95] max-w-5xl">
+          <h1 className={`${look.h1} mb-6`}>
             Impact from<br />
-            <span className="italic">the ground up.</span>
+            the ground up.
           </h1>
-          <p className="text-xl md:text-2xl text-brand-ink/70 leading-relaxed font-display italic max-w-3xl">
+          <p className={`${look.lede} max-w-2xl`}>
             We're building COCO36 to measure success in soil health and fair farmer income. Not just kilos shipped.
           </p>
         </div>
       </section>
 
       {/* HONEST NOTE */}
-      <section className="px-6 md:px-12 lg:px-20 py-16 border-b border-brand-ink/10 bg-brand-ink text-brand-paper">
-        <div className="max-w-4xl mx-auto">
-          <p className="text-2xl md:text-3xl font-display italic leading-relaxed">
+      <section className={`${look.section} bg-brand-forest text-brand-paper`}>
+        <div className={look.container}>
+          <p className="text-lg md:text-xl leading-relaxed max-w-3xl">
             We're early. Rather than publish numbers we can't yet stand behind, we're sharing the
             standards we hold ourselves to from day one. We share numbers only once they are
             measured.
@@ -64,17 +65,17 @@ export const Impact = () => {
       </section>
 
       {/* COMMITMENTS */}
-      <section className="px-6 md:px-12 lg:px-20 py-24 border-b border-brand-ink/10">
-        <div className="max-w-7xl mx-auto">
-          <header className="mb-16 max-w-3xl">
-            <p className="text-[10px] uppercase tracking-[0.3em] text-brand-leaf font-bold mb-4">What we hold ourselves to</p>
-            <h2 className="text-4xl md:text-6xl mb-6">Three commitments.</h2>
-            <p className="text-lg text-brand-ink/65 leading-relaxed font-display italic">
+      <section className={`${look.section} border-b border-brand-line`}>
+        <div className={look.container}>
+          <header className="mb-10 md:mb-12 max-w-3xl">
+            <p className={`${look.eyebrow} mb-3`}>What we hold ourselves to</p>
+            <h2 className={`${look.h2} mb-4`}>Three commitments.</h2>
+            <p className={look.lede}>
               Every commercial decision is weighed against these.
             </p>
           </header>
 
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-px bg-brand-ink/10 border border-brand-ink/10">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
             {COMMITMENTS.map((c, i) => (
               <motion.article
                 key={c.title}
@@ -82,13 +83,13 @@ export const Impact = () => {
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
                 transition={{ delay: i * 0.1, duration: 0.6 }}
-                className="bg-brand-paper p-8 md:p-12 lg:p-8 xl:p-12 group hover:bg-brand-surface/30 transition-colors"
+                className={look.card}
               >
-                <div className="w-12 h-12 border border-brand-ink/20 group-hover:border-brand-leaf group-hover:bg-brand-leaf group-hover:text-brand-paper transition-all duration-500 flex items-center justify-center mb-6">
-                  <c.icon size={20} strokeWidth={1.5} />
+                <div className={look.icon}>
+                  <c.icon size={20} strokeWidth={1.5} aria-hidden />
                 </div>
-                <h3 className="text-2xl md:text-3xl mb-4">{c.title}</h3>
-                <p className="text-base text-brand-ink/65 leading-relaxed font-display italic">
+                <h3 className={`${look.h3} mb-2`}>{c.title}</h3>
+                <p className={look.body}>
                   {c.description}
                 </p>
               </motion.article>
@@ -98,11 +99,11 @@ export const Impact = () => {
       </section>
 
       {/* HOW WE WORK */}
-      <section className="px-6 md:px-12 lg:px-20 py-24 border-b border-brand-ink/10 bg-brand-surface">
-        <div className="max-w-7xl mx-auto">
-          <header className="mb-14 max-w-2xl">
-            <p className="text-[10px] uppercase tracking-[0.3em] text-brand-leaf font-bold mb-4">How we work with origin</p>
-            <h2 className="text-4xl md:text-6xl">From farm to your kitchen.</h2>
+      <section className={`${look.section} bg-brand-surface`}>
+        <div className={look.container}>
+          <header className="mb-10 md:mb-12 max-w-3xl">
+            <p className={`${look.eyebrow} mb-3`}>How we work with origin</p>
+            <h2 className={look.h2}>From farm to your kitchen.</h2>
           </header>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {PRINCIPLES.map((p, i) => (
@@ -112,11 +113,11 @@ export const Impact = () => {
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
                 transition={{ delay: i * 0.08, duration: 0.6 }}
-                className="bg-brand-paper p-8 border border-brand-ink/10"
+                className={look.card}
               >
-                <p className="font-display font-bold text-[11px] uppercase tracking-[0.2em] text-brand-leaf mb-4">{p.n}</p>
-                <h3 className="text-2xl mb-3">{p.t}</h3>
-                <p className="text-base text-brand-ink/65 leading-relaxed font-display italic">{p.d}</p>
+                <p className={`${look.eyebrow} mb-3`}>{p.n}</p>
+                <h3 className={`${look.h3} mb-2`}>{p.t}</h3>
+                <p className={look.body}>{p.d}</p>
               </motion.div>
             ))}
           </div>
@@ -124,15 +125,17 @@ export const Impact = () => {
       </section>
 
       {/* CTA */}
-      <section className="px-6 md:px-12 lg:px-20 py-24 text-center">
-        <h2 className="text-4xl md:text-5xl mb-8">See it for yourself.</h2>
-        <div className="flex flex-wrap items-center justify-center gap-4">
-          <Link to="/36-steps" className="btn-primary !px-8 !py-4">
-            <Network size={15} /> Read about our 36 steps
-          </Link>
-          <Link to="/" className="inline-flex items-center gap-2 text-sm font-medium text-brand-forest border border-brand-line rounded-full px-7 py-4 hover:border-brand-forest transition-colors">
-            Shop ingredients <ArrowRight size={14} />
-          </Link>
+      <section className={look.section}>
+        <div className={look.container}>
+          <h2 className={`${look.h2} mb-6`}>See it for yourself.</h2>
+          <div className="flex flex-wrap items-center gap-4">
+            <Link to="/36-steps" className="btn-primary !px-8 !py-4">
+              <Network size={15} aria-hidden /> Read about our 36 steps
+            </Link>
+            <Link to="/" className="inline-flex items-center gap-2 text-sm font-medium text-brand-forest border border-brand-line rounded-full px-7 py-4 hover:border-brand-forest transition-colors">
+              Shop ingredients <ArrowRight size={14} />
+            </Link>
+          </div>
         </div>
       </section>
     </div>
