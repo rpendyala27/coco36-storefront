@@ -1,5 +1,5 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   ChevronDown, ChevronRight, X, Filter,
   LayoutGrid, Flame, Sparkles, Star, type LucideIcon,
@@ -25,18 +25,11 @@ import { ComingSoonRow } from '../components/ComingSoonRow';
 import { browseCategories, listingIntro, productsInCategory, stockedRootCategories } from '../lib/catalog';
 import { designationBrowseTiles } from '../lib/designationTiles';
 import { readTagSlugs, withTagSlugs } from '../lib/shopTags';
+import { MAX_PRICE_STEP, MIN_MAX_PRICE, SORT_KEYS, SORT_LABELS, readShopFilters, withShopFilters, type ShopFilters } from '../lib/shopFilters';
+import { matchesSearch, withCategoryText } from '../lib/catalogSearch';
 import { useSeo } from '../lib/seo';
 import { NOINDEX, categoryCrumbs, notFoundMeta, shopMeta } from '../seo/meta';
 import { GUIDE_LINKS, guidePath } from '../content/guideIndex';
-
-type SortKey = 'recommended' | 'newest' | 'price-asc' | 'price-desc' | 'name';
-const SORT_LABELS: Record<SortKey, string> = {
-  'recommended': 'Recommended',
-  'newest':      'Newest',
-  'price-asc':   'Price ↑',
-  'price-desc':  'Price ↓',
-  'name':        'Name A–Z',
-};
 
 const TILE_ICON: Record<string, LucideIcon> = {
   bestseller: Flame,
@@ -54,6 +47,17 @@ const KIND_TITLES: Record<string, string> = {
   use_case:      'Use &amp; application',
 };
 
+/** The line above the category links when a search finds nothing. */
+const TRY_A_CATEGORY = 'Try one of these categories:';
+
+/** The slider writes the address once it has rested this long. */
+const PRICE_REST_MS = 200;
+
+const shopHref = (path: string, params: URLSearchParams) => {
+  const query = params.toString();
+  return query ? `${path}?${query}` : path;
+};
+
 const countryOf = (origin: string) => (origin.split('·')[0] ?? '').trim() || origin;
 
 /**
@@ -62,12 +66,16 @@ const countryOf = (origin: string) => (origin.split('·')[0] ?? '').trim() || or
  * `?cat=` / `?category=` query URLs redirect here — so each category is a
  * clean, self-canonical, crawlable page. Tiles, pills and the subcategory
  * trail are real <a href> links.
+ *
+ * The search, filters and sort are in the query (SA-07), so a reload, a shared
+ * link and Back all show the same list. A filter change replaces the address.
  */
 export const Shop = () => {
   const { products: PRODUCTS, loading, error: productsError, retry: retryProducts } = useProducts();
   const { tree, loading: treeLoading, error: treeError, retry: retryTree } = useCategories();
   const cfg = useStoreConfig();
   const navigate = useNavigate();
+  const { key: visitKey } = useLocation();
   const { categorySlug } = useParams<{ categorySlug?: string }>();
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -93,21 +101,13 @@ export const Shop = () => {
     : null;
   const unknownCategory = !!categorySlug && !treeLoading && !treeFailed && !activeCategory && !aliasPending && !categoryAlias;
 
-  const [search, setSearch]           = useState(searchParams.get('q') ?? '');
-  const [origins, setOrigins]         = useState<Set<string>>(new Set());
-  const [maxRupees, setMaxRupees]     = useState<number | null>(null);
-  const [sortKey, setSortKey]         = useState<SortKey>('recommended');
+  const search = (searchParams.get('q') ?? '').trim();
+  const filters = useMemo(() => readShopFilters(searchParams), [searchParams]);
+  const sortKey = filters.sort;
   const [sortOpen, setSortOpen]       = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [designation, setDesignation] = useState<string | null>(null); // designation browse filter
   const tagSlugList = useMemo(() => readTagSlugs(searchParams), [searchParams]);
   const tagSlugs = useMemo(() => new Set<string>(tagSlugList), [tagSlugList]);
-
-  // `?q` → search box state.
-  useEffect(() => {
-    const q = searchParams.get('q');
-    if (q !== null) setSearch(q);
-  }, [searchParams]);
 
   // Legacy category query URLs (`?cat=<slug>`, `?category=<name>`) → the clean
   // path. The server already 301s these; this covers in-app navigation.
@@ -119,6 +119,7 @@ export const Shop = () => {
     : undefined;
 
   // Arriving from a header/overlay search → anchor-scroll to the grid once.
+  // Looked at on every visit: a header search on this page does not remount it.
   useEffect(() => {
     try {
       if (!sessionStorage.getItem('coco36.scrollCatalog')) return;
@@ -126,7 +127,7 @@ export const Shop = () => {
       const t = setTimeout(() => document.getElementById('catalog')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 120);
       return () => clearTimeout(t);
     } catch { /* private mode */ }
-  }, []);
+  }, [visitKey]);
 
   const minPaiseOf = (p: typeof PRODUCTS[number]) =>
     p.sizes.length ? Math.min(...p.sizes.map((s) => s.priceInPaise)) : 0;
@@ -135,7 +136,27 @@ export const Shop = () => {
     const max = PRODUCTS.reduce((m, p) => Math.max(m, minPaiseOf(p)), 0) / 100;
     return Math.max(1000, Math.ceil(max / 500) * 500);
   }, [PRODUCTS]);
+  // The slider moves the grid at once and the address when it rests.
+  const [priceDraft, setPriceDraft] = useState<number | null>(null);
+  const wantedMax = priceDraft ?? filters.maxRupees;
+  const maxRupees = wantedMax !== null && wantedMax < priceCeil ? wantedMax : null;
   const priceVal = maxRupees ?? priceCeil;
+  useEffect(() => setPriceDraft(null), [searchParams]);
+  useEffect(() => {
+    if (priceDraft === null) return;
+    const t = setTimeout(() => setFilters({}), PRICE_REST_MS);
+    return () => clearTimeout(t);
+  }, [priceDraft]);
+
+  // Origins and designations the shop does not have are ignored.
+  const origins = useMemo(() => {
+    const known = new Set(PRODUCTS.map((p) => countryOf(p.origin)));
+    return new Set(filters.origins.filter((o) => known.has(o)));
+  }, [PRODUCTS, filters]);
+  // Browse tiles from designation tags on live products (not a fixed slug list).
+  const designationTiles = useMemo(() => designationBrowseTiles(PRODUCTS), [PRODUCTS]);
+  const activeDesignation = designationTiles.find((d) => d.slug === filters.designation) ?? null;
+  const designation = activeDesignation?.slug ?? null;
 
   // The selected category's inclusive subtree — the "roll up".
   const subtree = useMemo(() => (categoryId ? tree.descendantIds(categoryId) : null), [categoryId, tree]);
@@ -176,8 +197,7 @@ export const Shop = () => {
   // Head: same PageMeta the server sent for this URL. Search-result views
   // (`?q=`) keep the /shop canonical and are noindex, per Google's guidance on
   // internal search pages.
-  const urlQuery = searchParams.get('q');
-  const searching = !!(urlQuery && urlQuery.trim());
+  const searching = !!search;
   const meta = useMemo(() => {
     if (unknownCategory) return notFoundMeta();
     if (categorySlug) {
@@ -189,9 +209,11 @@ export const Shop = () => {
   }, [unknownCategory, categorySlug, activeCategory, loading, productsFailed, tree, PRODUCTS, searching]);
   useSeo(meta);
 
+  // The search box and the grid search the same words, parent categories included.
+  const searchable = useMemo(() => withCategoryText(PRODUCTS, tree), [PRODUCTS, tree]);
+
   // ── Filter + sort ──
   const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
     // Selected tags grouped by kind → AND across kinds, OR within a kind.
     const selByKind = new Map<TagKind, Set<string>>();
     tagSlugs.forEach((slug) => {
@@ -199,8 +221,8 @@ export const Shop = () => {
       (selByKind.get(k) ?? selByKind.set(k, new Set()).get(k)!).add(slug);
     });
 
-    let list = PRODUCTS.filter((p) => {
-      if (q && !`${p.name} ${p.brand} ${p.origin} ${p.tag} ${p.category}`.toLowerCase().includes(q)) return false;
+    let list = searchable.filter((p) => {
+      if (!matchesSearch(p, search)) return false;
       if (subtree && !(p.categoryId && subtree.has(p.categoryId))) return false;
       if (designation && !(p.tags ?? []).some((t) => t.slug === designation)) return false;
       if (maxRupees != null && minPaiseOf(p) > maxRupees * 100) return false;
@@ -217,60 +239,53 @@ export const Shop = () => {
       case 'newest':     list = [...list].sort((a, b) => isNew(b) - isNew(a)); break;
     }
     return list;
-  }, [PRODUCTS, subtree, designation, search, origins, tagSlugs, slugKind, maxRupees, sortKey]);
+  }, [searchable, subtree, designation, search, origins, tagSlugs, slugKind, maxRupees, sortKey]);
 
-  const toggleSet = <T,>(set: Set<T>, val: T, setter: (s: Set<T>) => void) => {
-    const next = new Set(set); next.has(val) ? next.delete(val) : next.add(val); setter(next);
-  };
-
-  // Navigate the category tree. Keeps `?q` if present; tags/origins compose but
-  // are PRUNED to what the new category actually offers, so the filters stay in
-  // step with the tiles (no orphaned filter yielding zero results).
-  const selectCategory = (id: string | null) => {
-    setDesignation(null);
-    if (id) {
-      const sub = tree.descendantIds(id);
-      const prods = PRODUCTS.filter((p) => p.categoryId && sub.has(p.categoryId));
-      const availOrigins = new Set(prods.map((p) => countryOf(p.origin)));
-      setOrigins((prev) => new Set([...prev].filter((o) => availOrigins.has(o))));
-      const maxInCat = prods.reduce((m, p) => Math.max(m, minPaiseOf(p)), 0) / 100;
-      setMaxRupees((prev) => (prev != null && prev < maxInCat ? prev : null));
-    }
-    // Category links navigate on their own (they are <Link>s); this only
-    // prunes filters. Use goToCategory() where there's no link (chip removal).
-  };
+  // The address with what the slider shows, also while it is still moving.
+  const current = withShopFilters(searchParams, { maxRupees });
+  const setFilters = (change: Partial<ShopFilters>) => setSearchParams(withShopFilters(current, change), { replace: true });
+  const toggleOrigin = (origin: string) =>
+    setFilters({ origins: origins.has(origin) ? [...origins].filter((o) => o !== origin) : [...origins, origin] });
   const toggleTag = (slug: string) => {
     const next = new Set<string>(tagSlugs);
     if (next.has(slug)) next.delete(slug); else next.add(slug);
-    setSearchParams(withTagSlugs(searchParams, next), { replace: true });
+    setSearchParams(withTagSlugs(current, next), { replace: true });
   };
-  /** URL for a category view (null = all), keeping search and the tag facet.
-   *  Tags are pruned to what that category actually offers. */
+  const clearSearch = () => {
+    const next = new URLSearchParams(current);
+    next.delete('q');
+    setSearchParams(next, { replace: true });
+  };
+
+  /** URL for a category view (null = all). Keeps search, sort, tags, origins
+   *  and price, but PRUNED to what that category actually offers, so the
+   *  filters stay in step with the tiles (no orphaned filter yielding zero
+   *  results). A designation is its own view, so it is dropped. */
   const hrefFor = (id: string | null) => {
     const cat = id ? tree.byId.get(id) : undefined;
-    const q = search.trim();
     let tags = tagSlugList;
+    let keptOrigins = [...origins];
+    let max = maxRupees;
     if (id) {
       const sub = tree.descendantIds(id);
       const prods = PRODUCTS.filter((p) => p.categoryId && sub.has(p.categoryId));
-      const avail = new Set(prods.flatMap((p) => (p.tags ?? []).map((t) => t.slug)));
-      tags = tags.filter((slug) => avail.has(slug));
+      const availTags = new Set(prods.flatMap((p) => (p.tags ?? []).map((t) => t.slug)));
+      tags = tags.filter((slug) => availTags.has(slug));
+      const availOrigins = new Set(prods.map((p) => countryOf(p.origin)));
+      keptOrigins = keptOrigins.filter((o) => availOrigins.has(o));
+      const maxInCat = prods.reduce((m, p) => Math.max(m, minPaiseOf(p)), 0) / 100;
+      if (max !== null && max >= maxInCat) max = null;
     }
-    const params = new URLSearchParams();
-    if (q) params.set('q', q);
-    for (const slug of tags) params.append('tag', slug);
-    const qs = params.toString();
-    return `${cat ? categoryPath(cat) : '/shop'}${qs ? `?${qs}` : ''}`;
-  };
-  const goToCategory = (id: string | null) => {
-    selectCategory(id);
-    navigate(hrefFor(id));
+    const params = withTagSlugs(new URLSearchParams(search ? { q: search } : {}), tags);
+    return shopHref(cat ? categoryPath(cat) : '/shop', withShopFilters(params, { origins: keptOrigins, maxRupees: max, sort: sortKey }));
   };
 
-  // Browse by designation (bestseller / new-arrival) — the tile analogue of a category.
+  // Browse by designation (bestseller / new-arrival) — the tile analogue of a
+  // category. It starts from the whole shop, without the search and the tags.
   const selectDesignation = (slug: string) => {
-    setDesignation(slug);
-    if (categorySlug || searchParams.toString()) navigate('/shop');
+    const params = withTagSlugs(withShopFilters(current, { designation: slug }), []);
+    params.delete('q');
+    navigate(shopHref('/shop', params), { replace: !categorySlug && !search });
     scrollToCatalog();
   };
 
@@ -282,6 +297,10 @@ export const Shop = () => {
   // a filter is set (stripStuck), so it stays stable through the scroll and
   // won't flicker back to tiles.
   const scrollToCatalog = () => { pendingCatalogScroll.current = true; };
+  /** The same for a link. One opened in a new tab leaves this page where it is. */
+  const linkToCatalog = (e: React.MouseEvent) => {
+    if (!(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)) scrollToCatalog();
+  };
 
   // Scroll to the catalog AFTER the pills + filtered grid commit — a single,
   // stable scroll (no correction needed now that the strip pre-collapses).
@@ -290,34 +309,22 @@ export const Shop = () => {
     if (!pendingCatalogScroll.current) return;
     pendingCatalogScroll.current = false;
     document.getElementById('catalog')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }, [categoryId, designation, search]);
+  }, [visitKey]);
 
-  /** Reset every in-page filter (state only — the "Shop all" link navigates). */
-  const resetFilters = () => {
-    setDesignation(null); setOrigins(new Set());
-    setSearch(''); setMaxRupees(null);
-  };
-  const clearAll = () => {
-    resetFilters();
-    if (categorySlug) navigate('/shop'); else setSearchParams({});
-  };
+  /** Everything in the shop. Only the sort stays: it hides nothing. */
+  const allHref = shopHref('/shop', withShopFilters(new URLSearchParams(), { sort: sortKey }));
+  const clearAll = () => navigate(allHref, { replace: !categorySlug });
 
   // Header search → fresh global search: clear facets + category, set ?q, scroll to grid.
   const runSearch = (q: string) => {
-    setDesignation(null); setOrigins(new Set());
-    setSearch(q);
     navigate(q ? `/shop?q=${encodeURIComponent(q)}` : '/shop');
     scrollToCatalog();
   };
 
-  // Browse tiles from designation tags on live products (not a fixed slug list).
-  const designationTiles = useMemo(() => designationBrowseTiles(PRODUCTS), [PRODUCTS]);
   const categoryTiles = useMemo(() => browseCategories(tree, PRODUCTS), [tree, PRODUCTS]);
   // Pill bar: stocked roots only (F21), plus the active one so it stays highlighted.
-  const pillCategories = useMemo(() => {
-    const stocked = new Set(stockedRootCategories(tree, PRODUCTS));
-    return tree.roots.filter((c) => c.id === categoryId || stocked.has(c));
-  }, [tree, PRODUCTS, categoryId]);
+  const stockedCategories = useMemo(() => stockedRootCategories(tree, PRODUCTS), [tree, PRODUCTS]);
+  const pillCategories = tree.roots.filter((c) => c.id === categoryId || stockedCategories.includes(c));
   // The tile strip is the category nav now (the old pill row is gone), so it
   // stays visible whether or not something is selected.
   const showTiles = (categoryTiles.length + designationTiles.length) > 0;
@@ -350,7 +357,7 @@ export const Shop = () => {
   // The strip is collapsed (pills) whenever the user has scrolled past it OR a
   // browse filter is active — so selecting a category keeps it condensed with
   // the active pill, and it never flickers back to tiles while browsing.
-  const stripStuck = stuck || !!(categoryId || designation || search.trim());
+  const stripStuck = stuck || !!(categoryId || designation || search);
 
   // Keep the selected pill in view within the horizontal pill bar (block:nearest
   // so it only pans the bar, never the page).
@@ -364,11 +371,10 @@ export const Shop = () => {
   const breadcrumb   = categoryId ? tree.ancestorsOf(categoryId) : [];
   const drillChildren = categoryId ? tree.childrenOf(categoryId) : [];
   const tagLabel = (slug: string) => slugKindLabel(PRODUCTS, slug) ?? slug;
-  const designationLabel = designationTiles.find((d) => d.slug === designation)?.label ?? null;
-  const activeCount = (categoryId ? 1 : 0) + (designation ? 1 : 0) + origins.size + tagSlugs.size + (maxRupees != null && maxRupees < priceCeil ? 1 : 0);
+  const activeCount = (categoryId ? 1 : 0) + (designation ? 1 : 0) + origins.size + tagSlugs.size + (maxRupees !== null ? 1 : 0);
   // "Shop all" is active only when the catalog is truly unfiltered (incl. origin/
   // tag/price/search), and clicking it resets everything.
-  const noFilters = activeCount === 0 && !search.trim();
+  const noFilters = activeCount === 0 && !search;
 
   const crumbs = activeCategory ? categoryCrumbs(activeCategory, tree) : [{ name: 'Home', path: '/' }, { name: 'Shop', path: '/shop' }];
   const emptyCategory = !!activeCategory && !loading && inCategory.length === 0;
@@ -383,7 +389,7 @@ export const Shop = () => {
   // The filters go away with the grid: the phone sheet must not come back open.
   useEffect(() => { if (gridFailed) setFiltersOpen(false); }, [gridFailed]);
   const searchState = {
-    products: PRODUCTS,
+    products: searchable,
     loading: loading && PRODUCTS.length === 0,
     failed: productsFailed,
     onRetry: retryFailed,
@@ -502,11 +508,11 @@ export const Shop = () => {
                 swap is the reliable choice on real devices. */}
             {stripStuck && (
               <div className="flex gap-2 overflow-x-auto no-scrollbar">
-                <NavPill active={noFilters} to="/shop" onClick={resetFilters}><LayoutGrid size={12} strokeWidth={2.5} /> Shop all</NavPill>
+                <NavPill active={noFilters} to={allHref}><LayoutGrid size={12} strokeWidth={2.5} /> Shop all</NavPill>
                 {designationTiles.map((d) => {
                   const Icon = tileIcon(d.slug);
                   return (
-                    <NavPill key={d.slug} gold active={designation === d.slug} onClick={() => (designation === d.slug ? setDesignation(null) : selectDesignation(d.slug))}>
+                    <NavPill key={d.slug} gold active={designation === d.slug} onClick={() => (designation === d.slug ? setFilters({ designation: null }) : selectDesignation(d.slug))}>
                       <Icon size={12} strokeWidth={2.5} /> {d.label}
                     </NavPill>
                   );
@@ -514,7 +520,7 @@ export const Shop = () => {
                 {pillCategories.map((c) => {
                   const active = breadcrumb[0]?.id === c.id;
                   return (
-                    <NavPill key={c.id} active={active} to={hrefFor(active ? null : c.id)} onClick={() => (active ? selectCategory(null) : (selectCategory(c.id), scrollToCatalog()))}>{c.name}</NavPill>
+                    <NavPill key={c.id} active={active} to={hrefFor(active ? null : c.id)} onClick={active ? undefined : linkToCatalog}>{c.name}</NavPill>
                   );
                 })}
               </div>
@@ -523,11 +529,11 @@ export const Shop = () => {
               <div className="flex gap-3 md:gap-4 items-center">
                 {/* Shop all / Bestsellers / New arrivals — vertical pill stack (equal width, centred) */}
                 <div className="flex flex-col items-stretch justify-center gap-2 shrink-0">
-                  <NavPill active={noFilters} to="/shop" onClick={resetFilters}><LayoutGrid size={12} strokeWidth={2.5} /> Shop all</NavPill>
+                  <NavPill active={noFilters} to={allHref}><LayoutGrid size={12} strokeWidth={2.5} /> Shop all</NavPill>
                   {designationTiles.map((d) => {
                     const Icon = tileIcon(d.slug);
                     return (
-                      <NavPill key={d.slug} gold active={designation === d.slug} onClick={() => (designation === d.slug ? setDesignation(null) : selectDesignation(d.slug))}>
+                      <NavPill key={d.slug} gold active={designation === d.slug} onClick={() => (designation === d.slug ? setFilters({ designation: null }) : selectDesignation(d.slug))}>
                         <Icon size={12} strokeWidth={2.5} /> {d.label}
                       </NavPill>
                     );
@@ -541,7 +547,7 @@ export const Shop = () => {
                       <Link
                         key={c.id}
                         to={hrefFor(active ? null : c.id)}
-                        onClick={() => (active ? selectCategory(null) : (selectCategory(c.id), scrollToCatalog()))}
+                        onClick={active ? undefined : linkToCatalog}
                         aria-label={`Shop ${c.name}`}
                         aria-current={active ? 'page' : undefined}
                         className={`group relative shrink-0 w-40 md:w-44 aspect-[4/3] rounded-xl overflow-hidden text-left snap-start transition-shadow ${active ? 'ring-2 ring-brand-forest ring-offset-2 ring-offset-brand-paper' : 'border border-brand-line hover:ring-2 hover:ring-brand-forest/30 hover:ring-offset-2 hover:ring-offset-brand-paper'}`}
@@ -566,7 +572,6 @@ export const Shop = () => {
                     {i > 0 && <ChevronRight size={12} className="text-brand-muted shrink-0" />}
                     <Link
                       to={hrefFor(c.id)}
-                      onClick={() => selectCategory(c.id)}
                       aria-current={c.id === categoryId ? 'page' : undefined}
                       className={`shrink-0 ${c.id === categoryId ? 'text-brand-forest font-semibold' : 'text-brand-muted hover:text-brand-forest'}`}
                     >
@@ -581,7 +586,6 @@ export const Shop = () => {
                       <Link
                         key={ch.id}
                         to={hrefFor(ch.id)}
-                        onClick={() => selectCategory(ch.id)}
                         className="shrink-0 px-2.5 py-1 rounded-full border border-brand-line text-brand-forest hover:border-brand-forest transition-colors"
                       >
                         {ch.name}
@@ -617,7 +621,7 @@ export const Shop = () => {
               {originFacets.length > 0 && (
                 <FacetGroup title="Origin">
                   {originFacets.map(([o, n]) => (
-                    <FacetRow key={o} label={o} count={n} checked={origins.has(o)} onToggle={() => toggleSet(origins, o, setOrigins)} />
+                    <FacetRow key={o} label={o} count={n} checked={origins.has(o)} onToggle={() => toggleOrigin(o)} />
                   ))}
                 </FacetGroup>
               )}
@@ -631,9 +635,9 @@ export const Shop = () => {
               ))}
 
               <FacetGroup title="Max price">
-                <input type="range" min={200} max={priceCeil} step={100} value={priceVal} onChange={(e) => setMaxRupees(Number(e.target.value))} className="w-full accent-[#4e7d24]" />
+                <input type="range" aria-label="Max price" min={MIN_MAX_PRICE} max={priceCeil} step={MAX_PRICE_STEP} value={priceVal} onChange={(e) => setPriceDraft(Number(e.target.value))} className="w-full accent-[#4e7d24]" />
                 <div className="flex justify-between font-mono text-xs text-brand-muted mt-1">
-                  <span>₹200</span>
+                  <span>₹{MIN_MAX_PRICE}</span>
                   <span className="text-brand-forest">₹{priceVal.toLocaleString('en-IN')}+</span>
                 </div>
               </FacetGroup>
@@ -667,22 +671,22 @@ export const Shop = () => {
                 <button onClick={() => setFiltersOpen(!filtersOpen)} className="lg:hidden flex items-center gap-2 px-3 py-1.5 border border-brand-line rounded-full text-[12px] font-medium">
                   <Filter size={12} /> Filters {activeCount > 0 && `(${activeCount})`}
                 </button>
-                {search && <Chip label={`"${search}"`} onRemove={() => setSearch('')} />}
-                {activeCategory && <Chip label={activeCategory.name} onRemove={() => goToCategory(null)} />}
-                {designationLabel && <Chip label={designationLabel} onRemove={() => setDesignation(null)} />}
-                {[...origins].map((o) => <Chip key={o} label={o} onRemove={() => toggleSet(origins, o, setOrigins)} />)}
+                {search && <Chip label={`"${search}"`} onRemove={clearSearch} />}
+                {activeCategory && <Chip label={activeCategory.name} onRemove={() => navigate(hrefFor(null))} />}
+                {activeDesignation && <Chip label={activeDesignation.label} onRemove={() => setFilters({ designation: null })} />}
+                {[...origins].map((o) => <Chip key={o} label={o} onRemove={() => toggleOrigin(o)} />)}
                 {[...tagSlugs].map((s) => <Chip key={s} label={tagLabel(s)} onRemove={() => toggleTag(s)} />)}
               </div>
               <div className="flex items-center gap-4 flex-shrink-0">
                 {!gridLoading && <span className="eyebrow whitespace-nowrap">{filtered.length} of {PRODUCTS.length}</span>}
                 <div className="relative">
-                  <button onClick={() => setSortOpen(!sortOpen)} className="flex items-center gap-2 px-4 py-2 border border-brand-line rounded-full text-[13px] font-medium hover:border-brand-forest transition-all">
+                  <button onClick={() => setSortOpen(!sortOpen)} aria-expanded={sortOpen} className="flex items-center gap-2 px-4 py-2 border border-brand-line rounded-full text-[13px] font-medium hover:border-brand-forest transition-all">
                     Sort · {SORT_LABELS[sortKey]} <ChevronDown size={13} className={sortOpen ? 'rotate-180' : ''} />
                   </button>
                   {sortOpen && (
                     <div className="absolute right-0 top-full mt-2 w-52 bg-white border border-brand-line rounded-xl shadow-[0_8px_24px_rgba(0,0,0,0.13)] z-30 overflow-hidden">
-                      {(Object.keys(SORT_LABELS) as SortKey[]).map((k) => (
-                        <button key={k} onClick={() => { setSortKey(k); setSortOpen(false); }} className={`w-full text-left px-4 py-2.5 text-[13px] hover:bg-brand-surface transition-colors ${sortKey === k ? 'text-brand-leaf font-semibold' : 'text-brand-forest'}`}>
+                      {SORT_KEYS.map((k) => (
+                        <button key={k} onClick={() => { setFilters({ sort: k }); setSortOpen(false); }} aria-pressed={sortKey === k} className={`w-full text-left px-4 py-2.5 text-[13px] hover:bg-brand-surface transition-colors ${sortKey === k ? 'text-brand-leaf font-semibold' : 'text-brand-forest'}`}>
                           {SORT_LABELS[k]}
                         </button>
                       ))}
@@ -716,8 +720,21 @@ export const Shop = () => {
                 </div>
               </div>
             ) : filtered.length === 0 ? (
-              search.trim() ? (
-                <RequestProduct query={search.trim()} onClear={clearAll} />
+              search ? (
+                <RequestProduct query={search} onClear={clearAll}>
+                  {stockedCategories.length > 0 && (
+                    <div className="mb-6">
+                      <p id="try-a-category" className="text-sm text-brand-muted mb-3">{TRY_A_CATEGORY}</p>
+                      <ul aria-labelledby="try-a-category" className="flex flex-wrap justify-center gap-2">
+                        {stockedCategories.map((c) => (
+                          <li key={c.id}>
+                            <Link to={categoryPath(c)} onClick={linkToCatalog} className="inline-flex min-h-11 items-center rounded-full border border-brand-line bg-white px-4 text-[13px] font-medium text-brand-forest hover:border-brand-forest transition-colors">{c.name}</Link>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </RequestProduct>
               ) : (
                 <div className="py-28 text-center border border-dashed border-brand-line rounded-xl bg-brand-surface">
                   <p className="font-display italic text-2xl text-brand-leaf mb-2">Nothing matches yet</p>
@@ -774,7 +791,7 @@ function slugKindLabel(products: { tags?: { slug: string; label: string }[] }[],
 
 /** Compact nav pill — the condensed (frozen-strip) form of a browse tile.
  *  With `to` it is a real link (categories, "Shop all"); without, a toggle
- *  button (designation filters, which are in-page state). */
+ *  button (designation filters). */
 const NavPill: React.FC<{ active: boolean; gold?: boolean; onClick?: () => void; to?: string; children: React.ReactNode }> = ({ active, gold, onClick, to, children }) => {
   const className = `flex-shrink-0 inline-flex items-center justify-start gap-2 px-3.5 py-1.5 rounded-full text-[12px] md:text-[13px] font-semibold border whitespace-nowrap transition-colors ${
     active
@@ -794,7 +811,7 @@ const FacetGroup: React.FC<{ title: string; children: React.ReactNode }> = ({ ti
 );
 
 const FacetRow: React.FC<{ label: string; count: number; checked: boolean; onToggle: () => void }> = ({ label, count, checked, onToggle }) => (
-  <button onClick={onToggle} className="w-full flex items-center gap-2.5 py-1 max-lg:min-h-11 pointer-coarse:min-h-11 text-left group">
+  <button onClick={onToggle} aria-pressed={checked} className="w-full flex items-center gap-2.5 py-1 max-lg:min-h-11 pointer-coarse:min-h-11 text-left group">
     <span className={`size-4 rounded flex items-center justify-center flex-shrink-0 transition-colors ${checked ? 'bg-brand-forest' : 'border-[1.5px] border-brand-line'}`}>
       {checked && (<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5" /></svg>)}
     </span>

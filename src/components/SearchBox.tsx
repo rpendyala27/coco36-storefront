@@ -4,6 +4,7 @@ import { Search, X } from 'lucide-react';
 import type { SearchProduct } from '../services/productService';
 import { imageUrl } from '../lib/img';
 import { productPath } from '../lib/productPath';
+import { matchesSearch } from '../lib/catalogSearch';
 import { RequestProduct } from './RequestProduct';
 import { ShopNotOpen } from './ShopNotOpen';
 import { LoadFailed } from './LoadFailed';
@@ -11,7 +12,8 @@ import { LoadFailed } from './LoadFailed';
 /**
  * Shared catalogue search with typeahead.
  *
- * - Suggestions appear as you type (top matches by name/brand/origin/category).
+ * - Suggestions appear as you type (every word appears in the name, brand,
+ *   origin or category, see lib/catalogSearch.ts).
  * - Click a suggestion → product page. Enter / "see all" → catalogue filtered
  *   by `?q=`, then anchor-scrolls to the grid (no manual scrolling).
  * - Zero matches → inline "Request this product" (RequestProduct → /api/enquiry),
@@ -35,6 +37,7 @@ interface Props {
   failed?:        boolean;
   onRetry?:       () => void;
   variant?:       'hero' | 'overlay';
+  /** The search in the address. */
   initialValue?:  string;
   autoFocus?:     boolean;
   /** hero: parent applies the query (set ?q + scroll). If omitted we navigate. */
@@ -62,12 +65,17 @@ export function SearchBox({
   const inputRef = useRef<HTMLInputElement>(null);
 
   const matches = useMemo(() => {
-    const t = q.trim().toLowerCase();
-    if (!t) return [];
-    return products
-      .filter((p) => `${p.name} ${p.brand} ${p.origin} ${p.categoryText || p.category}`.toLowerCase().includes(t))
-      .slice(0, 6);
+    if (!q.trim()) return [];
+    return products.filter((p) => matchesSearch(p, q)).slice(0, 6);
   }, [q, products]);
+
+  // Follow the search in the address, but never over what someone is typing.
+  const typing = useRef(false);
+  useEffect(() => {
+    if (typing.current && document.activeElement === inputRef.current) return;
+    typing.current = false;
+    setQ(initialValue);
+  }, [initialValue]);
 
   const showDropdown = open && q.trim().length > 0;
 
@@ -82,6 +90,7 @@ export function SearchBox({
 
   const goToResults = (raw: string) => {
     const query = raw.trim();
+    typing.current = false;
     setOpen(false);
     if (onSubmitQuery) {
       onSubmitQuery(query);                       // hero: same page, parent scrolls
@@ -119,7 +128,7 @@ export function SearchBox({
         <input
           ref={inputRef}
           value={q}
-          onChange={(e) => { setQ(e.target.value); setOpen(true); }}
+          onChange={(e) => { typing.current = true; setQ(e.target.value); setOpen(true); }}
           onFocus={() => setOpen(true)}
           autoFocus={autoFocus}
           placeholder="Search ingredients"
