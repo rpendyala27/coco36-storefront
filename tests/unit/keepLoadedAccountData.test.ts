@@ -74,7 +74,7 @@ vi.mock('../../src/lib/supabase', () => {
       single: () => run(),
       then: (ok: (v: unknown) => unknown, no: (e: unknown) => unknown) => run().then(ok, no),
     };
-    for (const m of ['select', 'is', 'order', 'limit', 'neq']) b[m] = () => b;
+    for (const m of ['select', 'is', 'order', 'limit', 'neq', 'abortSignal']) b[m] = () => b;
     for (const m of ['eq', 'in']) b[m] = (col: string, v: unknown) => { filters[col] = v; return b; };
     return b;
   };
@@ -285,6 +285,34 @@ describe('row, no row, error', () => {
   it('the orders list does not count orders it could not read', async () => {
     tables.orders = () => failed;
     expect((await open(Account)).html()).not.toContain('0 orders');
+  });
+
+  it('an address book read that never answers says so after 5 seconds, and Retry shows the book', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      tables.addresses = () => new Promise(() => {});
+      const shop = await open(Account);
+      const book = () => shop.html().slice(shop.html().indexOf('Saved Addresses'));
+      expect(book()).toContain('Loading');
+      expect(book()).not.toContain(LOAD_FAILED);
+
+      await vi.advanceTimersByTimeAsync(4_999);
+      await shop.settle();
+      expect(book()).not.toContain(LOAD_FAILED);
+
+      await vi.advanceTimersByTimeAsync(1);
+      await shop.settle();
+      expect(book()).toContain(LOAD_FAILED);
+      expect(book()).not.toMatch(NOTHING);
+
+      tables.addresses = () => ok([HOME]);
+      await shop.retry();
+      expect(book()).toContain('1 Test Lane');
+      expect(book()).not.toContain(LOAD_FAILED);
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

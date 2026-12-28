@@ -53,7 +53,9 @@ vi.mock('../../src/lib/supabase', () => ({
           eq: () => ({
             is: () => ({
               order: () => ({
-                order: async () => ({ data: listError ? null : addressRows, error: listError }),
+                order: () => ({
+                  abortSignal: async () => ({ data: listError ? null : addressRows, error: listError }),
+                }),
               }),
             }),
           }),

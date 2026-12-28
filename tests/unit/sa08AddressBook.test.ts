@@ -25,6 +25,7 @@ vi.mock('../../src/lib/supabase', () => ({
       const q = {
         select: () => q,
         order: () => q,
+        abortSignal: () => q,
         update: (p: Patch) => { patch = p; return q; },
         insert: (r: Partial<Row>) => { added = { deleted_at: null, ...r, id: 'new' } as Row; db.rows.push(added); return q; },
         eq: (c: string, v: unknown) => { tests.push((r) => r[c] === v); return q; },
