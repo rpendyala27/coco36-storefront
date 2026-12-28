@@ -1,4 +1,4 @@
-import type { Product, ProductTag } from '../types';
+import type { PackUnit, Product, ProductTag } from '../types';
 
 /**
  * Supabase row → storefront Product. Pure (no client, no import.meta.env) so the
@@ -12,12 +12,16 @@ import type { Product, ProductTag } from '../types';
 /** Columns + embeds for a full product. PostgREST select syntax (same string
  *  works for supabase-js `.select()` and a raw `?select=` query). */
 export const PRODUCT_SELECT = `
-  id, name, brand, origin_country, origin_region, tag_line, description_md, updated_at,
-  variants:product_variants(id, sku_code, size_label, selling_price_paise, mrp_paise, in_stock, sort_order),
+  id, name, brand, origin_country, origin_region, tag_line, description_md, updated_at, shelf_life_days,
+  variants:product_variants(id, sku_code, size_label, selling_price_paise, mrp_paise, in_stock, sort_order, pack:pack_sizes(unit, base_qty)),
   images:product_images(id, url, is_primary, sort_order, alt_text),
   category:categories(id, name, slug, parent_id),
   product_tags(tag:tags(slug, label, kind))
 `;
+
+const PACK_UNITS: readonly unknown[] = ['g', 'ml', 'pc'] satisfies PackUnit[];
+
+const isCount = (v: unknown): v is number => Number.isInteger(v) && (v as number) > 0;
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export function mapSupabaseProduct(row: any): Product {
@@ -62,7 +66,12 @@ export function mapSupabaseProduct(row: any): Product {
       priceInPaise: v.selling_price_paise, // canonical money type
       inStock:      v.in_stock ?? true,
       ...(v.sku_code ? { sku: v.sku_code as string } : {}),
+      ...(isCount(v.pack?.base_qty) && PACK_UNITS.includes(v.pack.unit)
+        ? { netQuantity: { value: v.pack.base_qty, unit: v.pack.unit as PackUnit } } : {}),
+      // The admin refuses an MRP below the price, but an old row can have one.
+      ...(isCount(v.mrp_paise) && v.mrp_paise >= v.selling_price_paise ? { mrpInPaise: v.mrp_paise } : {}),
     })),
+    ...(isCount(row.shelf_life_days) ? { shelfLifeDays: row.shelf_life_days } : {}),
     updatedAt:   row.updated_at ?? undefined,
     // No reviews table exists yet. Never derive these from anything but real
     // reviews — they feed aggregateRating structured data.
