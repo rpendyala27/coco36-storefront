@@ -188,6 +188,9 @@ describe('the product page while its product is read', () => {
     // The two blocks of grey shapes are hidden; the wrapper, which holds the line, is not.
     expect(waiting.match(/<div aria-hidden="true"/g)).toHaveLength(2);
     expect(waiting).toContain('<div className="bg-brand-paper pt-20 min-h-screen">');
+    // The line comes after the shapes. Before them, the page's first blocks would no longer take over
+    // the shapes' nodes in place, and the browser counts that as a jump (0.071 measured at 375 wide).
+    expect(waiting.indexOf('role="status"')).toBeGreaterThan(waiting.lastIndexOf('skeleton'));
     const [beforeShapes] = waiting.split('<div aria-hidden="true"');
     expect(beforeShapes).not.toMatch(/className=[^>]*(skeleton|\$\{line\})/);
   });

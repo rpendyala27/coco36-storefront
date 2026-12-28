@@ -157,7 +157,6 @@ export const ProductDetail = () => {
     const line = 'skeleton inline-block rounded';
     return (
       <div className="bg-brand-paper pt-20 min-h-screen">
-        <p role="status" className="sr-only">Loading…</p>
         <div aria-hidden="true" className="max-w-7xl mx-auto px-4 md:px-8 lg:px-12 pt-6">
           <p className="eyebrow flex flex-col gap-y-1">
             <span className={`${line} w-full sm:w-80`}>&nbsp;</span>
@@ -175,6 +174,8 @@ export const ProductDetail = () => {
             <div className="mt-5 md:mt-7 h-[3.25rem] w-full max-w-md skeleton rounded-full" />
           </div>
         </div>
+        {/* After the shapes: the page's own first two blocks then take over the same two nodes, in place. */}
+        <p role="status" className="sr-only">Loading…</p>
       </div>
     );
   }
