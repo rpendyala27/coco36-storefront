@@ -100,7 +100,8 @@ describe('SF-06 /shop order', () => {
     const band = shop.indexOf('<TrustBand />');
     expect(band).toBeGreaterThan(shop.indexOf('id="catalog"'));
     expect(band).toBeGreaterThan(shop.indexOf('<ProductCard '));
-    expect(band).toBeLessThan(shop.indexOf('<ValueProps '));
+    // The three-up band at the end said the same things a third time (SA-18).
+    expect(shop).not.toContain('ValueProps');
     expect(shop.match(/<TrustBand \/>/g)).toHaveLength(1);
     expect(shop.indexOf('<ShopPromises ')).toBeLessThan(shop.indexOf('id="catalog"'));
   });
@@ -113,7 +114,7 @@ describe('SF-06 /shop order', () => {
   });
 
   it('filter rows are 44px tall on touch screens and below the desktop layout', () => {
-    const row = shop.match(/const FacetRow[\s\S]*?<button[^>]*className="([^"]*)"/)?.[1] ?? '';
+    const row = shop.match(/const FacetRow[\s\S]*?<label[^>]*className="([^"]*)"/)?.[1] ?? '';
     expect(row).toContain('max-lg:min-h-11');
     expect(row).toContain('pointer-coarse:min-h-11');
   });

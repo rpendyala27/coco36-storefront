@@ -124,7 +124,13 @@ function press(label: string, handler: 'onToggle' | 'onRemove' | 'onClick', rend
   const el = elements(tree).find((e) => typeof props(e)[handler] === 'function'
     && (props(e).label === label || [props(e).children].flat().includes(label) || [props(e).children].flat().includes(` ${label}`)));
   if (!el) throw new Error(`nothing to press: ${label}`);
-  (props(el)[handler] as (e: object) => void)({});
+  (props(el)[handler] as (e: object) => void)({ preventDefault() {} });
+  if (rendered) settle();
+}
+/** The sort is a native select (SA-18). */
+const sortBox = () => props(elements(tree).find((e) => e.type === 'select')!);
+function sort(key: string, rendered = true) {
+  (sortBox().onChange as (e: object) => void)({ target: { value: key } });
   if (rendered) settle();
 }
 const linkTo = (text: string) => {
@@ -195,7 +201,8 @@ describe('filters and sort are in the address', () => {
     expect(shown()).toEqual(['p2']);
     open('/shop?sort=price-desc');
     expect(shown()).toEqual(['p3', 'p2', 'p1']);
-    expect(html()).toContain('Sort · Price ↓');
+    expect(sortBox().value).toBe('price-desc');
+    expect(html()).toContain('Price: high to low');
     open('/shop?designation=bestseller&sort=price-desc');
     expect(shown()).toEqual(['p3', 'p1']);
   });
@@ -208,10 +215,8 @@ describe('filters and sort are in the address', () => {
     press('Baking', 'onToggle');
     press('Baking', 'onRemove');
     press('Bestsellers', 'onClick');
-    press('Sort · ', 'onClick');
-    press('Price ↓', 'onClick');
-    press('Sort · ', 'onClick');
-    press('Recommended', 'onClick');
+    sort('price-desc');
+    sort('recommended');
     expect(route.went.every((w) => w.replace)).toBe(true);
     expect(route.went[1].to).toBe('/shop?origin=India&origin=Mauritius');
     expect(address()).toBe('/shop?origin=Mauritius&designation=bestseller');
@@ -221,11 +226,10 @@ describe('filters and sort are in the address', () => {
 
   it('a second tap before the page has caught up keeps the first', () => {
     open('/shop');
-    press('Sort · ', 'onClick');
     press('India', 'onToggle', false);
     press('Mauritius', 'onToggle', false);
     press('Baking', 'onToggle', false);
-    press('Name A–Z', 'onClick');
+    sort('name');
     expect(address()).toBe('/shop?origin=India&origin=Mauritius&tag=baking&sort=name');
   });
 
@@ -261,7 +265,7 @@ describe('filters and sort are in the address', () => {
       vi.runAllTimers();
       settle();
       expect(address()).toBe('/shop?max=500');
-      step('400'); // "Shop all" before it rests: the step is dropped
+      step('400'); // "All" before it rests: the step is dropped
       settle();
       visit('/shop');
       vi.runAllTimers();
@@ -274,7 +278,7 @@ describe('filters and sort are in the address', () => {
     open('/shop?origin=Atlantis&max=abc&sort=cheapest&designation=coming-soon');
     expect(shown()).toEqual(['p1', 'p2', 'p3']);
     expect(html()).not.toContain('Atlantis');
-    expect(html()).toContain('Sort · Recommended');
+    expect(sortBox().value).toBe('recommended');
   });
 
   it('a category link keeps the search and what that category offers', () => {
@@ -285,18 +289,19 @@ describe('filters and sort are in the address', () => {
     expect(linkTo('Sugars & Sweeteners')).toBe('/shop/category/sugars?tag=baking&origin=India');
   });
 
-  it('closing the category chip keeps the other filters; a designation starts from the whole shop', () => {
+  it('the selected category tab leads out of it and keeps the other filters; a designation starts from the whole shop', () => {
     open('/shop/category/sugars?origin=India&sort=name');
-    press('Sugars & Sweeteners', 'onRemove');
-    expect(route.went).toEqual([{ to: '/shop?origin=India&sort=name', replace: false }]);
+    // The category has no chip of its own any more: its tab is the way out (SA-18).
+    expect(elements(tree).some((e) => props(e).label === 'Sugars & Sweeteners' && typeof props(e).onRemove === 'function')).toBe(false);
+    expect(linkTo('Sugars & Sweeteners')).toBe('/shop?origin=India&sort=name');
     open('/shop/category/sugars?tag=baking&origin=India&sort=name');
     press('Bestsellers', 'onClick');
     expect(route.went).toEqual([{ to: '/shop?origin=India&sort=name&designation=bestseller', replace: false }]);
   });
 
-  it('"Clear all" and "Shop all" clear everything but the sort', () => {
+  it('"Clear all" and "All" clear everything but the sort', () => {
     open('/shop?q=sugar&origin=India&max=800&tag=baking&designation=bestseller&sort=name');
-    expect(linkTo(' Shop all')).toBe('/shop?sort=name');
+    expect(linkTo('All')).toBe('/shop?sort=name');
     press('Clear all', 'onClick');
     expect(route.went).toEqual([{ to: '/shop?sort=name', replace: true }]);
     expect(shown()).toHaveLength(3);
@@ -331,7 +336,8 @@ describe('filters and sort are in the address', () => {
 
   it('the sort is called "New arrivals first"', () => {
     open('/shop?sort=newest');
-    expect(html()).toContain('Sort · New arrivals first');
+    expect(sortBox().value).toBe('newest');
+    expect(html()).toContain('New arrivals first');
     expect(html()).not.toContain('Newest');
   });
 });

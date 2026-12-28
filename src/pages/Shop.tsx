@@ -365,9 +365,9 @@ export const Shop = () => {
   const tabAddress = (tab: (typeof tabs)[number]) => {
     if (tab.kind === 'all') return allHref;
     if (tab.kind === 'category') return hrefFor(tab.selected ? null : tab.id);
-    return tab.selected
-      ? shopHref(pathname, withShopFilters(searchParams, { designation: null }))
-      : designationAddress(searchParams, tab.id);
+    // As the address says, without an origin the shop does not have.
+    const here = withShopFilters(searchParams, { origins: [...origins] });
+    return tab.selected ? shopHref(pathname, withShopFilters(here, { designation: null })) : designationAddress(here, tab.id);
   };
   // The price filter is in whole rupees, whatever currency the cards show.
   const priceLabel = `Up to ${formatMoney(priceVal * 100, { code: 'INR' })}`;

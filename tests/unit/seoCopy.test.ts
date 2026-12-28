@@ -23,7 +23,7 @@ describe('SEO copy bounds', () => {
   });
 
   it('the shop lede is one line, the promises are the four labels, and SEO copy sits apart from them', () => {
-    expect(SHOP_LEDE).toBe('Specialty baking and pastry ingredients from select origins, bought direct from the maker, for bakers and pastry chefs across India');
+    expect(SHOP_LEDE).toBe('Specialty baking and pastry ingredients from select origins, bought direct from the maker, for bakers and pastry chefs across India.');
     expect(shopPromises(DEFAULT_POLICY).map((item) => item.label)).toEqual([
       'Direct from the maker',
       shipsInLabel(),
