@@ -41,18 +41,15 @@ describe('SEO copy bounds', () => {
     expect(words(SHOP_LEDE)).toBeLessThan(30);
   });
 
-  it('the four thin categories have a 150–250 word intro and 3–4 FAQs', () => {
+  it('four categories have one short line above the products and three short questions below', () => {
     expect(CATEGORY_PAGE_SLUGS).toEqual([
       'extracts-flavors', 'flours-grains', 'mixes-kits', 'spices-pantry',
     ]);
     for (const slug of CATEGORY_PAGE_SLUGS) {
       const page = categoryPage(slug)!;
-      const n = words(page.intro.join(' '));
-      expect(n, slug).toBeGreaterThanOrEqual(150);
-      expect(n, slug).toBeLessThanOrEqual(250);
-      expect(page.faqs.length, slug).toBeGreaterThanOrEqual(3);
-      expect(page.faqs.length, slug).toBeLessThanOrEqual(4);
-      expect(page.intro.join(' '), slug).toContain('from select origins, bought direct from the maker');
+      expect(words(page.intro), slug).toBeLessThanOrEqual(12);
+      expect(page.faqs.length, slug).toBe(3);
+      for (const f of page.faqs) expect(words(f.a), f.q).toBeLessThanOrEqual(30);
     }
   });
 

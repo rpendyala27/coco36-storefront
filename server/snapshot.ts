@@ -195,9 +195,7 @@ export function categorySnapshot(ctx: SnapshotCtx, c: Category, crumbs: Crumb[])
   const children = ctx.tree.childrenOf(c.id);
   const guides = GUIDES.filter((g) => g.shopCategorySlug === c.slug || g.match.categorySlugs.includes(c.slug));
   const editorial = categoryPage(c.slug);
-  const intro = editorial
-    ? editorial.intro.map((p) => `<p>${esc(p)}</p>`).join('\n')
-    : `<p>${esc(listingIntro(c, items.length))}</p>`;
+  const intro = `<p>${esc(editorial?.intro ?? listingIntro(c, items.length))}</p>`;
   const faq = editorial
     ? `<h2>Frequently asked questions</h2>\n${editorial.faqs.map((f) => `<h3>${esc(f.q)}</h3><p>${linkifyHtml(f.a, esc)}</p>`).join('\n')}`
     : '';

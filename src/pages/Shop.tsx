@@ -394,7 +394,6 @@ export const Shop = () => {
     ? `${activeCategory.name}. Ships across India.`
     : listingIntro(activeCategory, inCategory.length);
   const editorial = categorySlug ? categoryPage(categorySlug) : undefined;
-  const introParas = categorySlug ? (editorial?.intro ?? [shortIntro]) : [];
   // By the address, not the category: the line is there before the categories
   // are in, so the search box below it does not move when they land.
   const relatedGuides = categorySlug
@@ -442,34 +441,11 @@ export const Shop = () => {
                 <SearchBox variant="hero" initialValue={search} {...searchState} shopEmpty={shopEmpty} onSubmitQuery={runSearch} />
               </div>
             </div>
-          ) : introParas.length > 1 ? (
-            <div className="mt-4">
-              {categoryTitle}
-              <div className="mt-4 max-w-3xl space-y-3">
-                {introParas.map((p) => (
-                  <p key={p} className="text-[16px] leading-relaxed text-brand-ink/80">{p}</p>
-                ))}
-              </div>
-              {relatedGuides.length > 0 && (
-                <p className="mt-3 text-sm text-brand-muted">
-                  Buying guide:{' '}
-                  {relatedGuides.map((g, i) => (
-                    <React.Fragment key={g.slug}>
-                      {i > 0 && ' · '}
-                      <Link to={guidePath(g)} className="text-brand-leaf hover:underline">{g.name}</Link>
-                    </React.Fragment>
-                  ))}
-                </p>
-              )}
-              <div className="mt-6 max-w-xl">
-                <SearchBox variant="hero" initialValue={search} {...searchState} shopEmpty={shopEmpty} onSubmitQuery={runSearch} />
-              </div>
-            </div>
           ) : (
             <div className="mt-4 grid gap-5 md:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] md:items-end">
               <div className="min-w-0">
                 {categoryTitle}
-                <p className="mt-3 text-[15px] text-brand-muted max-w-2xl leading-relaxed">{introParas[0]}</p>
+                <p className="mt-3 text-[15px] text-brand-muted max-w-2xl leading-relaxed">{editorial?.intro ?? shortIntro}</p>
                 {relatedGuides.length > 0 && (
                   <p className="mt-3 text-sm text-brand-muted">
                     Buying guide:{' '}
