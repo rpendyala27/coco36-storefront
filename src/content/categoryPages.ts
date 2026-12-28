@@ -33,7 +33,7 @@ const PAGES: CategoryPageCopy[] = [
     intro: 'Flours and grains for bread, pastry, cakes and pancakes.',
     faqs: [
       { q: 'Which flour for bread, and which for cakes?', a: 'Higher-protein wheat flour for bread, lower-protein for cakes and short pastry.' },
-      { q: 'Which of these have no gluten?', a: 'Buckwheat contains no gluten. Spelt and rye do. Always check the label on the pack.' },
+      { q: 'Which of these have no gluten?', a: 'Buckwheat is naturally free of gluten, but check the label on the pack for traces. Spelt and rye contain gluten.' },
       { q: 'How do I store flour?', a: 'Sealed, cool and dry. Wholegrain goes stale sooner, so buy what you will use.' },
     ],
   },
