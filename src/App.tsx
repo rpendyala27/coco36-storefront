@@ -1,5 +1,5 @@
 import { BrowserRouter as Router, Routes, Route, Link, useLocation, useNavigationType, Navigate } from 'react-router-dom';
-import { lazy, Suspense, useEffect, useRef } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef } from 'react';
 import { Navigation } from './components/Navigation';
 import { CartDrawer } from './components/CartDrawer';
 import { AddedBar } from './components/AddedBar';
@@ -18,6 +18,7 @@ import { setPageAddress, trackPageView } from './lib/analytics';
 import { useScrollMemory } from './lib/scrollMemory';
 import { onPageTitle } from './lib/pageTitle';
 import { browserChunkStorage, clearChunkReloadGuard } from './lib/chunkLoad';
+import { dropServerText, keptServerText } from './lib/serverText';
 import { GUIDE_LINKS, guidePath } from './content/guideIndex';
 import { BRAND, LEGAL_NAME, SOCIAL_LINKS } from './seo/site';
 import { SupportContactLink } from './components/SupportContact';
@@ -119,26 +120,52 @@ function ScrollToTop() {
 /**
  * Sits inside the route Suspense so the effect runs only after that route's
  * lazy chunk has committed. A chunk 404 never gets here, and the reload guard
- * stays set. The next successful route clears it.
+ * stays set. The next successful route clears it. The first page being there
+ * also ends the server text's stay: later moves show the loading mark.
  */
 function ChunkReloadSettled() {
   useEffect(() => {
     clearChunkReloadGuard(browserChunkStorage());
+    dropServerText();
   }, []);
   return null;
 }
 
-// Lightweight branded fallback while a route chunk loads. A full screen high,
+/**
+ * The server's own text for this address, on screen until the first page's
+ * file has loaded: the same node the visitor is already reading, moved here in
+ * the commit that empties #root, so no frame is blank and nothing in it moves.
+ * The site's header and footer are on the page by now, so the server's copies
+ * keep their room but are not shown, read out or tabbed to a second time.
+ * Taken off the page when this unmounts, which is also what an error screen does.
+ */
+function ServerText({ node }: { node: HTMLElement }) {
+  const place = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    node.dataset.kept = '';
+    for (const copy of node.querySelectorAll<HTMLElement>(':scope > header, :scope > footer')) copy.inert = true;
+    place.current?.append(node);
+    return () => node.remove();
+  }, [node]);
+  return <div ref={place} className="min-h-svh" />;
+}
+
+// While a route chunk loads. On the first load that is the server's text; on
+// every later move, a lightweight branded mark. A full screen high either way,
 // so the footer stays below the fold: at 60vh it showed under the mark, then
 // jumped away when the page arrived (SA-18).
-const RouteFallback = () => (
-  <div data-loading className="min-h-svh flex items-center justify-center pt-20">
-    <div className="flex flex-col items-center gap-4">
-      <div className="size-10 rounded-full border-2 border-brand-leaf/30 border-t-brand-leaf animate-spin" />
-      <p className="text-xs uppercase tracking-widest font-bold text-brand-muted">Loading…</p>
+const RouteFallback = () => {
+  const serverText = keptServerText();
+  if (serverText) return <ServerText node={serverText} />;
+  return (
+    <div data-loading className="min-h-svh flex items-center justify-center pt-20">
+      <div className="flex flex-col items-center gap-4">
+        <div className="size-10 rounded-full border-2 border-brand-leaf/30 border-t-brand-leaf animate-spin" />
+        <p className="text-xs uppercase tracking-widest font-bold text-brand-muted">Loading…</p>
+      </div>
     </div>
-  </div>
-);
+  );
+};
 
 // Branded 404 for unknown URLs (the server already answered with HTTP 404).
 const NOT_FOUND_META = notFoundMeta();

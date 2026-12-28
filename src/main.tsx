@@ -11,6 +11,7 @@ import { initAnalytics } from './lib/analytics';
 import { readConsent } from './lib/consent';
 import { isSupabaseConfigured } from './lib/supabase';
 import { SUPPORT_EMAIL } from './lib/supportContact';
+import { keepServerText } from './lib/serverText';
 
 // Strip the test secret from the URL before Sentry or analytics can read it.
 const sentryTestToken = takeSentryTestToken();
@@ -39,7 +40,12 @@ if (misconfigured) {
   Sentry.captureMessage('Storefront booted without Supabase credentials', 'fatal');
 }
 
-createRoot(document.getElementById('root')!, {
+// React empties #root on its first render. The server's text is remembered
+// first, so it can stay on screen until the first page is ready.
+const root = document.getElementById('root')!;
+keepServerText(root);
+
+createRoot(root, {
   onUncaughtError: Sentry.reactErrorHandler(),
 }).render(
   <StrictMode>
@@ -100,7 +106,7 @@ function ConfigErrorFallback() {
     <div style={{
       minHeight: '100vh', display: 'flex', flexDirection: 'column',
       alignItems: 'center', justifyContent: 'center', padding: '2rem',
-      fontFamily: 'system-ui, sans-serif', textAlign: 'center', background: '#f3f1e8',
+      fontFamily: 'system-ui, sans-serif', textAlign: 'center', background: '#ffffff',
     }}>
       <h1 style={{ fontSize: '2rem', marginBottom: '0.75rem', color: '#1a1a1a' }}>
         The shop is temporarily unavailable.
