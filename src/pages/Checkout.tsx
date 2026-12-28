@@ -537,7 +537,7 @@ export const Checkout = () => {
           takeOut(attemptLines(unanswered));
           return;
         }
-        if (order.kind === 'cancelled') freshAttempt();
+        if (order.kind === 'over') freshAttempt();
       }
 
       // Contact is required (the page is no longer a <form>, so we check here —

@@ -540,10 +540,13 @@ export async function readOwnOrderCheckout(
 
 export type PlacedOrderRead =
   | { kind: 'placed'; orderId: string; orderNumber: string; totalPaise: number }
-  /** No order has this key, or it was cancelled: a new one may be placed. */
-  | { kind: 'none' | 'cancelled' }
+  /** No order has this key, or it is over (cancelled, or an earlier purchase): a new one may be placed. */
+  | { kind: 'none' | 'over' }
   | { kind: 'signed_out' }
   | { kind: 'unreadable' };
+
+/** A found order older than this is an earlier purchase, not the one being placed now. */
+const SAME_PURCHASE_MS = 24 * 60 * 60_000;
 
 /**
  * The shopper's own order made with this idempotency key. Never throws.
@@ -560,13 +563,14 @@ export function findPlacedOrder(
     if (!(await authHeader())) return { kind: 'signed_out' };
     const { data, error } = await client
       .from('orders')
-      .select('id, order_number, total_paise, status')
+      .select('id, order_number, total_paise, status, placed_at')
       .eq('idempotency_key', key)
       .eq('customer_id', customerId)
       .maybeSingle();
     if (error || data === undefined) return { kind: 'unreadable' };
     if (data === null) return { kind: 'none' };
-    if (data.status === 'cancelled') return { kind: 'cancelled' };
+    // A time that can't be read counts as recent: never a second order by mistake.
+    if (data.status === 'cancelled' || Date.now() - Date.parse(data.placed_at) > SAME_PURCHASE_MS) return { kind: 'over' };
     return { kind: 'placed', orderId: data.id, orderNumber: data.order_number, totalPaise: Number(data.total_paise) };
   }).catch(() => ({ kind: 'unreadable' }));
 }

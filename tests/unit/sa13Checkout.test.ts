@@ -375,6 +375,18 @@ describe('the order was placed after all', () => {
     expect(new Set(orderKeys()).size).toBe(2);
   });
 
+  const HOUR = 60 * 60_000;
+  const placedAgo = (ms: number) => found({ status: 'delivered', placed_at: new Date(Date.now() - ms).toISOString() });
+  it('placed more than a day ago: it is an earlier purchase, and the new order goes out with a new key', async () => {
+    await loseTheAnswer();
+    world.order = placedAgo(24 * HOUR + 1_000);
+    answers['/api/orders/create'] = [json(200, { ...PLACED, orderNumber: 'C36-1002' })];
+    await tap();
+    expect(confirmed()?.orderNumber).toBe('C36-1002');
+    expect(new Set(orderKeys()).size).toBe(2);
+  });
+  it('placed within the day: it is this order', async () => { await loseTheAnswer(); world.order = placedAgo(23 * HOUR); await tap(); showsIt(); });
+
   it('the shopper signed out or left during the read: nothing is sent', async () => {
     await loseTheAnswer();
     let answer!: (v: { data: unknown; error: unknown }) => void;
