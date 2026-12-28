@@ -62,9 +62,9 @@ type PaymentMethod = 'prepaid' | 'cod';
 /** The part of the page a refusal is about. */
 type CheckoutPart = 'name' | 'phone' | 'cart' | 'shipping' | 'delivery' | 'billing';
 /** The parts whose message shows at the part itself. Any other refusal shows above Pay. */
+const FORM_PARTS: readonly (CheckoutPart | undefined)[] = ['name', 'phone', 'shipping', 'billing'];
 /** Room for the delivery answer: two lines on a phone, one from 640px. */
 const DELIVERY_ROOM = 'min-h-12 sm:min-h-7';
-const FORM_PARTS: readonly (CheckoutPart | undefined)[] = ['name', 'phone', 'shipping', 'billing'];
 
 /** The cash re-check goes on with the settings it has after this long. */
 const SETTINGS_LIMIT_MS = 8_000;
@@ -138,7 +138,6 @@ export const Checkout = () => {
   }, [visit]);
   const [submitting, setSubmitting] = useState(false);
   const [problem, setProblem] = useState<{ message: string; part?: CheckoutPart } | null>(null);
-  const error = problem?.message ?? null;
   /** Refusals about a part of the form so far. Each one moves focus to that part, also a second for the same mistake. */
   const [refusals, setRefusals] = useState(0);
   const setError = (message: string | null, part?: CheckoutPart) => {
@@ -1299,7 +1298,7 @@ export const Checkout = () => {
               <RemovedLinesNotice removed={removedLines} onDismiss={dismissRemovedLines} />
               <PriceChangeNotice items={items} />
 
-              {legacyItemCount > 0 && !error && (
+              {legacyItemCount > 0 && !payError && (
                 <div className="text-sm text-amber-700 bg-amber-50 border border-amber-200 px-4 py-3 leading-snug">
                   <p className="font-bold mb-1">{legacyItemCount === 1 ? '1 item needs attention' : `${legacyItemCount} items need attention`}</p>
                   <p>We changed our catalogue after you added them. Remove them from your cart, then add them again from the shop.</p>
