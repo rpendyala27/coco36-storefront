@@ -590,12 +590,12 @@ export const Shop = () => {
                 <>
                   {/* Filters and Sort. Their row is there while the list loads, so the cards do not move. */}
                   <div className={`flex items-center justify-between gap-3 ${gridLoading ? 'invisible' : ''}`}>
-                    <button type="button" onClick={() => setFiltersOpen(true)} className="lg:hidden inline-flex h-11 items-center gap-2 rounded-full border border-brand-ink/50 px-4 text-sm font-medium text-brand-forest touch-manipulation active:bg-brand-band">
+                    <button type="button" onClick={() => setFiltersOpen(true)} className="lg:hidden inline-flex h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-brand-ink/50 px-4 text-sm font-medium text-brand-forest touch-manipulation active:bg-brand-band">
                       <Filter size={14} aria-hidden="true" /> Filters{panelCount > 0 && ` (${panelCount})`}
                     </button>
-                    <label className="ml-auto flex items-center gap-2.5 text-sm font-medium text-brand-forest">
+                    <label className="ml-auto flex min-w-0 items-center gap-2.5 text-sm font-medium text-brand-forest">
                       Sort
-                      <select value={sortKey} onChange={(e) => setFilters({ sort: e.target.value as SortKey })} className="h-11 max-w-[60vw] rounded-lg border border-brand-ink/50 bg-white px-3 text-base font-normal text-brand-ink">
+                      <select value={sortKey} onChange={(e) => setFilters({ sort: e.target.value as SortKey })} className="h-11 min-w-0 rounded-lg border border-brand-ink/50 bg-white px-3 text-base font-normal text-brand-ink">
                         {SORT_KEYS.map((k) => <option key={k} value={k}>{SORT_LABELS[k]}</option>)}
                       </select>
                     </label>
