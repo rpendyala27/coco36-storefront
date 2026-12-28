@@ -601,7 +601,8 @@ export const Shop = () => {
                 // Half a screen high, so what follows it stays below the fold as it was under the grey cards.
                 <ShopNotOpen className="flex min-h-[50svh] flex-col justify-center py-20 bg-brand-surface" />
               ) : emptyCategory ? (
-                <div className="py-20 px-6 text-center border border-dashed border-brand-line rounded-xl bg-brand-surface">
+                // Half a screen high, like the box above, for the same reason (SA-11).
+                <div className="flex min-h-[50svh] flex-col justify-center py-20 px-6 text-center border border-dashed border-brand-line rounded-xl bg-brand-surface">
                   <p className="font-display italic text-2xl text-brand-leaf mb-6">Nothing from {activeCategory!.name} right now</p>
                   <div className="flex flex-wrap gap-3 justify-center">
                     <Link to="/shop" className="btn-primary text-sm">Shop all ingredients</Link>

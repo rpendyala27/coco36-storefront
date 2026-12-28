@@ -150,14 +150,17 @@ export const ProductDetail = () => {
   }
 
   // The page's own paddings, gaps and type sizes, with a line where the
-  // breadcrumb will be, so the photo and the title do not move when the
-  // product arrives (SA-11).
+  // breadcrumb will be (two on a phone, where the trail wraps), so the photo
+  // and the title do not move when the product arrives (SA-11).
   if (!resolution) {
     const line = 'skeleton inline-block rounded';
     return (
       <div aria-hidden="true" className="bg-brand-paper pt-20 min-h-screen">
         <div className="max-w-7xl mx-auto px-4 md:px-8 lg:px-12 pt-6">
-          <p className="eyebrow"><span className={`${line} w-56 max-w-full`}>&nbsp;</span></p>
+          <p className="eyebrow flex flex-col gap-y-1">
+            <span className={`${line} w-full sm:w-80`}>&nbsp;</span>
+            <span className={`${line} w-1/2 sm:hidden`}>&nbsp;</span>
+          </p>
         </div>
         <div className="max-w-7xl mx-auto px-4 md:px-8 lg:px-12 py-5 md:py-8 grid grid-cols-1 lg:grid-cols-2 gap-6 md:gap-10 lg:gap-16 items-start">
           <div className="aspect-square skeleton rounded-2xl border border-brand-line" />

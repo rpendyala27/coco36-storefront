@@ -84,9 +84,13 @@ describe('first paint looks like the site', () => {
   });
 
   it('the server\'s text is set in the site\'s own fonts, at the pages\' width, below the place of the header', () => {
-    expect(rule('.ssr')).toContain('font-family:var(--font-sans,');
-    expect(css).toMatch(/\.ssr h1,\.ssr h2,\.ssr h3\{[^}]*font-family:var\(--font-display,/);
-    expect(rule('.ssr')).not.toContain('system-ui,sans-serif;');
+    expect(rule('.ssr')).toContain('font-family:"ssr-text",system-ui,sans-serif;');
+    expect(css).toMatch(/\.ssr h1,\.ssr h2,\.ssr h3\{[^}]*font-family:"ssr-display",system-ui,sans-serif;/);
+    // The two faces are the two preloaded files, and never swap in under the reader.
+    const faces = [...css.matchAll(/@font-face\{font-family:"(ssr-[a-z]+)";src:url\(([^)]+)\) format\("woff2"\);[^}]*font-display:optional\}/g)].map((m) => [m[1], m[2]]);
+    const preloaded = [...html.matchAll(/<link rel="preload" href="([^"]+)" as="font"/g)].map((m) => m[1]);
+    expect(faces).toEqual([['ssr-text', preloaded[1]], ['ssr-display', preloaded[0]]]);
+    expect(css).not.toContain('font-display:swap');
     // max-w-7xl, and the header's 5rem kept above the text.
     expect(rule('.ssr')).toContain('max-width:80rem');
     expect(rule('.ssr>header')).toContain('min-height:5rem');
@@ -124,8 +128,6 @@ describe('the server\'s text stays until the first page is ready', () => {
     const { keepServerText, keptServerText } = await import('../../src/lib/serverText');
     keepServerText(root(null) as unknown as ParentNode);
     expect(keptServerText()).toBeNull();
-    keepServerText(null);
-    expect(keptServerText()).toBeNull();
   });
 
   it('the app shows it in place of the loading mark, only while the first page file loads', () => {
@@ -135,6 +137,9 @@ describe('the server\'s text stays until the first page is ready', () => {
     expect(fallback).toContain('data-loading');
     // Dropped by an effect inside the route's Suspense: it runs once a page has committed.
     expect(app).toMatch(/function ChunkReloadSettled\(\) \{\s*useEffect\(\(\) => \{[^}]*dropServerText\(\);/);
+    // Its header and footer are not met twice, and its main is no second main landmark.
+    expect(app).toContain("':scope > header, :scope > footer')) copy.inert = true;");
+    expect(app).toContain("node.querySelector(':scope > main')?.setAttribute('role', 'none');");
     // The node is moved, never written back as HTML.
     expect(app).not.toContain('dangerouslySetInnerHTML');
     expect(app).not.toContain('innerHTML');

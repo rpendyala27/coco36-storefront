@@ -136,7 +136,8 @@ function ChunkReloadSettled() {
  * file has loaded: the same node the visitor is already reading, moved here in
  * the commit that empties #root, so no frame is blank and nothing in it moves.
  * The site's header and footer are on the page by now, so the server's copies
- * keep their room but are not shown, read out or tabbed to a second time.
+ * keep their room but are not shown, read out or tabbed to a second time, and
+ * its <main> is no second main landmark inside the site's own.
  * Taken off the page when this unmounts, which is also what an error screen does.
  */
 function ServerText({ node }: { node: HTMLElement }) {
@@ -144,6 +145,7 @@ function ServerText({ node }: { node: HTMLElement }) {
   useLayoutEffect(() => {
     node.dataset.kept = '';
     for (const copy of node.querySelectorAll<HTMLElement>(':scope > header, :scope > footer')) copy.inert = true;
+    node.querySelector(':scope > main')?.setAttribute('role', 'none');
     place.current?.append(node);
     return () => node.remove();
   }, [node]);
