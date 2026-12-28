@@ -20,7 +20,7 @@ import { PHONE_INVALID_MESSAGE } from '../lib/phone';
 import { customerNameError, updateOwnProfile } from '../lib/profile';
 import {
   listAddresses, addAddress, replaceAddress, softDeleteAddress, setDefaultAddress, withSavedAddress,
-  ADDRESS_SAVE_FAILED_MESSAGE,
+  ADDRESS_DEFAULT_FAILED_MESSAGE, ADDRESS_REMOVE_FAILED_MESSAGE, ADDRESS_SAVE_FAILED_MESSAGE,
   type BookAddress, type AddressInput,
 } from '../lib/addresses';
 import { AddressForm } from '../components/AddressForm';
@@ -71,6 +71,8 @@ export const Account = () => {
   const [editing, setEditing] = useState<BookAddress | null>(null);
   const [busy, setBusy]       = useState(false);
   const [addressError, setAddressError] = useState<string | null>(null);
+  /** What did not work on one card of the list. */
+  const [cardError, setCardError] = useState<{ id: string; message: string } | null>(null);
 
   // Profile edit state (name + phone; email stays read-only)
   const [editingProfile, setEditingProfile] = useState(false);
@@ -122,6 +124,7 @@ export const Account = () => {
     setEditing(null);
     setBusy(false);
     setAddressError(null);
+    setCardError(null);
     cancelProfileEdit();
   });
 
@@ -222,13 +225,14 @@ export const Account = () => {
     setAddressError(null);
     try {
       // Edit = replace (new row + soft-delete old) so issued orders keep their address.
-      const created = await replaceAddress(user.id, editing.id, { ...input, is_default: input.is_default ?? editing.is_default });
+      const { created, oldRemoved } = await replaceAddress(user.id, editing.id, { ...input, is_default: input.is_default ?? editing.is_default });
       if (uidNow.current !== uid) return;
       if (!created) {
         setAddressError(ADDRESS_SAVE_FAILED_MESSAGE);
         return;
       }
-      setAddresses((shown) => withSavedAddress(shown, created, editing.id));
+      setAddresses((shown) => withSavedAddress(shown, created, oldRemoved ? editing.id : undefined));
+      if (!oldRemoved) setCardError({ id: editing.id, message: ADDRESS_REMOVE_FAILED_MESSAGE });
       refreshAddresses();
       setEditing(null);
     } catch {
@@ -241,24 +245,30 @@ export const Account = () => {
   const handleDelete = async (a: BookAddress) => {
     if (!user) return;
     if (!window.confirm('Remove this address from your book?')) return;
+    setCardError(null);
     const deleted = await softDeleteAddress(user.id, a.id);
     if (uidNow.current !== uid) return;
     // As with a save: on screen now, whatever the next read of the list does.
     if (deleted) setAddresses((shown) => shown.filter((b) => b.id !== a.id));
+    else setCardError({ id: a.id, message: ADDRESS_REMOVE_FAILED_MESSAGE });
     refreshAddresses();
   };
 
   const handleSetDefault = async (a: BookAddress) => {
     if (!user) return;
+    setCardError(null);
     const changed = await setDefaultAddress(user.id, a.id);
     if (uidNow.current !== uid) return;
     if (changed) setAddresses((shown) => withSavedAddress(shown, { ...a, is_default: true }));
+    else setCardError({ id: a.id, message: ADDRESS_DEFAULT_FAILED_MESSAGE });
     refreshAddresses();
   };
 
   if (authLoading) return <AuthPending />;
   if (!user) return null;
 
+  /** A default that could not be unset: "Set default" stays, so it can be tried again. */
+  const twoDefaults = addresses.filter((a) => a.is_default).length > 1;
   const refundsUnknown = Object.values<SettlementCopy>(settlement).some((s) => s.refundsUnknown);
 
   return (
@@ -472,24 +482,25 @@ export const Account = () => {
                         </div>
                         {/* 44px tall each. Delete sits at the far end, away from Edit. */}
                         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm mt-auto pt-1 -mb-2 border-t border-brand-line/60">
-                          {!a.is_default && (
+                          {(!a.is_default || twoDefaults) && (
                             <button onClick={() => handleSetDefault(a)} className="inline-flex min-h-11 items-center gap-1.5 text-brand-muted hover:text-brand-leaf transition-colors">
                               <Star size={14} /> Set default
                             </button>
                           )}
-                          <button onClick={() => setEditing(a)} className="inline-flex min-h-11 min-w-11 items-center gap-1.5 text-brand-muted hover:text-brand-ink transition-colors">
+                          <button onClick={() => { setEditing(a); setCardError(null); }} className="inline-flex min-h-11 min-w-11 items-center gap-1.5 text-brand-muted hover:text-brand-ink transition-colors">
                             <Pencil size={14} /> Edit
                           </button>
                           <button onClick={() => handleDelete(a)} className="ml-auto inline-flex min-h-11 min-w-11 items-center justify-end gap-1.5 text-brand-muted hover:text-red-600 transition-colors">
                             <Trash2 size={14} /> Delete
                           </button>
                         </div>
+                        <AddressSaveAlert message={cardError?.id === a.id ? cardError.message : null} />
                       </li>
                     ))}
                   </ul>
                 )}
                 <button
-                  onClick={() => { setEditing(null); setAdding(true); setAddressError(null); }}
+                  onClick={() => { setEditing(null); setAdding(true); setAddressError(null); setCardError(null); }}
                   className="inline-flex items-center gap-2 text-[11px] uppercase tracking-widest font-bold text-brand-leaf hover:underline"
                 >
                   <Plus size={14} /> Add address

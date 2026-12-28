@@ -1,30 +1,51 @@
-import React, { type ReactNode } from 'react';
-import { Plus } from 'lucide-react';
+import React, { useId, type ReactNode } from 'react';
+import { Pencil, Plus } from 'lucide-react';
+import { AddressSaveAlert } from '../components/AddressSaveAlert';
 import type { BookAddress } from '../lib/addresses';
 
+/** One saved address: the card picks it, Edit beside it opens it in the form. No `onEdit`, no Edit. */
 export const AddressPickCard: React.FC<{
   a: BookAddress;
   selected: boolean;
   onSelect: () => void;
+  onEdit?: () => void;
+  error?: string | null;
   showGstin?: boolean;
-}> = ({ a, selected, onSelect, showGstin }) => {
+}> = ({ a, selected, onSelect, onEdit, error = null, showGstin }) => {
+  const cardId = useId();
   return (
-    <button
-      type="button"
-      onClick={onSelect}
-      className={`text-left border p-3.5 rounded-xl transition-colors ${selected ? 'border-brand-leaf bg-brand-leaf/5' : 'border-brand-line hover:border-brand-forest'}`}
-    >
-      <div className="flex items-center gap-2 mb-1 flex-wrap">
-        {a.label && <span className="text-[11px] font-bold text-brand-ink">{a.label}</span>}
-        {a.is_default && <span className="text-[9px] uppercase tracking-widest font-bold text-brand-leaf bg-brand-leaf/10 px-1.5 py-0.5 rounded">Default</span>}
-        {showGstin && a.gstin && <span className="text-[9px] uppercase tracking-widest font-bold text-brand-muted bg-brand-band px-1.5 py-0.5 rounded">GST</span>}
+    <div className="flex flex-col">
+      <div className="flex flex-1 items-stretch gap-1">
+        <button
+          type="button"
+          id={cardId}
+          onClick={onSelect}
+          className={`flex-1 min-w-0 text-left border p-3.5 rounded-xl transition-colors ${selected ? 'border-brand-leaf bg-brand-leaf/5' : 'border-brand-line hover:border-brand-forest'}`}
+        >
+          <div className="flex items-center gap-2 mb-1 flex-wrap">
+            {a.label && <span className="text-[11px] font-bold text-brand-ink">{a.label}</span>}
+            {a.is_default && <span className="text-[9px] uppercase tracking-widest font-bold text-brand-leaf bg-brand-leaf/10 px-1.5 py-0.5 rounded">Default</span>}
+            {showGstin && a.gstin && <span className="text-[9px] uppercase tracking-widest font-bold text-brand-muted bg-brand-band px-1.5 py-0.5 rounded">GST</span>}
+          </div>
+          <p className="text-sm text-brand-forest leading-snug">{a.line1}{a.line2 ? `, ${a.line2}` : ''}</p>
+          <p className="text-xs text-brand-muted mt-0.5">{a.city}, {a.state} {a.pincode}</p>
+          {showGstin && a.gstin && <p className="text-[11px] text-brand-muted mt-1 font-mono">GSTIN: {a.gstin}</p>}
+        </button>
+        {onEdit && (
+          <button
+            type="button"
+            onClick={onEdit}
+            aria-describedby={cardId}
+            className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 px-2 text-sm text-brand-muted hover:text-brand-ink transition-colors"
+          >
+            <Pencil size={14} /> Edit
+          </button>
+        )}
       </div>
-      <p className="text-sm text-brand-forest leading-snug">{a.line1}{a.line2 ? `, ${a.line2}` : ''}</p>
-      <p className="text-xs text-brand-muted mt-0.5">{a.city}, {a.state} {a.pincode}</p>
-      {showGstin && a.gstin && <p className="text-[11px] text-brand-muted mt-1 font-mono">GSTIN: {a.gstin}</p>}
-    </button>
+      <AddressSaveAlert message={error} />
+    </div>
   );
-}
+};
 
 export function AddNewCard({ onClick }: { onClick: () => void }) {
   return (
