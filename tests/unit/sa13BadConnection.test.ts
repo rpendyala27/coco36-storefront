@@ -236,6 +236,20 @@ describe('the return request', () => {
     expect(new Set(sent.map((r) => r.body)).size).toBeLessThanOrEqual(1);
   });
 
+  it.each([
+    ['its own sentence', 'We could not check this order just now. Please try again in a few minutes.'],
+    ['a text that is not for shoppers', 'internal text'],
+  ])('a 503 from the API says it could not check the order, not that the connection is bad: %s', async (_what, error) => {
+    const page = await open();
+    answer = json(503, { error });
+    props(page.button('Submit Request')!).onClick();
+    await wait();
+    const shown = page.all().map(text);
+    expect(shown).toContain('We could not check this order just now. Please try again in a few minutes.');
+    for (const wrong of [NOT_SENT, 'internal text']) expect(shown).not.toContain(wrong);
+    expect(props(page.button('Submit Request')!).disabled).toBe(false);
+  });
+
   it('a refusal keeps the server\'s sentence, and signed out still says so', async () => {
     const page = await open();
     answer = json(400, { error: 'The return window is over.' });
