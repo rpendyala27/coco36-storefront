@@ -63,6 +63,10 @@ type PaymentMethod = 'prepaid' | 'cod';
 type CheckoutPart = 'name' | 'phone' | 'cart' | 'shipping' | 'delivery' | 'billing';
 /** The parts whose message shows at the part itself. Any other refusal shows above Pay. */
 const FORM_PARTS: readonly (CheckoutPart | undefined)[] = ['name', 'phone', 'shipping', 'billing'];
+const NO_SHIPPING_MESSAGE = 'Choose a shipping address, or fill in a new one and save it.';
+const NO_BILLING_MESSAGE = 'Choose a billing address, or tick "Same as shipping address".';
+const SHIPPING_UNSAVED_MESSAGE = 'Save the address you typed, or cancel it to use the one you chose.';
+const BILLING_UNSAVED_MESSAGE = 'Save the billing address you typed, or cancel it to use the one you chose.';
 /** Room for the delivery answer: two lines on a phone, one from 640px. */
 const DELIVERY_ROOM = 'min-h-12 sm:min-h-7';
 
@@ -137,8 +141,8 @@ export const Checkout = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only a new visit
   }, [visit]);
   const [submitting, setSubmitting] = useState(false);
-  /** `about`: what the refused part held at that moment. */
-  const [problem, setProblem] = useState<{ message: string; part?: CheckoutPart; about?: unknown } | null>(null);
+  /** `about`: what the refused part held at that moment. `unsaved`: refused for an address typed there and not saved. */
+  const [problem, setProblem] = useState<{ message: string; part?: CheckoutPart; about?: unknown; unsaved?: boolean } | null>(null);
   /** Refusals about a part of the form so far. Each one moves focus to that part, also a second for the same mistake. */
   const [refusals, setRefusals] = useState(0);
   /** What a part of the form holds now: the typed name or phone, the chosen address. */
@@ -149,8 +153,8 @@ export const Checkout = () => {
           : part === 'billing' ? billSameAsShip || selectedBillId
             : undefined
   );
-  const setError = (message: string | null, part?: CheckoutPart) => {
-    setProblem(message ? { message, part, about: held(part) } : null);
+  const setError = (message: string | null, part?: CheckoutPart, unsaved = false) => {
+    setProblem(message ? { message, part, about: held(part), unsaved } : null);
     if (message && FORM_PARTS.includes(part)) setRefusals((n) => n + 1);
   };
   /**
@@ -162,11 +166,13 @@ export const Checkout = () => {
   const contactArea = useRef<HTMLElement>(null);
   const shippingArea = useRef<HTMLDivElement>(null);
   const shippingHeading = useRef<HTMLHeadingElement>(null);
+  const billingArea = useRef<HTMLDivElement>(null);
   const billingSame = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (!refusals) return;
     const target = refusalTarget(problem?.part, {
-      contact: contactArea.current, shipping: shippingArea.current, shippingHeading: shippingHeading.current, billingSame: billingSame.current,
+      contact: contactArea.current, shipping: shippingArea.current, shippingHeading: shippingHeading.current,
+      billing: problem?.unsaved ? billingArea.current : null, billingSame: billingSame.current,
     });
     if (!target) return;
     target.focus({ preventScroll: true });
@@ -237,6 +243,20 @@ export const Checkout = () => {
   const [addingBill, setAddingBill]     = useState(false);
   /** The saved address open in the form, and the list its Edit was pressed in. One at a time: a second form could save a row already replaced. */
   const [editing, setEditing]           = useState<{ a: BookAddress; from: 'ship' | 'bill' } | null>(null);
+  // Whether something in the form is typed or changed. Only the form itself knows; it says so on opening too.
+  const [shipTyped, setShipTyped]       = useState(false);
+  const [billTyped, setBillTyped]       = useState(false);
+  const [editTyped, setEditTyped]       = useState(false);
+  /** The edited address is one this order would use. */
+  const editMatters = editTyped && editing !== null
+    && (editing.a.id === selectedShipId || (!billSameAsShip && editing.a.id === selectedBillId));
+  // An address typed for this order and not saved, by the block its form is in: Pay must not quietly use the old one.
+  const shipUnsaved = ((addingShip || noAddresses) && shipTyped) || (editMatters && editing.from === 'ship');
+  const billUnsaved = !billSameAsShip && (((addingBill || noAddresses) && billTyped) || (editMatters && editing.from === 'bill'));
+  // Saved, cancelled or emptied: that message is over, also when the shopper types again.
+  useEffect(() => {
+    if (problem?.unsaved && !(problem.part === 'shipping' ? shipUnsaved : billUnsaved)) setProblem(null);
+  }, [problem, shipUnsaved, billUnsaved]);
   /** The card whose old row could not be hidden after an edit. */
   const [notRemoved, setNotRemoved]     = useState<{ id: string; from: 'ship' | 'bill' } | null>(null);
   const [busyAddr, setBusyAddr]         = useState(false);
@@ -619,7 +639,12 @@ export const Checkout = () => {
       }
 
       if (!selectedShipId) {
-        setError('Choose a shipping address, or fill in a new one and save it.', 'shipping');
+        setError(NO_SHIPPING_MESSAGE, 'shipping');
+        return;
+      }
+      if (shipUnsaved) {
+        // Without a saved address the form has no Cancel.
+        setError(noAddresses ? NO_SHIPPING_MESSAGE : SHIPPING_UNSAVED_MESSAGE, 'shipping', true);
         return;
       }
       const pinErr = shipAddr ? pinProblem(shipAddr.pincode.trim()) : null;
@@ -633,7 +658,11 @@ export const Checkout = () => {
       }
       const billAddressId = billSameAsShip ? selectedShipId : selectedBillId;
       if (!billAddressId) {
-        setError('Choose a billing address, or tick "Same as shipping address".', 'billing');
+        setError(NO_BILLING_MESSAGE, 'billing');
+        return;
+      }
+      if (billUnsaved) {
+        setError(noAddresses ? NO_BILLING_MESSAGE : BILLING_UNSAVED_MESSAGE, 'billing', true);
         return;
       }
 
@@ -1004,6 +1033,7 @@ export const Checkout = () => {
         showDefaultToggle={!editing.a.is_default}
         onSubmit={saveEdit}
         onCancel={() => { setEditing(null); setAddressError(null); }}
+        onChanged={setEditTyped}
       />
       <AddressSaveAlert message={addressError} />
     </div>
@@ -1132,6 +1162,8 @@ export const Checkout = () => {
                       showDefaultToggle={!noAddresses}
                       onSubmit={addShipAddress}
                       onCancel={!noAddresses ? () => { setAddingShip(false); setAddressError(null); } : undefined}
+                      // Open by itself while there is no address: once typed in, it stays when billing is saved first.
+                      onChanged={(typed) => { setShipTyped(typed); if (noAddresses) setAddingShip(typed); }}
                     />
                     <AddressSaveAlert message={addressError} />
                   </div>
@@ -1143,7 +1175,7 @@ export const Checkout = () => {
               </div>
 
               {/* Billing */}
-              <div className="mt-8 pt-6 border-t border-brand-line">
+              <div ref={billingArea} className="mt-8 pt-6 border-t border-brand-line">
                 <h3 className="text-sm font-bold mb-1 flex items-center gap-2">
                   <MapPin size={14} aria-hidden className="text-brand-muted" />
                   <span id="checkout-billing-heading">Billing Address</span>
@@ -1161,12 +1193,12 @@ export const Checkout = () => {
                         setBillId(addresses.find((a) => a.is_default)?.id ?? selectedShipId);
                       }
                     }}
-                    aria-describedby={partError('billing') ? 'checkout-billing-error' : undefined}
+                    aria-describedby={partError('billing') && !problem?.unsaved ? 'checkout-billing-error' : undefined}
                     className="accent-brand-leaf size-4"
                   />
                   Same as shipping address
                 </label>
-                {partError('billing') && (
+                {partError('billing') && !problem?.unsaved && (
                   <p id="checkout-billing-error" role="alert" data-part="billing" className="mb-3 text-sm font-medium text-red-700">{partError('billing')}</p>
                 )}
 
@@ -1193,11 +1225,16 @@ export const Checkout = () => {
                           showDefaultToggle={false}
                           onSubmit={addBillAddress}
                           onCancel={!noAddresses ? () => { setAddingBill(false); setAddressError(null); } : undefined}
+                          onChanged={(typed) => { setBillTyped(typed); if (noAddresses) setAddingBill(typed); }}
                         />
                         <AddressSaveAlert message={addressError} />
                       </div>
                     )}
                   </>
+                )}
+                {/* Under the form it is about, as in the shipping block: focus is in that form. */}
+                {partError('billing') && problem?.unsaved && (
+                  <p role="alert" data-part="billing" className="mt-3 text-sm font-medium text-red-700">{partError('billing')}</p>
                 )}
                 <p className="text-xs text-brand-muted mt-2">
                   For a GST invoice, add the GSTIN on your billing address.

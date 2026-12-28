@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import type { AddressInput } from '../lib/addresses';
 import { pinProblem } from '../lib/delivery';
 import { cleanGstin, gstinProblem } from '../lib/gstin';
@@ -30,17 +30,42 @@ interface Props {
   showNickname?:      boolean;
   onSubmit:           (input: AddressInput) => void;
   onCancel?:          () => void;
+  /** Told on opening, and whenever it turns: does the form hold something the shopper typed or changed? */
+  onChanged?:         (changed: boolean) => void;
+}
+
+interface Fields {
+  label: string; name: string; pincode: string; line1: string; line2: string; city: string; state: string; gstin: string;
+  is_default: boolean; placePin: string; cityFromPin: boolean; stateFromPin: boolean;
+}
+
+/** A city or state that came with the PIN was not typed. In a new address an empty box is nothing typed, also where the name was prefilled. */
+function isChanged(now: Fields, opened: Fields, isNew: boolean): boolean {
+  const typed = (k: 'label' | 'name' | 'pincode' | 'line1' | 'line2' | 'city' | 'state' | 'gstin') => {
+    const v = now[k].trim();
+    return v !== opened[k].trim() && !(isNew && !v);
+  };
+  return typed('label') || typed('name') || typed('pincode') || typed('line1') || typed('line2') || typed('gstin')
+    || (!now.cityFromPin && typed('city')) || (!now.stateFromPin && typed('state'))
+    || now.is_default !== opened.is_default;
+}
+
+/** Its own component, so a form without `onChanged` (Account) has no effect to run. */
+function TellChanged({ changed, onChanged }: { changed: boolean; onChanged: (changed: boolean) => void }) {
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- when the answer turns, not when the page draws again
+  useEffect(() => { onChanged(changed); }, [changed]);
+  return null;
 }
 
 export function AddressForm({
   initial, defaultName, submitLabel = 'Save address', busy,
-  showDefaultToggle = true, showNickname = true, onSubmit, onCancel,
+  showDefaultToggle = true, showNickname = true, onSubmit, onCancel, onChanged,
 }: Props) {
   const [pinHint, setPinHint] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [gstinError, setGstinError] = useState<string | null>(null);
   const pinReq = useRef(0);
-  const [f, setF] = useState({
+  const [f, setF] = useState<Fields>({
     label:   initial?.label   ?? '',
     name:    initial?.name    ?? defaultName ?? '',
     pincode: initial?.pincode ?? '',
@@ -56,6 +81,7 @@ export function AddressForm({
     cityFromPin:  true,
     stateFromPin: true,
   });
+  const opened = useRef(f);
   const set = (k: keyof typeof f, v: string | boolean) => setF((p) => ({ ...p, [k]: v }));
 
   /** A new whole PIN takes away what came with the old one, before the lookup: a slow or failed answer must not leave it. */
@@ -126,6 +152,7 @@ export function AddressForm({
 
   return (
     <form onSubmit={submit} className="grid grid-cols-1 gap-4">
+      {onChanged && <TellChanged changed={isChanged(f, opened.current, !initial)} onChanged={onChanged} />}
       {showNickname && (
         <FormField label="Nickname (optional)" name="label" value={f.label} onChange={(v) => set('label', v)} placeholder="Home, Office, Warehouse…" autoComplete="off" />
       )}
