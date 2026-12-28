@@ -1,5 +1,6 @@
 import { supabase } from './supabase';
 import { ensureCustomer } from './customerSync';
+import { READ_LIMIT_MS, withTimeLimit } from './timeLimit';
 
 /**
  * Customer address book.
@@ -56,15 +57,20 @@ function isCustomerFkViolation(error: { code?: string; message?: string } | null
   return (error.message ?? '').includes('addresses_customer_id_fkey');
 }
 
-/** Live (non-deleted) addresses for the signed-in customer, default first. Throws when they cannot be read. */
+/**
+ * Live (non-deleted) addresses for the signed-in customer, default first.
+ * Throws when they cannot be read, or when there is no answer in time.
+ */
 export async function listAddresses(userId: string): Promise<BookAddress[]> {
-  const { data, error } = await supabase
+  const { data, error } = await withTimeLimit(READ_LIMIT_MS, async (signal) => supabase
     .from('addresses')
     .select(SELECT)
     .eq('customer_id', userId)
     .is('deleted_at', null)
     .order('is_default', { ascending: false })
-    .order('created_at', { ascending: false });
+    .order('created_at', { ascending: false })
+    .abortSignal(signal),
+  ).catch((e: unknown) => ({ data: null, error: { message: e instanceof Error ? e.message : String(e) } }));
   if (error) {
     console.error('[addresses] list', error.message);
     throw new Error('addresses could not be read');
