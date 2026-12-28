@@ -3,6 +3,7 @@ import path from 'node:path';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, setTemplate } from '../../server/render';
 import { resetCatalogCache } from '../../server/catalog';
+import { CATEGORY_PAGE_SLUGS, categoryPage } from '../../src/content/categoryPages';
 import { ownContent } from './ownContent';
 
 /**
@@ -101,6 +102,25 @@ describe('server-rendered pages', () => {
     const beans = await render('/shop/category/vanilla-beans', '', 'coco36.com');
     expect(beans.status).toBe(301);
     expect(beans.headers.Location).toBe('https://coco36.com/shop');
+  });
+
+  it.each(CATEGORY_PAGE_SLUGS)('%s: the server page and the FAQ data say the line and the questions of the page', async (slug) => {
+    const row = { ...category, slug, name: slug };
+    vi.mocked(globalThis.fetch).mockImplementation(async (input) => {
+      const url = String(input);
+      const body = url.includes('/rest/v1/products') ? [{ ...product, category: row }] : url.includes('/rest/v1/categories') ? [row] : [];
+      return new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
+    });
+    const r = await render(`/shop/category/${slug}`, '', 'coco36.com');
+    expect(r.status).toBe(200);
+    const page = categoryPage(slug)!;
+    const own = ownContent(r.body);
+    // The line is the only text between the title and the products.
+    expect(own).toMatch(new RegExp(`</h1>\\s*<p>${page.intro.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}</p>\\s*<ul>`));
+    expect([...own.matchAll(/<h3>([^<]*)<\/h3><p>([^<]*)<\/p>/g)].map((m) => ({ q: m[1], a: m[2] }))).toEqual(page.faqs);
+    const faq = [...r.body.matchAll(/<script type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g)]
+      .map((m) => JSON.parse(m[1])).find((d) => d['@type'] === 'FAQPage');
+    expect(faq.mainEntity.map((q: { name: string; acceptedAnswer: { text: string } }) => ({ q: q.name, a: q.acceptedAnswer.text }))).toEqual(page.faqs);
   });
 
   it('never-existed product slug: 404', async () => {
