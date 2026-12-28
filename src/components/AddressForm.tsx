@@ -82,10 +82,12 @@ export function AddressForm({
       const po = (await res.json())?.[0]?.PostOffice?.[0];
       if (pinReq.current !== req) return;
       if (po) {
+        const state = listedState(po.State);
         setF((p) => ({
           ...p,
-          ...(p.city  ? {} : { city: po.District, cityFromPin: true }),
-          ...(p.state ? {} : { state: listedState(po.State), stateFromPin: true }),
+          ...(p.city ? {} : { city: po.District, cityFromPin: true }),
+          // The same state counts as this PIN's too: the browser may have filled it in.
+          ...(p.state && p.state !== state ? {} : { state, stateFromPin: true }),
         }));
         setPinHint(null);
       } else {

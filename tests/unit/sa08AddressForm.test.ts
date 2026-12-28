@@ -115,6 +115,17 @@ describe('a new PIN replaces what the old PIN filled (F7)', () => {
     expect(place()).toEqual(['Hyderabad', 'Karnataka']);
   });
 
+  // The browser's own autofill reports each field as typed. The state decides the GST split.
+  it('a state filled in by the browser that the lookup agrees with belongs to that PIN: a corrected PIN replaces it', async () => {
+    type('Pincode', '500034');
+    type('State', 'Telangana');
+    await lookups['500034'](HYDERABAD);
+    type('Pincode', '560034');
+    expect(place()).toEqual(['', '']);
+    await lookups['560034'](BENGALURU);
+    expect(place()).toEqual(['Bengaluru', 'Karnataka']);
+  });
+
   it('a city and state picked while the lookup is still going stay', async () => {
     type('Pincode', '560034');
     type('City', 'Koramangala');
