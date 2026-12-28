@@ -58,6 +58,7 @@ const world = vi.hoisted(() => ({
   items: [] as Record<string, unknown>[],
   stock: null as { available: Record<string, number>; maxShown: number } | null,
   cleared: 0,
+  uid: 'u1',
   profile: null as Record<string, unknown> | null,
   addresses: [] as unknown[],
   auth: null as unknown as () => Promise<Record<string, string> | null>,
@@ -73,6 +74,8 @@ const world = vi.hoisted(() => ({
   config: null as unknown as () => Promise<unknown>,
   visit: 'visit-1',
   purchases: [] as { lines: { unitPricePaise: number }[] }[],
+  /** What saving an edited address answers. */
+  replace: null as unknown as (oldId: string) => Promise<{ created: unknown; oldRemoved: boolean }>,
   /** What the page hands usePrepaidCheckout: called with a paid order and its lines. */
   paid: null as unknown as (order: unknown, lines: unknown[]) => void,
 }));
@@ -86,7 +89,7 @@ vi.mock('../../src/context/CartContext', () => ({
 }));
 vi.mock('../../src/context/AuthContext', () => ({
   AuthPending: () => null,
-  useAuth: () => ({ user: { id: 'u1', email: 'asha@example.test' }, profile: world.profile, loading: false }),
+  useAuth: () => ({ user: { id: world.uid, email: 'asha@example.test' }, profile: world.profile, loading: false }),
 }));
 vi.mock('../../src/lib/supabase', () => ({
   API_URL: 'https://admin.example.test', RAZORPAY_KEY_ID: 'rzp_test_x', isSupabaseConfigured: true,
@@ -112,6 +115,7 @@ vi.mock('../../src/lib/livePrices', () => ({ readLiveVariants: async () => null 
 vi.mock('../../src/lib/addresses', async (original) => ({
   ...(await original<typeof import('../../src/lib/addresses')>()),
   listAddresses: async () => world.addresses,
+  replaceAddress: async (_uid: string, oldId: string) => world.replace(oldId),
 }));
 vi.mock('../../src/lib/delivery', async (original) => ({
   ...(await original<typeof import('../../src/lib/delivery')>()),
@@ -196,7 +200,7 @@ beforeEach(() => {
   here.current = new AbortController();
   Object.assign(world, {
     items: [{ productId: 'p1', sizeId: VARIANT, quantity: 2, name: 'Vanilla Beans', sizeLabel: '5 beans', unitPriceInPaise: 89_900, image: 'https://img.example.test/v.jpg', sku: 'VAN-5' }],
-    stock: null, cleared: 0, profile: { id: 'u1', name: 'Asha Rao', phone: '9848022338' }, addresses: [row('addr-1', '500001', true)],
+    stock: null, cleared: 0, uid: 'u1', profile: { id: 'u1', name: 'Asha Rao', phone: '9848022338' }, addresses: [row('addr-1', '500001', true)],
     auth: async () => ({ Authorization: 'Bearer test-token' }), codEnabled: true, maxQty: undefined, storage: new Map(), keys: 0,
     order: async () => ({ data: null, error: null }), lookups: [], delivery: async () => ({ deliverable: true, codAllowed: true }), problems: [], config: null, visit: 'visit-1', purchases: [],
   });
@@ -321,6 +325,72 @@ describe('each refusal shows once, where it belongs', () => {
   });
 });
 
+// Found in review: the cause can also go without a tap on the part itself.
+describe('a message goes when what it is about changes, also without a tap there', () => {
+  it('the address list comes after the tap: the message about no address goes', async () => {
+    let arrive!: (rows: unknown[]) => void;
+    world.addresses = new Promise((r) => { arrive = r; }) as never;
+    await settle();
+    await tap();
+    expect(alerts().map((a) => text(a))).toEqual([NO_SHIPPING]);
+    arrive([row('addr-1', '500001', true)]);
+    await settle();
+    expect(card('addr-1').selected).toBe(true);
+    expect(alerts()).toEqual([]);
+  });
+
+  it('the profile comes after the tap and fills the name: its message goes', async () => {
+    world.profile = null;
+    await settle();
+    await tap();
+    expect(field('Full Name').error).toBe('Enter your name.');
+    world.profile = { id: 'u1', name: 'Asha Rao', phone: '9848022338' };
+    await settle();
+    expect(field('Full Name').value).toBe('Asha Rao');
+    expect(field('Full Name').error ?? null).toBeNull();
+  });
+
+  it('another shopper signs in: the message of the one before is not theirs', async () => {
+    await settle();
+    field('Full Name').onChange('');
+    await tap();
+    expect(field('Full Name').error).toBe('Enter your name.');
+    world.uid = 'u2';
+    world.profile = null;
+    await settle();
+    expect(field('Full Name').value).toBe('');
+    expect(field('Full Name').error ?? null).toBeNull();
+  });
+
+  it('saving an edit of another address leaves the message about the chosen one', async () => {
+    world.addresses = [row('addr-1', '12', true), row('addr-2', '500002')];
+    world.replace = async () => ({ created: row('addr-3', '500003'), oldRemoved: true });
+    await settle();
+    await tap();
+    expect(alerts().map((a) => text(a))).toEqual([BAD_PIN]);
+    (card('addr-2').onEdit as () => void)();
+    const form = props(elements(render()).find((e) => props(e).submitLabel === 'Save changes')!);
+    await (form.onSubmit as (input: unknown) => Promise<void>)({});
+    await settle();
+    expect(card('addr-1').selected).toBe(true);
+    expect(alerts().map((a) => text(a))).toEqual([BAD_PIN]);
+  });
+
+  it('saving an edit of the chosen address takes its message away', async () => {
+    world.addresses = [row('addr-1', '12', true), row('addr-2', '500002')];
+    world.replace = async () => ({ created: row('addr-3', '500003', true), oldRemoved: true });
+    await settle();
+    await tap();
+    (card('addr-1').onEdit as () => void)();
+    const form = props(elements(render()).find((e) => props(e).submitLabel === 'Save changes')!);
+    world.addresses = [row('addr-3', '500003', true), row('addr-2', '500002')];
+    await (form.onSubmit as (input: unknown) => Promise<void>)({});
+    await settle();
+    expect(card('addr-3').selected).toBe(true);
+    expect(alerts()).toEqual([]);
+  });
+});
+
 describe('after a refusal, focus goes to the part that is wrong', () => {
   type Box = { name?: string; required?: boolean; value?: string; type?: string };
   const formWith = (boxes: Box[]) => ({ querySelector: (sel: string) => (sel === 'form' ? { elements: boxes } : null) });
@@ -379,10 +449,31 @@ describe('after a refusal, focus goes to the part that is wrong', () => {
     await tap();
     expect(focused).toEqual(['same as shipping', 'same as shipping']);
   });
+
+  it('the page ties the name and the shipping block to the fields it moves focus to', async () => {
+    const focused: string[] = [];
+    const box = (what: string) => ({ focus: () => { focused.push(what); }, scrollIntoView: () => {} });
+    const tied = (type: string) => props(elements(render()).find((e) => e.type === type && props(e).ref)!).ref as { current: unknown };
+    world.addresses = [];
+    await settle();
+    // There is no DOM here: stand-ins for the Contact section, the shipping block and its heading.
+    tied('section').current = { querySelector: (sel: string) => (sel === 'input[name="name"]' ? box('name') : null) };
+    tied('h2').current = box('shipping heading');
+    tied('div').current = { querySelector: () => null };
+    field('Full Name').onChange('');
+    await tap();
+    expect(focused).toEqual(['name']);
+    field('Full Name').onChange('Asha Rao');
+    await tap();
+    expect(focused).toEqual(['name', 'shipping heading']);
+    tied('div').current = { querySelector: (sel: string) => (sel === 'form' ? { elements: [{ required: true, value: '', ...box('first empty box') }] } : null) };
+    await tap();
+    expect(focused).toEqual(['name', 'shipping heading', 'first empty box']);
+  });
 });
 
 const { MemoryRouter } = await import('react-router-dom');
-const { AddressPickCard, PaymentOption } = await import('../../src/pages/checkoutFields');
+const { AddNewCard, AddressPickCard, LoadingCards, PaymentOption } = await import('../../src/pages/checkoutFields');
 const { PaymentResult } = await import('../../src/components/PaymentResult');
 const { CartChangeDialog, TotalChangedDialog } = await import('../../src/components/ConfirmDialog');
 const { DeliveryAnswer } = await import('../../src/components/CheckDelivery');
@@ -488,6 +579,22 @@ describe('until the address list has answered', () => {
     expect(markup).not.toContain('Add a new address');
     expect(markup).not.toContain('<form');
     expect(tags(markup, 'input').filter((i) => i.type === 'radio' && i.name !== 'checkout-payment')).toEqual([]);
+  });
+
+  // Found in review: Retry after a failed read, with the form already open.
+  it('a form that is already open keeps its place: no blank cards above it', async () => {
+    const failed = Promise.reject(new Error('made-up'));
+    failed.catch(() => {});
+    world.addresses = failed as never;
+    await settle();
+    (props(elements(render()).find((e) => e.type === AddNewCard)!).onClick as () => void)();
+    world.addresses = new Promise(() => {}) as never;
+    (props(elements(render()).find((e) => props(e).onRetry)!).onRetry as () => void)();
+    const tree = await settle();
+    const status = elements(tree).find((e) => props(e).role === 'status' && text(e) === 'Loading addresses…')!;
+    expect(String(props(status).className)).not.toMatch(/min-h/);
+    expect(elements(tree).filter((e) => e.type === LoadingCards)).toEqual([]);
+    expect(elements(tree).filter((e) => props(e).submitLabel === 'Save & use this address')).toHaveLength(1);
   });
 
   it('the answer "no addresses" opens the form', async () => {

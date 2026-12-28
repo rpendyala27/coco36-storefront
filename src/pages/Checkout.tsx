@@ -137,16 +137,27 @@ export const Checkout = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only a new visit
   }, [visit]);
   const [submitting, setSubmitting] = useState(false);
-  const [problem, setProblem] = useState<{ message: string; part?: CheckoutPart } | null>(null);
+  /** `about`: what the refused part held at that moment. */
+  const [problem, setProblem] = useState<{ message: string; part?: CheckoutPart; about?: unknown } | null>(null);
   /** Refusals about a part of the form so far. Each one moves focus to that part, also a second for the same mistake. */
   const [refusals, setRefusals] = useState(0);
+  /** What a part of the form holds now: the typed name or phone, the chosen address. */
+  const held = (part?: CheckoutPart) => (
+    part === 'name' ? form.name
+      : part === 'phone' ? form.phone
+        : part === 'shipping' ? selectedShipId
+          : part === 'billing' ? billSameAsShip || selectedBillId
+            : undefined
+  );
   const setError = (message: string | null, part?: CheckoutPart) => {
-    setProblem(message ? { message, part } : null);
+    setProblem(message ? { message, part, about: held(part) } : null);
     if (message && FORM_PARTS.includes(part)) setRefusals((n) => n + 1);
   };
-  /** A message goes when its cause does: typing in the field, choosing or saving an address. */
-  const clearProblem = (...parts: CheckoutPart[]) => setProblem((p) => (p?.part && parts.includes(p.part) ? null : p));
-  const partError = (part: CheckoutPart) => (problem?.part === part ? problem.message : null);
+  /**
+   * A part's message shows only while the part holds what was refused. So it goes when its cause does: typing in
+   * the field, choosing or saving an address, and also an address list or a profile that comes after the tap.
+   */
+  const partError = (part: CheckoutPart) => (problem?.part === part && Object.is(problem.about, held(part)) ? problem.message : null);
   const payError = problem && !FORM_PARTS.includes(problem.part) ? problem.message : null;
   const contactArea = useRef<HTMLElement>(null);
   const shippingArea = useRef<HTMLDivElement>(null);
@@ -301,6 +312,7 @@ export const Checkout = () => {
     setAddressError(null);
     setForm(EMPTY_CHECKOUT_DRAFT);
     setDraftUid(null);
+    setProblem(null);
   });
 
   /** The visit the profile filled the form in for. */
@@ -450,7 +462,6 @@ export const Checkout = () => {
     if (!created) return;
     setShipId(created.id);
     setAddingShip(false);
-    clearProblem('shipping');
   };
 
   const addBillAddress = async (input: AddressInput) => {
@@ -458,7 +469,6 @@ export const Checkout = () => {
     if (!created) return;
     setBillId(created.id);
     setAddingBill(false);
-    clearProblem('billing');
   };
 
   /** Whatever pointed at the old row, shipping or billing, points at the new one. */
@@ -470,7 +480,6 @@ export const Checkout = () => {
     setShipId(moved);
     setBillId(moved);
     setEditing(null);
-    clearProblem('shipping', 'billing');
   };
 
   // ── Online payment (no order until it succeeds) ─────────────────────────────
@@ -1003,6 +1012,8 @@ export const Checkout = () => {
   // ── Checkout form ───────────────────────────────────────────────────────────
   /** The address list has not answered and none is on screen: nothing to choose from yet, and no form. */
   const bookPending = book === 'loading' && addresses.length === 0;
+  /** Blank cards in place of the list. Not above a form the shopper opened after a failed read: Retry would push it down. */
+  const blankCards = bookPending && !addingShip;
   /** Why Pay is off, right above it. Not a second time when a tap already put that sentence there. */
   const payReason = deliveryBlock && deliveryBlock !== payError ? deliveryBlock : null;
   return (
@@ -1062,9 +1073,9 @@ export const Checkout = () => {
                 Signed in as <span className="font-medium text-brand-forest">{accountEmail}</span>.
               </p>
               <div className="grid grid-cols-1 gap-5 mt-4">
-                <FormField label="Full Name" name="name" value={form.name} onChange={(v) => { setForm({ ...form, name: v }); clearProblem('name'); }} required autoComplete="name" error={partError('name')} />
+                <FormField label="Full Name" name="name" value={form.name} onChange={(v) => setForm({ ...form, name: v })} required autoComplete="name" error={partError('name')} />
                 <FormField label="Email" name="email" type="email" value={accountEmail} onChange={() => {}} required readOnly autoComplete="email" />
-                <FormField label="Phone" name="phone" type="tel" prefix="+91" inputMode="numeric" value={mobileDigits(form.phone)} onChange={(v) => { setForm({ ...form, phone: mobileFieldEdit(v, mobileDigits(form.phone)) }); clearProblem('phone'); }} required autoComplete="tel" error={partError('phone')} />
+                <FormField label="Phone" name="phone" type="tel" prefix="+91" inputMode="numeric" value={mobileDigits(form.phone)} onChange={(v) => setForm({ ...form, phone: mobileFieldEdit(v, mobileDigits(form.phone)) })} required autoComplete="tel" error={partError('phone')} />
               </div>
             </section>
 
@@ -1083,14 +1094,14 @@ export const Checkout = () => {
                   </div>
                 )}
                 {/* Over the blank cards it takes the room the delivery line takes under the real ones, so "Billing Address" stays put. */}
-                {book === 'loading' && <p role="status" className={`${bookPending ? `${DELIVERY_ROOM} ` : ''}mb-3 text-sm text-brand-muted`}>Loading addresses…</p>}
-                {bookPending && <LoadingCards />}
+                {book === 'loading' && <p role="status" className={`${blankCards ? `${DELIVERY_ROOM} ` : ''}mb-3 text-sm text-brand-muted`}>Loading addresses…</p>}
+                {blankCards && <LoadingCards />}
 
                 {!bookPending && !noAddresses && !addingShip && editing?.from !== 'ship' && (
                   <fieldset aria-labelledby="checkout-shipping-heading" className="min-w-0 mb-3">
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       {addresses.map((a) => (
-                        <AddressPickCard key={a.id} name="checkout-shipping" a={a} selected={selectedShipId === a.id} onSelect={() => { setShipId(a.id); clearProblem('shipping'); }} {...cardEdit(a, 'ship')} />
+                        <AddressPickCard key={a.id} name="checkout-shipping" a={a} selected={selectedShipId === a.id} onSelect={() => setShipId(a.id)} {...cardEdit(a, 'ship')} />
                       ))}
                       <AddNewCard onClick={() => setAddingShip(true)} />
                     </div>
@@ -1144,7 +1155,6 @@ export const Checkout = () => {
                     checked={billSameAsShip}
                     onChange={(e) => {
                       setBillSame(e.target.checked);
-                      clearProblem('billing');
                       // The billing form goes with its list.
                       if (e.target.checked && editing?.from === 'bill') setEditing(null);
                       if (!e.target.checked && !selectedBillId) {
@@ -1166,7 +1176,7 @@ export const Checkout = () => {
                       <fieldset aria-labelledby="checkout-billing-heading" className="min-w-0 mb-3">
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                           {addresses.map((a) => (
-                            <AddressPickCard key={a.id} name="checkout-billing" a={a} selected={selectedBillId === a.id} onSelect={() => { setBillId(a.id); clearProblem('billing'); }} showGstin {...cardEdit(a, 'bill')} />
+                            <AddressPickCard key={a.id} name="checkout-billing" a={a} selected={selectedBillId === a.id} onSelect={() => setBillId(a.id)} showGstin {...cardEdit(a, 'bill')} />
                           ))}
                           <AddNewCard onClick={() => setAddingBill(true)} />
                         </div>
