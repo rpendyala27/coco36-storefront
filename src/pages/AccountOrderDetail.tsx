@@ -55,6 +55,8 @@ interface OrderDetail {
 }
 
 const RETURN_NOT_SENT = "We couldn't send your request. Check your connection and try again.";
+/** A 503: the API was reached but could not check the order. The same sentence as its own (coco36-next, returns/create); its other 503 text is not for shoppers. */
+const RETURN_NOT_CHECKED = 'We could not check this order just now. Please try again in a few minutes.';
 
 const NO_SETTLEMENT: SettlementCopy = { reason: null, refunds: [] };
 
@@ -126,6 +128,7 @@ export const AccountOrderDetail = () => {
           }),
           signal,
         });
+        if (body && status === 503) return RETURN_NOT_CHECKED;
         if (!body || status >= 500) return RETURN_NOT_SENT;
         return ok ? null : body.error ?? 'Could not submit return';
       }).catch(() => RETURN_NOT_SENT);

@@ -219,6 +219,7 @@ describe('the return request', () => {
     ['no answer', never, signedIn, 15_000],
     ['a lost connection', lost, signedIn, 0],
     ['an HTML page', async () => new Response('<html>', { status: 404 }), signedIn, 0],
+    ['a 503 page that is not from the API', async () => new Response('<html>', { status: 503 }), signedIn, 0],
     ['a 500', json(500, { error: 'internal text' }), signedIn, 0],
     ['a token that hangs', never, never, 15_000],
     ['a token that cannot be refreshed', never, offline, 0],
@@ -234,6 +235,23 @@ describe('the return request', () => {
       expect(vi.getTimerCount()).toBe(0);
     }
     expect(new Set(sent.map((r) => r.body)).size).toBeLessThanOrEqual(1);
+  });
+
+  it.each([
+    ['its own sentence', 'We could not check this order just now. Please try again in a few minutes.'],
+    ['a text that is not for shoppers', 'internal text'],
+  ])('a 503 from the API says it could not check the order, not that the connection is bad: %s', async (_what, error) => {
+    const page = await open();
+    const note = () => page.find((e) => e.type === 'textarea')!;
+    props(note()).onChange({ target: { value: 'Two packs were open.' } });
+    answer = json(503, { error });
+    props(page.button('Submit Request')!).onClick();
+    await wait();
+    const shown = page.all().map(text);
+    expect(shown).toContain('We could not check this order just now. Please try again in a few minutes.');
+    for (const wrong of [NOT_SENT, 'internal text']) expect(shown).not.toContain(wrong);
+    expect(props(note()).value).toBe('Two packs were open.');
+    expect(props(page.button('Submit Request')!).disabled).toBe(false);
   });
 
   it('a refusal keeps the server\'s sentence, and signed out still says so', async () => {
