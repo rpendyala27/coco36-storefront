@@ -7,8 +7,8 @@
 export const SORT_LABELS = {
   'recommended': 'Recommended',
   'newest':      'New arrivals first',
-  'price-asc':   'Price ↑',
-  'price-desc':  'Price ↓',
+  'price-asc':   'Price: low to high',
+  'price-desc':  'Price: high to low',
   'name':        'Name A–Z',
 } as const;
 export type SortKey = keyof typeof SORT_LABELS;

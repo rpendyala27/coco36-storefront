@@ -206,7 +206,7 @@ describe('/shop', () => {
   it('products, really empty and failed are three different pages', async () => {
     const full = (await open(Shop)).html();
     expect(full).toContain('Test Vanilla Beans');
-    expect(full).toContain('1 of 1');
+    expect(full).toContain('1 product');
     expect(full).not.toContain(FAILED);
 
     tables.products = ok([]);
@@ -342,14 +342,16 @@ describe('/shop', () => {
     expect((await open(Shop)).html()).toContain('Test Vanilla Beans');
   });
 
-  it('the phone filter sheet shows no false count while loading, and does not come back after Retry', async () => {
+  it('the phone filter sheet does not open while loading, shows no false count, and does not come back after Retry', async () => {
     const first = slow();
     tables.products = first.promise;
     const page = await open(Shop);
-    const filters = page.find('button').find((el) => String(props(el).className).startsWith('lg:hidden flex'));
+    // While the list loads, the Filters and Sort row keeps its place and cannot be used (SA-18).
+    expect(page.html()).toMatch(/<div class="[^"]*\binvisible\b[^"]*"><button[^>]*>.*?Filters/);
+    const filters = page.find('button').find((el) => String(props(el).className).startsWith('lg:hidden inline-flex'));
     (props(filters!).onClick as () => void)();
     await page.settle();
-    expect(page.html()).toContain('fixed inset-0');
+    expect(page.html()).not.toContain('fixed inset-0');
     expect(page.html()).not.toContain('Show 0 results');
     first.answer(fail);
     await page.settle();
@@ -538,10 +540,18 @@ describe('guide', () => {
     guide('vanilla');
     expect((await open(Guide)).html()).toContain('Test Vanilla Beans');
 
+    // No product at all: the shop is not open yet, as /shop says (SA-18).
     tables.products = ok([]);
     const empty = (await open(Guide)).html();
-    expect(empty).toContain(NOTHING);
+    expect(empty).toContain(OPENS_SOON);
+    expect(empty).not.toContain(NOTHING);
     expect(empty).not.toContain(FAILED);
+
+    // Only this family is missing: today's box stays.
+    tables.products = ok([productRow(3, 'Test Buckwheat', { id: 'c2', name: 'Flours & Grains' })]);
+    const missing = (await open(Guide)).html();
+    expect(missing).toContain(NOTHING);
+    expect(missing).not.toContain(OPENS_SOON);
 
     tables.products = fail;
     const page = await open(Guide);

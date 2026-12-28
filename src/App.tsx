@@ -128,9 +128,11 @@ function ChunkReloadSettled() {
   return null;
 }
 
-// Lightweight branded fallback while a route chunk loads
+// Lightweight branded fallback while a route chunk loads. A full screen high,
+// so the footer stays below the fold: at 60vh it showed under the mark, then
+// jumped away when the page arrived (SA-18).
 const RouteFallback = () => (
-  <div data-loading className="min-h-[60vh] flex items-center justify-center pt-20">
+  <div data-loading className="min-h-svh flex items-center justify-center pt-20">
     <div className="flex flex-col items-center gap-4">
       <div className="size-10 rounded-full border-2 border-brand-leaf/30 border-t-brand-leaf animate-spin" />
       <p className="text-xs uppercase tracking-widest font-bold text-brand-muted">Loading…</p>
