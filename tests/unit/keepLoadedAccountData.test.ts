@@ -392,7 +392,7 @@ describe('refund status', () => {
 describe('saving an address on /account', () => {
   const NEW = { ...HOME, id: 'addr-2', label: 'Shop', line1: '2 Market Road', is_default: false };
   /** The insert works; every later read of the list fails. */
-  const savesThenFails = () => { tables.addresses = (f) => (f.insert ? ok(NEW) : f.update ? ok(null) : failed); };
+  const savesThenFails = () => { tables.addresses = (f) => (f.insert ? ok(NEW) : f.update ? ok([{ id: f.id }]) : failed); };
 
   it('that worked shows the new row, with no error, when the list cannot be read again', async () => {
     const shop = await open(Account);
@@ -433,7 +433,7 @@ describe('a write still in flight when the shopper or the order changes', () => 
     for (const answer of [ok({ ...HOME, id: 'addr-2', line1: '2 Market Road' }), failed]) {
       auth.user = { id: 'u1', email: 'asha@example.test' };
       const insert = slow();
-      tables.addresses = (f) => (f.insert ? insert.promise : f.update ? ok(null) : ok([HOME]));
+      tables.addresses = (f) => (f.insert ? insert.promise : f.update ? ok([{ id: f.id }]) : ok([HOME]));
       const shop = await open(Account);
       await shop.press(button);
       const saving = shop.saveAddress(typed);
@@ -479,7 +479,7 @@ describe('an address change that worked, then a failed read of the list', () => 
 
   it('a deleted address leaves the screen', async () => {
     const shop = await open(Account);
-    tables.addresses = (f) => (f.update ? ok(null) : failed);
+    tables.addresses = (f) => (f.update ? ok([{ id: f.id }]) : failed);
     await shop.press('Delete');
     expect(shop.html()).not.toContain('1 Test Lane');
     expect(shop.html()).toContain('2 Market Road');
@@ -487,7 +487,7 @@ describe('an address change that worked, then a failed read of the list', () => 
 
   it('the new default is shown first', async () => {
     const shop = await open(Account);
-    tables.addresses = (f) => (f.update ? ok(null) : failed);
+    tables.addresses = (f) => (f.update ? ok([{ id: f.id }]) : failed);
     await shop.press('Set default');
     expect(shop.html().indexOf('2 Market Road')).toBeLessThan(shop.html().indexOf('1 Test Lane'));
   });
@@ -497,6 +497,59 @@ describe('an address change that worked, then a failed read of the list', () => 
     tables.addresses = () => failed;
     await shop.press('Delete');
     expect(shop.html()).toContain('1 Test Lane');
+  });
+});
+
+describe('an address change that did not work says so on that card (SA-08)', () => {
+  const SHOP = { ...HOME, id: 'addr-2', label: 'Shop', line1: '2 Market Road', is_default: false };
+  const NEW = { ...HOME, id: 'addr-3', line1: '3 Lake View' };
+  const REMOVE = "We couldn't remove this address. Please try again.";
+  const DEFAULT = "We couldn't change your default address. Please try again.";
+  /** The alert of each card, by the card's first line. */
+  const alerts = (html: string) => Object.fromEntries(['1 Test Lane', '2 Market Road', '3 Lake View'].flatMap((line) => {
+    const card = html.split('<li ').find((li) => li.includes(line));
+    return card ? [[line, card.match(/role="alert"[^>]*>([^<]*)</)?.[1] ?? null]] : [];
+  }));
+  type Update = { is_default?: boolean; deleted_at?: string };
+  /** The list, and updates that work except those `fails` picks. */
+  const book = (rows: unknown[], fails: (u: Update) => boolean) => {
+    tables.addresses = (f) => (f.insert ? ok(NEW) : f.update ? (fails(f.update as Update) ? failed : ok([{ id: f.id }])) : ok(rows));
+  };
+  beforeEach(() => { vi.stubGlobal('window', { confirm: () => true }); });
+
+  it('a delete', async () => {
+    book([HOME, SHOP], () => true);
+    const shop = await open(Account);
+    await shop.press('Delete', 1);
+    expect(alerts(shop.html())).toEqual({ '1 Test Lane': null, '2 Market Road': REMOVE });
+  });
+
+  it('a new default, at step one', async () => {
+    book([HOME, SHOP], (u) => u.is_default === true);
+    const shop = await open(Account);
+    await shop.press('Set default');
+    expect(alerts(shop.html())).toEqual({ '1 Test Lane': null, '2 Market Road': DEFAULT });
+  });
+
+  it('a new default, at step two: both are defaults, so "Set default" is still there to try again', async () => {
+    book([HOME, SHOP], (u) => u.is_default === false);
+    const shop = await open(Account);
+    book([{ ...SHOP, is_default: true }, HOME], (u) => u.is_default === false);
+    await shop.press('Set default');
+    expect(alerts(shop.html())).toEqual({ '1 Test Lane': null, '2 Market Road': DEFAULT });
+    book([{ ...SHOP, is_default: true }, { ...HOME, is_default: false }], () => false);
+    await shop.press('Set default');
+    expect(alerts(shop.html())).toEqual({ '1 Test Lane': null, '2 Market Road': null });
+    expect(shop.html().match(/> Set default</g)).toHaveLength(1);
+  });
+
+  it('an edit that could not hide the old row: the new one is saved, the old card says so', async () => {
+    book([HOME], (u) => 'deleted_at' in u);
+    const shop = await open(Account);
+    await shop.press('Edit');
+    book([NEW, { ...HOME, is_default: false }], (u) => 'deleted_at' in u);
+    await shop.saveAddress({ ...ADDRESS, line1: '3 Lake View', is_default: true });
+    expect(alerts(shop.html())).toEqual({ '1 Test Lane': REMOVE, '3 Lake View': null });
   });
 });
 

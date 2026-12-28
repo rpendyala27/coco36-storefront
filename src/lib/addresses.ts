@@ -45,6 +45,9 @@ const SELECT = 'id, label, name, line1, line2, city, state, pincode, gstin, is_d
 
 /** Shown on /account and checkout when an address insert does not stick. */
 export const ADDRESS_SAVE_FAILED_MESSAGE = "We couldn't save this address. Please try again.";
+/** Shown on the address card that could not be deleted, or hidden after an edit. */
+export const ADDRESS_REMOVE_FAILED_MESSAGE = "We couldn't remove this address. Please try again.";
+export const ADDRESS_DEFAULT_FAILED_MESSAGE = "We couldn't change your default address. Please try again.";
 
 /** addresses.customer_id → customers.id. Missing customers row after a killed sign-in sync. */
 function isCustomerFkViolation(error: { code?: string; message?: string } | null | undefined): boolean {
@@ -77,17 +80,10 @@ export function withSavedAddress(shown: BookAddress[], saved: BookAddress, repla
   return [saved, ...others].sort((a, b) => Number(b.is_default) - Number(a.is_default));
 }
 
-async function clearDefaults(userId: string): Promise<void> {
-  await supabase
-    .from('addresses')
-    .update({ is_default: false })
-    .eq('customer_id', userId)
-    .is('deleted_at', null);
-}
-
 /** Unset every other live default. The new row is excluded so a failed insert
- *  never runs this, and a successful one is not wiped back to non-default. */
-async function clearOtherDefaults(userId: string, keepId: string): Promise<void> {
+ *  never runs this, and a successful one is not wiped back to non-default.
+ *  False when it failed. */
+async function clearOtherDefaults(userId: string, keepId: string): Promise<boolean> {
   const { error } = await supabase
     .from('addresses')
     .update({ is_default: false })
@@ -95,6 +91,7 @@ async function clearOtherDefaults(userId: string, keepId: string): Promise<void>
     .neq('id', keepId)
     .is('deleted_at', null);
   if (error) console.error('[addresses] clearDefaults', error.message);
+  return !error;
 }
 
 function insertAddress(userId: string, input: AddressInput, makeDefault: boolean) {
@@ -119,14 +116,15 @@ function insertAddress(userId: string, input: AddressInput, makeDefault: boolean
 
 /**
  * Insert a new book row. The first address a customer saves becomes default;
- * when the list cannot be read, only the form's own tick does that.
+ * the form's own tick is not needed for that. When the list cannot be read,
+ * only the tick does it.
  * The customers row is ensured first (signup upsert, not a client insert).
  * A 23503 from addresses_customer_id_fkey retries that ensure once — the
  * sign-in sync can still be in flight when the shopper saves.
  */
 export async function addAddress(userId: string, input: AddressInput): Promise<BookAddress | null> {
   const existing = await listAddresses(userId).catch(() => null);
-  const makeDefault = input.is_default ?? existing?.length === 0;
+  const makeDefault = input.is_default || existing?.length === 0;
   const hadDefault = existing?.some((row) => row.is_default) ?? true;
 
   await ensureCustomer();
@@ -149,39 +147,46 @@ export async function addAddress(userId: string, input: AddressInput): Promise<B
 
 /**
  * Edit = create a replacement + soft-delete the original, preserving the address
- * on any order that already references the old row. The default flag carries over.
+ * on any order that already references the old row. `oldRemoved` is false when
+ * the new row is saved but the original could not be hidden.
  */
 export async function replaceAddress(
   userId: string,
   oldId: string,
   input: AddressInput,
-): Promise<BookAddress | null> {
+): Promise<{ created: BookAddress | null; oldRemoved: boolean }> {
   const created = await addAddress(userId, input);
-  if (created) await softDeleteAddress(userId, oldId);
-  return created;
+  return { created, oldRemoved: created !== null && await softDeleteAddress(userId, oldId) };
 }
 
-/** Soft delete — hides from the book but keeps the row for order history. False when it failed. */
+/** Soft delete — hides from the book but keeps the row for order history. False when it failed or no row changed. */
 export async function softDeleteAddress(userId: string, id: string): Promise<boolean> {
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from('addresses')
     .update({ deleted_at: new Date().toISOString() })
     .eq('id', id)
-    .eq('customer_id', userId);
+    .eq('customer_id', userId)
+    .select('id');
   if (error) console.error('[addresses] delete', error.message);
-  return !error;
+  return !error && data.length > 0;
 }
 
-/** Make `id` the customer's default, unsetting the previous default. False when it failed. */
+/**
+ * Make `id` the customer's default, then unset the others. False when either
+ * step failed: the old default stays until the new one is set, so a failure
+ * leaves one or two defaults, never none.
+ */
 export async function setDefaultAddress(userId: string, id: string): Promise<boolean> {
-  await clearDefaults(userId);
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from('addresses')
     .update({ is_default: true })
     .eq('id', id)
-    .eq('customer_id', userId);
+    .eq('customer_id', userId)
+    .is('deleted_at', null)
+    .select('id');
   if (error) console.error('[addresses] setDefault', error.message);
-  return !error;
+  if (error || data.length === 0) return false;
+  return clearOtherDefaults(userId, id);
 }
 
 /** One-line summary for compact display. */

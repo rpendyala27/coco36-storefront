@@ -2,6 +2,8 @@ import React, { useRef, useState } from 'react';
 import type { AddressInput } from '../lib/addresses';
 import { pinProblem } from '../lib/delivery';
 import { cleanGstin, gstinProblem } from '../lib/gstin';
+import { listedState, STATE_NAMES } from '../lib/stateList';
+import { FormSelect } from './FormControls';
 import { FormField } from './FormField';
 
 export const PIN_LOOKUP_SLOW = 'Looking up that PIN…';
@@ -44,11 +46,28 @@ export function AddressForm({
     line1:   initial?.line1   ?? '',
     line2:   initial?.line2   ?? '',
     city:    initial?.city    ?? '',
-    state:   initial?.state   ?? '',
+    state:   listedState(initial?.state),
     gstin:   initial?.gstin   ?? '',
     is_default: initial?.is_default ?? false,
+    // The PIN the city and state belong to, and whether each came with it
+    // (a lookup, or the saved address) or was typed since.
+    placePin:     initial?.pincode ?? '',
+    cityFromPin:  true,
+    stateFromPin: true,
   });
   const set = (k: keyof typeof f, v: string | boolean) => setF((p) => ({ ...p, [k]: v }));
+
+  /** A new whole PIN takes away what came with the old one, before the lookup: a slow or failed answer must not leave it. */
+  const changePin = (pin: string) => {
+    setF((p) => (pin.length < 6 || pin === p.placePin ? { ...p, pincode: pin } : {
+      ...p,
+      pincode: pin,
+      placePin: pin,
+      city:  p.cityFromPin  ? '' : p.city,
+      state: p.stateFromPin ? '' : p.state,
+    }));
+    lookupPincode(pin);
+  };
 
   // Pincode → city/state (only fills empties, preserves edits).
   const lookupPincode = async (pin: string) => {
@@ -63,7 +82,13 @@ export function AddressForm({
       const po = (await res.json())?.[0]?.PostOffice?.[0];
       if (pinReq.current !== req) return;
       if (po) {
-        setF((p) => ({ ...p, city: p.city || po.District, state: p.state || po.State }));
+        const state = listedState(po.State);
+        setF((p) => ({
+          ...p,
+          ...(p.city ? {} : { city: po.District, cityFromPin: true }),
+          // The same state counts as this PIN's too: the browser may have filled it in.
+          ...(p.state && p.state !== state ? {} : { state, stateFromPin: true }),
+        }));
         setPinHint(null);
       } else {
         setPinHint(PIN_LOOKUP_FAILED);
@@ -92,7 +117,7 @@ export function AddressForm({
       line1:   f.line1.trim(),
       line2:   f.line2.trim() || null,
       city:    f.city.trim(),
-      state:   f.state.trim(),
+      state:   f.state,
       pincode: f.pincode.trim(),
       gstin:   cleanGstin(f.gstin),
       is_default: f.is_default,
@@ -114,7 +139,7 @@ export function AddressForm({
         onChange={(v) => {
           const pin = v.replace(/\D/g, '');
           if (pin.length > 6) return;
-          set('pincode', pin); setFormError(null); lookupPincode(pin);
+          setFormError(null); changePin(pin);
         }}
         required
         autoComplete="postal-code"
@@ -126,8 +151,8 @@ export function AddressForm({
       <FormField label="Address Line 1" name="line1" value={f.line1} onChange={(v) => set('line1', v)} required autoComplete="address-line1" />
       <FormField label="Address Line 2 (optional)" name="line2" value={f.line2} onChange={(v) => set('line2', v)} autoComplete="address-line2" />
       <div className="grid grid-cols-2 gap-4">
-        <FormField label="City" name="city" value={f.city} onChange={(v) => set('city', v)} required autoComplete="address-level2" />
-        <FormField label="State" name="state" value={f.state} onChange={(v) => set('state', v)} required autoComplete="address-level1" />
+        <FormField label="City" name="city" value={f.city} onChange={(v) => setF((p) => ({ ...p, city: v, cityFromPin: false }))} required autoComplete="address-level2" />
+        <FormSelect label="State" name="state" value={f.state} onChange={(v) => setF((p) => ({ ...p, state: v, stateFromPin: false }))} options={STATE_NAMES} required autoComplete="address-level1" />
       </div>
       <FormField
         label="GSTIN (optional — for a GST invoice)"

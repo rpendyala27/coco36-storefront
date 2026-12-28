@@ -23,7 +23,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 type Effect = { fn: () => unknown; deps?: unknown[]; ran?: unknown[]; pending: boolean };
 const hooks = vi.hoisted(() => ({ on: false, at: 0, slots: [] as unknown[] }));
-const book = vi.hoisted(() => ({ list: null as null | (() => Promise<unknown[]>), added: null as Record<string, unknown> | null | Promise<unknown> }));
+const book = vi.hoisted(() => ({ list: null as null | (() => Promise<unknown[]>), added: null as Record<string, unknown> | null | Promise<unknown>, replaced: [] as unknown[][], oldRemoved: true, checkedPins: [] as string[] }));
 /** Set when stock cut the line (SA-05). */
 const cut = vi.hoisted(() => ({ from: undefined as number | undefined }));
 const sent = vi.hoisted(() => ({ requests: [] as { url: string; method?: string; body?: string }[] }));
@@ -65,7 +65,7 @@ vi.mock('react-router-dom', async (original) => ({
 }));
 
 const VARIANT = '22222222-2222-4222-8222-222222222222';
-const HOME = { id: 'addr-1', label: 'Home', name: 'Asha Rao', line1: '1 Test Lane', line2: null, city: 'Test City', state: 'Test State', pincode: '500001', gstin: null, is_default: true, created_at: '2026-12-01T06:00:00Z' };
+const HOME = { id: 'addr-1', label: 'Home', name: 'Asha Rao', line1: '1 Test Lane', line2: null, city: 'Test City', state: 'Telangana', pincode: '500001', gstin: null, is_default: true, created_at: '2026-12-01T06:00:00Z' };
 const account = vi.hoisted(() => ({ signedIn: true, uid: 'u1', profile: null as Record<string, unknown> | null, returnWindowDays: 7 }));
 
 vi.mock('../../src/context/CartContext', () => ({
@@ -95,10 +95,11 @@ vi.mock('../../src/lib/addresses', async (original) => ({
   ...(await original<typeof import('../../src/lib/addresses')>()),
   listAddresses: async () => (book.list ? book.list() : [HOME]),
   addAddress: async () => book.added,
+  replaceAddress: async (...args: unknown[]) => { book.replaced.push(args); const created = await book.added; return { created, oldRemoved: created !== null && book.oldRemoved }; },
 }));
 vi.mock('../../src/lib/delivery', async (original) => ({
   ...(await original<typeof import('../../src/lib/delivery')>()),
-  checkDelivery: async () => ({ deliverable: true, codAllowed: true }),
+  checkDelivery: async (pin: string) => { book.checkedPins.push(pin); return { deliverable: true, codAllowed: true }; },
   rememberPincode: () => {},
 }));
 vi.mock('../../src/lib/codGate', async (original) => ({
@@ -181,11 +182,11 @@ function unlabelled(markup: string): Record<string, string>[] {
   const named = new Set(tags(markup, 'label').map((l) => l.for).filter(Boolean));
   return tags(markup, 'input').filter((i) => i.type !== 'checkbox' && !(i.id && named.has(i.id)));
 }
-/** The input the label with this exact text points at. */
-function inputFor(markup: string, label: string): Record<string, string> {
+/** The input (or select) the label with this exact text points at. */
+function inputFor(markup: string, label: string, tag = 'input'): Record<string, string> {
   const m = [...markup.matchAll(/<label\b([^>]*)>([^<]*)<\/label>/g)].find((l) => l[2] === label);
   const id = m?.[1].match(/for="([^"]*)"/)?.[1];
-  const input = tags(markup, 'input').find((i) => id && i.id === id);
+  const input = tags(markup, tag).find((i) => id && i.id === id);
   if (!input) throw new Error(`no input is labelled "${label}"`);
   return input;
 }
@@ -215,7 +216,7 @@ beforeEach(() => {
   Object.assign(hooks, { on: false, at: 0, slots: [] });
   sent.requests = [];
   cut.from = undefined;
-  Object.assign(book, { list: null, added: null });
+  Object.assign(book, { list: null, added: null, replaced: [], oldRemoved: true, checkedPins: [] });
   account.signedIn = true;
   account.uid = 'u1';
   account.profile = null;
@@ -421,7 +422,7 @@ describe('the address form (account and checkout)', () => {
     expect(inputFor(markup, 'Address Line 1')).toMatchObject({ name: 'line1', autocomplete: 'address-line1' });
     expect(inputFor(markup, 'Address Line 2 (optional)')).toMatchObject({ name: 'line2', autocomplete: 'address-line2' });
     expect(inputFor(markup, 'City')).toMatchObject({ name: 'city', autocomplete: 'address-level2' });
-    expect(inputFor(markup, 'State')).toMatchObject({ name: 'state', autocomplete: 'address-level1' });
+    expect(inputFor(markup, 'State', 'select')).toMatchObject({ name: 'state', autocomplete: 'address-level1' });
     expect(inputFor(markup, 'GSTIN (optional — for a GST invoice)')).toMatchObject({ name: 'gstin' });
     expect(new Set(tags(markup, 'input').map((i) => i.name)).size).toBe(tags(markup, 'input').length);
   });
@@ -732,5 +733,142 @@ describe('checkout when the address book cannot be read (SA-03)', () => {
     const form = elements(render()).find((e) => e.type === AddressForm);
     (props(form!).onCancel as () => void)();
     expect(chosen((await page()).words)).toBe(true);
+  });
+});
+
+describe('editing a saved address at checkout (SA-08, F7)', () => {
+  const REMOVE = "We couldn't remove this address. Please try again.";
+  const OTHER = { ...HOME, id: 'addr-2', label: 'Shop', line1: '2 Market Road', is_default: false };
+  const EDITED = { ...HOME, id: 'addr-3', city: 'Bengaluru', state: 'Karnataka', pincode: '560034' };
+  type Card = { a: { id: string }; selected: boolean; showGstin?: boolean; error: string | null; onSelect: () => void; onEdit?: () => void };
+  /** The cards of one list on the page, by address id. */
+  const cards = (tree: ReactElement | null, list: 'shipping' | 'billing') => Object.fromEntries(elements(tree)
+    .filter((e) => 'onEdit' in props(e) && Boolean(props(e).showGstin) === (list === 'billing'))
+    .map((e) => [(props(e) as unknown as Card).a.id, props(e) as unknown as Card]));
+  const openForm = (tree: ReactElement | null) => elements(tree).find((e) => e.type === AddressForm);
+  const separateBilling = async () => {
+    const box = elements(await settle()).find((e) => e.type === 'input' && 'checked' in props(e))!;
+    (props(box).onChange as (e: unknown) => void)({ target: { checked: false } });
+    return settle();
+  };
+  /** Press Edit on a card, save the form; the database then answers with the new row. */
+  const edit = async (list: 'shipping' | 'billing', id: string, after: unknown[]) => {
+    cards(await settle(), list)[id].onEdit!();
+    const form = props(openForm(await settle())!);
+    Object.assign(book, { added: EDITED, list: async () => after });
+    await (form.onSubmit as (v: unknown) => Promise<void>)({ pincode: '560034' });
+    return settle();
+  };
+  const pay = async (how: 'online' | 'cod' = 'online') => { await checkOut({ name: 'Asha Rao', phone: '9848022338' }, how); };
+  const body = (ship: string, bill: string, rest = '') => `{"items":[{"variantId":"${VARIANT}","qty":2}],"shipAddressId":"${ship}","billAddressId":"${bill}","customerName":"Asha Rao","customerPhone":"9848022338"${rest}}`;
+  beforeEach(() => { book.list = async () => [HOME, OTHER]; });
+
+  it.each([
+    ['online', '/api/checkout/start', ''],
+    ['cod', '/api/orders/create', ',"paymentMethod":"cod","idempotencyKey":"key-1"'],
+  ] as const)('the chosen shipping address, %s: the new row is chosen, its PIN is checked, its id is posted, and nothing else differs', async (how, path, rest) => {
+    const tree = await edit('shipping', 'addr-1', [EDITED, OTHER]);
+    expect(book.replaced).toEqual([['u1', 'addr-1', { pincode: '560034' }]]);
+    expect(openForm(tree)).toBeUndefined();
+    expect(cards(tree, 'shipping')['addr-3'].selected).toBe(true);
+    expect(cards(tree, 'shipping')['addr-1']).toBeUndefined();
+    expect(book.checkedPins.at(-1)).toBe('560034');
+    await pay(how);
+    expect(posted(path).map((r) => r.body)).toEqual([body('addr-3', 'addr-3', rest)]);
+  });
+
+  it('opens the form filled in, with the default tick hidden on the default address', async () => {
+    cards(await settle(), 'shipping')['addr-1'].onEdit!();
+    expect(props(openForm(await settle())!)).toMatchObject({ initial: HOME, showDefaultToggle: false, submitLabel: 'Save changes' });
+  });
+
+  it('the billing address alone', async () => {
+    cards(await separateBilling(), 'billing')['addr-2'].onSelect();
+    const tree = await edit('billing', 'addr-2', [HOME, { ...EDITED, is_default: false }]);
+    expect(cards(tree, 'billing')['addr-3'].selected).toBe(true);
+    expect(cards(tree, 'shipping')['addr-1'].selected).toBe(true);
+    await pay();
+    expect(posted('/api/checkout/start').map((r) => r.body)).toEqual([body('addr-1', 'addr-3')]);
+  });
+
+  it('one address chosen for both: both follow', async () => {
+    await separateBilling();
+    const tree = await edit('billing', 'addr-1', [EDITED, OTHER]);
+    expect([cards(tree, 'shipping')['addr-3'].selected, cards(tree, 'billing')['addr-3'].selected]).toEqual([true, true]);
+    await pay();
+    expect(posted('/api/checkout/start').map((r) => r.body)).toEqual([body('addr-3', 'addr-3')]);
+  });
+
+  it('an address that is not chosen: the choice stays', async () => {
+    const tree = await edit('shipping', 'addr-2', [HOME, { ...EDITED, is_default: false }]);
+    expect(cards(tree, 'shipping')['addr-1'].selected).toBe(true);
+    await pay();
+    expect(posted('/api/checkout/start').map((r) => r.body)).toEqual([body('addr-1', 'addr-1')]);
+  });
+
+  it('the old row could not be hidden: its card says so, and the new one is chosen', async () => {
+    book.oldRemoved = false;
+    const list = cards(await edit('shipping', 'addr-1', [EDITED, { ...HOME, is_default: false }, OTHER]), 'shipping');
+    expect(Object.values(list).map((c) => [c.a.id, c.selected, c.error])).toEqual([['addr-3', true, null], ['addr-1', false, REMOVE], ['addr-2', false, null]]);
+  });
+
+  it('a save that failed keeps the form open, says so, and the old address stays chosen', async () => {
+    cards(await settle(), 'shipping')['addr-1'].onEdit!();
+    await (props(openForm(await settle())!).onSubmit as (v: unknown) => Promise<void>)({});
+    let tree = await settle();
+    expect(html(tree)).toContain('We couldn&#x27;t save this address. Please try again.');
+    (props(openForm(tree)!).onCancel as () => void)();
+    tree = await settle();
+    expect(cards(tree, 'shipping')['addr-1'].selected).toBe(true);
+  });
+
+  it('one form at a time: while an address is open, the other list has no Edit, and "same as shipping" closes a billing one', async () => {
+    cards(await separateBilling(), 'billing')['addr-1'].onEdit!();
+    let tree = await settle();
+    expect(cards(tree, 'shipping')['addr-1'].onEdit).toBeUndefined();
+    const box = elements(tree).find((e) => e.type === 'input' && 'checked' in props(e))!;
+    (props(box).onChange as (e: unknown) => void)({ target: { checked: true } });
+    tree = await settle();
+    expect(openForm(tree)).toBeUndefined();
+    expect(cards(tree, 'shipping')['addr-1'].onEdit).toBeTypeOf('function');
+  });
+
+  it('while an edit is being saved: Pay waits, and no Edit comes back, not even after Cancel', async () => {
+    const payButton = (tree: ReactElement | null) => props(elements(tree).find((e) => e.type === 'button' && /^Pay — /.test(text(e).trim()))!);
+    cards(await settle(), 'shipping')['addr-1'].onEdit!();
+    let saved = (_row: unknown) => {};
+    Object.assign(book, { added: new Promise((r) => { saved = r; }), list: async () => [EDITED, OTHER] });
+    const form = props(openForm(await settle())!);
+    expect(payButton(render()).disabled).toBe(false);
+    const saving = (form.onSubmit as (v: unknown) => Promise<void>)({ pincode: '560034' });
+    expect(payButton(render()).disabled).toBe(true);
+    (form.onCancel as () => void)();
+    expect(Object.values(cards(render(), 'shipping')).map((c) => c.onEdit)).toEqual([undefined, undefined]);
+    saved(EDITED);
+    await saving;
+    const tree = await settle();
+    expect(payButton(tree).disabled).toBe(false);
+    expect(cards(tree, 'shipping')['addr-3']).toMatchObject({ selected: true, onEdit: expect.any(Function) });
+  });
+
+  it('Edit is its own 44px button beside the card, not inside it, and is described by the card', async () => {
+    const markup = html(await settle());
+    const [, id, inside, attrs] = markup.match(/<button type="button" id="([^"]*)"[^>]*>((?:(?!<\/button>)[\s\S])*1 Test Lane(?:(?!<\/button>)[\s\S])*)<\/button><button ([^>]*)>/)!;
+    expect(inside).not.toContain('Edit');
+    expect(attrs).toContain(`aria-describedby="${id}"`);
+    expect(attrs).toMatch(/\bmin-h-11\b.*\bmin-w-11\b/);
+  });
+
+  it('another shopper does not get the open form', async () => {
+    cards(await settle(), 'shipping')['addr-1'].onEdit!();
+    expect(openForm(await settle())).toBeDefined();
+    account.uid = 'u2';
+    expect(openForm(await settle())).toBeUndefined();
+  });
+
+  it('the order summary asks for a small photo (F76)', async () => {
+    const markup = html(await settle());
+    expect(markup).toContain('src="https://img.example.test/vanilla.jpg"'); // not one of ours: left alone
+    expect(readFileSync(path.resolve(__dirname, '../../src/pages/Checkout.tsx'), 'utf8')).toContain('imageUrl(item.image, 160)');
   });
 });

@@ -4,7 +4,8 @@ import { fieldTone } from './fieldTone';
 import { count } from '../lib/enquiryForm';
 
 /**
- * A labelled select and a labelled textarea, for the enquiry forms. They take
+ * A labelled select and a labelled textarea, for the enquiry forms (the
+ * address form uses the select too). They take
  * the same `label`, `error` and `onDark` as `FormField` and share its colours
  * (`fieldTone`), so a form can mix all three.
  */
@@ -33,9 +34,10 @@ function Labelled({ id, label, error, onDark, note, children }: Pick<Shared, 'la
 }
 
 /** `options` are both what is shown and what is sent. The first choice is empty. */
-export function FormSelect({ label, value, onChange, name, required, error, onDark, options, placeholder = 'Select…' }: Shared & {
+export function FormSelect({ label, value, onChange, name, required, error, onDark, options, placeholder = 'Select…', autoComplete }: Shared & {
   options: readonly string[];
   placeholder?: string;
+  autoComplete?: string;
 }) {
   const id = useId();
   // The list a browser opens takes each option's own colours, not the page's.
@@ -48,6 +50,7 @@ export function FormSelect({ label, value, onChange, name, required, error, onDa
         value={value}
         onChange={(e) => onChange(e.target.value)}
         required={required}
+        autoComplete={autoComplete}
         aria-describedby={error ? `${id}-error` : undefined}
         aria-invalid={error ? true : undefined}
         className="w-full min-w-0 appearance-none bg-transparent py-3 pr-8 text-base focus:outline-none"

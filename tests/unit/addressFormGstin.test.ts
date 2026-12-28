@@ -31,7 +31,7 @@ type FieldProps = { value: string; error?: string | null; onChange: (v: string) 
 const GSTIN = 'GSTIN (optional — for a GST invoice)';
 const BAD_GSTIN = 'Enter a valid 15-character GSTIN';
 const GOOD = '29ABCDE1234F1Z5';
-const HOME = { id: 'addr-1', name: 'Asha Rao', line1: '1 Test Lane', city: 'Test City', state: 'Test State', pincode: '500001' };
+const HOME = { id: 'addr-1', name: 'Asha Rao', line1: '1 Test Lane', city: 'Test City', state: 'Telangana', pincode: '500001' };
 
 let initial: FormProps['initial'];
 let saved: unknown[];

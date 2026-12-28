@@ -11,8 +11,9 @@ import { refreshStoreConfig, useStoreConfig, ORDERING_CLOSED_MESSAGE } from '../
 import { reportIssuesLabel } from '../content/policyLabels';
 import { availableFor, lineNote, sellableQty, soldOutItems } from '../lib/stock';
 import { trackBeginCheckout, trackPurchase } from '../lib/analytics';
-import { listAddresses, addAddress, withSavedAddress, ADDRESS_SAVE_FAILED_MESSAGE, type BookAddress, type AddressInput } from '../lib/addresses';
+import { listAddresses, addAddress, replaceAddress, withSavedAddress, ADDRESS_REMOVE_FAILED_MESSAGE, ADDRESS_SAVE_FAILED_MESSAGE, type BookAddress, type AddressInput } from '../lib/addresses';
 import { AddressForm } from '../components/AddressForm';
+import { imageUrl } from '../lib/img';
 import { FormField } from '../components/FormField';
 import { AddressSaveAlert } from '../components/AddressSaveAlert';
 import { LoadFailed } from '../components/LoadFailed';
@@ -174,6 +175,10 @@ export const Checkout = () => {
   const [billSameAsShip, setBillSame]   = useState(true);
   const [addingShip, setAddingShip]     = useState(false);
   const [addingBill, setAddingBill]     = useState(false);
+  /** The saved address open in the form, and the list its Edit was pressed in. One at a time: a second form could save a row already replaced. */
+  const [editing, setEditing]           = useState<{ a: BookAddress; from: 'ship' | 'bill' } | null>(null);
+  /** The card whose old row could not be hidden after an edit. */
+  const [notRemoved, setNotRemoved]     = useState<{ id: string; from: 'ship' | 'bill' } | null>(null);
   const [busyAddr, setBusyAddr]         = useState(false);
   const [addressError, setAddressError] = useState<string | null>(null);
 
@@ -240,6 +245,8 @@ export const Checkout = () => {
     setBillId(null);
     setAddingShip(false);
     setAddingBill(false);
+    setEditing(null);
+    setNotRemoved(null);
     setBusyAddr(false);
     setAddressError(null);
     setForm(EMPTY_CHECKOUT_DRAFT);
@@ -359,19 +366,23 @@ export const Checkout = () => {
   };
 
   // ── Address-book helpers ────────────────────────────────────────────────────
-  const saveBookAddress = async (input: AddressInput): Promise<BookAddress | null> => {
+  /** Add an address, or save the one being edited as a new row in its place (replaceAddress). */
+  const saveBookAddress = async (input: AddressInput, edited?: typeof editing): Promise<BookAddress | null> => {
     if (!user) return null;
     setBusyAddr(true);
     setAddressError(null);
     try {
-      const created = await addAddress(user.id, input);
+      const { created, oldRemoved } = edited
+        ? await replaceAddress(user.id, edited.a.id, input)
+        : { created: await addAddress(user.id, input), oldRemoved: true };
       if (uidNow.current !== uid) return null;
       if (!created) {
         setAddressError(ADDRESS_SAVE_FAILED_MESSAGE);
         return null;
       }
       // Saved: on screen now, whatever the next read of the list does.
-      setAddresses((shown) => withSavedAddress(shown, created));
+      setAddresses((shown) => withSavedAddress(shown, created, oldRemoved ? edited?.a.id : undefined));
+      setNotRemoved(edited && !oldRemoved ? { id: edited.a.id, from: edited.from } : null);
       setBookAttempt((n) => n + 1);
       return created;
     } catch {
@@ -394,6 +405,17 @@ export const Checkout = () => {
     if (!created) return;
     setBillId(created.id);
     setAddingBill(false);
+  };
+
+  /** Whatever pointed at the old row, shipping or billing, points at the new one. */
+  const saveEdit = async (input: AddressInput) => {
+    if (!editing) return;
+    const created = await saveBookAddress(input, editing);
+    if (!created) return;
+    const moved = (id: string | null) => (id === editing.a.id ? created.id : id);
+    setShipId(moved);
+    setBillId(moved);
+    setEditing(null);
   };
 
   // ── Online payment (no order until it succeeds) ─────────────────────────────
@@ -863,6 +885,27 @@ export const Checkout = () => {
   }
 
   const defaultName = form.name || profile?.name || '';
+  /** Edit and its message, for a card in one of the two lists. Edit goes while another address is open in the form, or one is still being saved. */
+  const cardEdit = (a: BookAddress, from: 'ship' | 'bill') => ({
+    onEdit: editing || busyAddr ? undefined : () => { setEditing({ a, from }); setAddressError(null); setNotRemoved(null); },
+    error: notRemoved?.id === a.id && notRemoved.from === from ? ADDRESS_REMOVE_FAILED_MESSAGE : null,
+  });
+  const editForm = editing && (
+    <div className="border border-brand-line rounded-xl p-5 bg-brand-surface">
+      <h3 className="text-sm font-bold mb-4">Edit address</h3>
+      <AddressForm
+        initial={editing.a}
+        defaultName={defaultName}
+        busy={busyAddr}
+        submitLabel="Save changes"
+        // The default mark moves to the edited address, so there is nothing to tick.
+        showDefaultToggle={!editing.a.is_default}
+        onSubmit={saveEdit}
+        onCancel={() => { setEditing(null); setAddressError(null); }}
+      />
+      <AddressSaveAlert message={addressError} />
+    </div>
+  );
 
   // ── Checkout form ───────────────────────────────────────────────────────────
   return (
@@ -938,16 +981,18 @@ export const Checkout = () => {
               )}
               {book === 'loading' && <p className="mb-3 text-sm text-brand-muted">Loading…</p>}
 
-              {!noAddresses && !addingShip && (
+              {!noAddresses && !addingShip && editing?.from !== 'ship' && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
                   {addresses.map((a) => (
-                    <AddressPickCard key={a.id} a={a} selected={selectedShipId === a.id} onSelect={() => setShipId(a.id)} />
+                    <AddressPickCard key={a.id} a={a} selected={selectedShipId === a.id} onSelect={() => setShipId(a.id)} {...cardEdit(a, 'ship')} />
                   ))}
                   <AddNewCard onClick={() => setAddingShip(true)} />
                 </div>
               )}
 
-              {shipAddr && !addingShip && (delivery || deliveryError) && (
+              {editing?.from === 'ship' && editForm}
+
+              {shipAddr && !addingShip && editing?.from !== 'ship' && (delivery || deliveryError) && (
                 <div className="mb-3 text-sm" data-testid="checkout-delivery">
                   {delivery && <DeliveryAnswer pin={shipAddr.pincode} result={delivery} />}
                   {deliveryError && <p className="text-brand-muted">{deliveryError}</p>}
@@ -983,6 +1028,8 @@ export const Checkout = () => {
                     checked={billSameAsShip}
                     onChange={(e) => {
                       setBillSame(e.target.checked);
+                      // The billing form goes with its list.
+                      if (e.target.checked && editing?.from === 'bill') setEditing(null);
                       if (!e.target.checked && !selectedBillId) {
                         setBillId(addresses.find((a) => a.is_default)?.id ?? selectedShipId);
                       }
@@ -994,14 +1041,15 @@ export const Checkout = () => {
 
                 {!billSameAsShip && (
                   <>
-                    {!noAddresses && !addingBill && (
+                    {!noAddresses && !addingBill && editing?.from !== 'bill' && (
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
                         {addresses.map((a) => (
-                          <AddressPickCard key={a.id} a={a} selected={selectedBillId === a.id} onSelect={() => setBillId(a.id)} showGstin />
+                          <AddressPickCard key={a.id} a={a} selected={selectedBillId === a.id} onSelect={() => setBillId(a.id)} showGstin {...cardEdit(a, 'bill')} />
                         ))}
                         <AddNewCard onClick={() => setAddingBill(true)} />
                       </div>
                     )}
+                    {editing?.from === 'bill' && editForm}
                     {(addingBill || noAddresses) && (
                       <div className="border border-brand-line rounded-xl p-5 bg-brand-surface">
                         <h3 className="text-sm font-bold mb-4">New billing address</h3>
@@ -1066,7 +1114,7 @@ export const Checkout = () => {
                 {items.map((item) => (
                   <li key={`${item.productId}-${item.sizeId}`} className="flex gap-4">
                     <div className="relative w-16 h-20 shrink-0 bg-brand-paper overflow-hidden">
-                      <img src={item.image} alt={item.name} className="w-full h-full object-cover" />
+                      <img src={imageUrl(item.image, 160)} alt={item.name} className="w-full h-full object-cover" />
                       <span className="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-brand-ink text-brand-paper text-[10px] font-bold flex items-center justify-center">
                         {item.quantity}
                       </span>
@@ -1142,7 +1190,8 @@ export const Checkout = () => {
                 onClick={() => handleSubmit()}
                 // aria-disabled while submitting: a disabled button loses the focus the pop-up gives back. submitLock stops a second tap.
                 aria-disabled={submitting}
-                disabled={Boolean(deliveryBlock)}
+                // Also while an address is being saved: the order would go to the one it replaces.
+                disabled={Boolean(deliveryBlock) || busyAddr}
                 className="btn-primary w-full !py-5 disabled:opacity-50 aria-disabled:opacity-50"
               >
                 <Lock size={14} /> {submitting ? 'Processing…' : `${paymentMethod === 'cod' ? 'Place order' : retryLabel ?? 'Pay'} — ${formatMoney(totals.total_paise)}`}
