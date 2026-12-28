@@ -66,6 +66,7 @@ const stockedCategories = (ctx: SnapshotCtx) => stockedRootCategories(ctx.tree, 
 /**
  * `narrow`: the page is a centred text column (max-w-3xl), so its server text
  * is too. The first paint then has the column the page will have (SA-11).
+ * The mark is on a wrapper inside <main>, which stays a bare tag.
  */
 function layout(ctx: SnapshotCtx, main: string, opts?: { omitDispatchCity?: boolean; narrow?: boolean }): string {
   const nav = [
@@ -86,7 +87,7 @@ function layout(ctx: SnapshotCtx, main: string, opts?: { omitDispatchCity?: bool
   return [
     '<div class="ssr">',
     `<header><p>${a('/', 'COCO36 — From crop to craft')}</p><nav aria-label="Main"><ul>${nav.map((l) => `<li>${l}</li>`).join('')}</ul></nav></header>`,
-    `<main${opts?.narrow ? ' data-narrow' : ''}>${main}</main>`,
+    `<main>${opts?.narrow ? `<div data-narrow>${main}</div>` : main}</main>`,
     `<footer><nav aria-label="Footer"><ul>${foot.map((l) => `<li>${l}</li>`).join('')}</ul></nav>`,
     `<p>© ${new Date().getUTCFullYear()} ${esc(LEGAL_NAME)} · Ships across India</p>`,
     // The legal block of the React footer (src/components/LegalFooter.tsx).

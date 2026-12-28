@@ -155,7 +155,7 @@ describe('the server\'s text stays until the first page is ready', () => {
 });
 
 describe('server text of the narrow pages', () => {
-  it('marks its main so the first paint has the column the page has', async () => {
+  it('is marked inside its main so the first paint has the column the page has', async () => {
     const { guideSnapshot, staticSnapshot, shopSnapshot, recipesHubSnapshot } = await import('../../server/snapshot');
     const { GUIDES } = await import('../../src/content/guides');
     const { buildTree } = await import('../../src/lib/categoryTree');
@@ -163,7 +163,7 @@ describe('server text of the narrow pages', () => {
     const ctx = { products: [], tree: buildTree([]), policy: DEFAULT_POLICY };
     for (const narrow of [guideSnapshot(ctx, GUIDES[0], []), staticSnapshot(ctx, '/faq', null), staticSnapshot(ctx, '/cart', null), recipesHubSnapshot(ctx)]) {
       expect(narrow).toContain('<div class="ssr">');
-      expect(narrow).toContain('<main data-narrow>');
+      expect(narrow).toContain('<main><div data-narrow>');
     }
     for (const wide of [shopSnapshot(ctx), staticSnapshot(ctx, '/trade', null), staticSnapshot(ctx, '/checkout', null)]) {
       expect(wide).toContain('<main>');
