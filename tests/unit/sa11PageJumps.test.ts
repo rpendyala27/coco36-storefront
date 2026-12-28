@@ -171,3 +171,24 @@ describe('server text of the narrow pages', () => {
     }
   });
 });
+
+describe('signed out on /checkout and /account', () => {
+  // The move to /auth waits for that page's file. Until then the page must hold a
+  // full screen: with nothing in <main> the footer came up to the top and went back.
+  it.each(['src/pages/Checkout.tsx', 'src/pages/Account.tsx'])('%s keeps the waiting screen until the sign-in page is there', (file) => {
+    const page = read(file);
+    expect(page).toMatch(/if \(authLoading\) return <AuthPending \/>;\n(?:\s*\/\/[^\n]*\n)*\s*if \(!user\) return <AuthPending \/>;/);
+  });
+});
+
+describe('the product page while its product is read', () => {
+  it('says "Loading…" to a screen reader, and its grey shapes say nothing', () => {
+    const waiting = read('src/pages/ProductDetail.tsx').match(/if \(!resolution\) \{[\s\S]*?\n  \}/)?.[0] ?? '';
+    expect(waiting).toContain('<p role="status" className="sr-only">Loading…</p>');
+    // The two blocks of grey shapes are hidden; the wrapper, which holds the line, is not.
+    expect(waiting.match(/<div aria-hidden="true"/g)).toHaveLength(2);
+    expect(waiting).toContain('<div className="bg-brand-paper pt-20 min-h-screen">');
+    const [beforeShapes] = waiting.split('<div aria-hidden="true"');
+    expect(beforeShapes).not.toMatch(/className=[^>]*(skeleton|\$\{line\})/);
+  });
+});

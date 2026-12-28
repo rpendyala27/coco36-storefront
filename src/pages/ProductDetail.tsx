@@ -152,17 +152,19 @@ export const ProductDetail = () => {
   // The page's own paddings, gaps and type sizes, with a line where the
   // breadcrumb will be (two on a phone, where the trail wraps), so the photo
   // and the title do not move when the product arrives (SA-11).
+  // A screen reader hears "Loading…", as on a guide; the grey shapes say nothing.
   if (!resolution) {
     const line = 'skeleton inline-block rounded';
     return (
-      <div aria-hidden="true" className="bg-brand-paper pt-20 min-h-screen">
-        <div className="max-w-7xl mx-auto px-4 md:px-8 lg:px-12 pt-6">
+      <div className="bg-brand-paper pt-20 min-h-screen">
+        <p role="status" className="sr-only">Loading…</p>
+        <div aria-hidden="true" className="max-w-7xl mx-auto px-4 md:px-8 lg:px-12 pt-6">
           <p className="eyebrow flex flex-col gap-y-1">
             <span className={`${line} w-full sm:w-80`}>&nbsp;</span>
             <span className={`${line} w-1/2 sm:hidden`}>&nbsp;</span>
           </p>
         </div>
-        <div className="max-w-7xl mx-auto px-4 md:px-8 lg:px-12 py-5 md:py-8 grid grid-cols-1 lg:grid-cols-2 gap-6 md:gap-10 lg:gap-16 items-start">
+        <div aria-hidden="true" className="max-w-7xl mx-auto px-4 md:px-8 lg:px-12 py-5 md:py-8 grid grid-cols-1 lg:grid-cols-2 gap-6 md:gap-10 lg:gap-16 items-start">
           <div className="aspect-square skeleton rounded-2xl border border-brand-line" />
           <div>
             <p className="eyebrow mb-3"><span className={`${line} w-1/3`}>&nbsp;</span></p>

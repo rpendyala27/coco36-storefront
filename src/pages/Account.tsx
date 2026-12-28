@@ -265,7 +265,9 @@ export const Account = () => {
   };
 
   if (authLoading) return <AuthPending />;
-  if (!user) return null;
+  // Signed out: the move to /auth waits for that page's file. The waiting
+  // screen stays until then, so the footer does not come up and go back (SA-11).
+  if (!user) return <AuthPending />;
 
   /** A default that could not be unset: "Set default" stays, so it can be tried again. */
   const twoDefaults = addresses.filter((a) => a.is_default).length > 1;

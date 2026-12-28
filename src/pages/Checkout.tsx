@@ -879,7 +879,9 @@ export const Checkout = () => {
 
   // Wait for the session, then redirect unsigned visitors to /auth.
   if (authLoading) return <AuthPending />;
-  if (!user) return null;
+  // Signed out: the move to /auth waits for that page's file. The waiting
+  // screen stays until then, so the footer does not come up and go back (SA-11).
+  if (!user) return <AuthPending />;
 
   if (resume.checking) {
     return (
