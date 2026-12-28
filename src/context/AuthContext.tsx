@@ -256,9 +256,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
-  // Admin role: for now we treat all signed-in customers as non-admin on the
-  // storefront. The actual admin panel lives on coco36-next.vercel.app and
-  // uses a separate Supabase admin login flow.
+  // No shopper is an admin here. The admin is its own site (admin.coco36.com)
+  // with its own sign-in.
   const isAdmin = false;
 
   return (

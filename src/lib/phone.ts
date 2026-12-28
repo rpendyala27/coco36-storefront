@@ -3,8 +3,8 @@
  * (`normaliseIndianMobile`, lib/validation/common.ts): strip formatting, drop
  * a +91 / 91 / 0 prefix, then `^[6-9]\d{9}$`.
  *
- * Tighter than the API in one way: ten identical digits (9999999999) are a
- * placeholder, not a number. Couriers reject them, so we stop them here.
+ * Ten identical digits (9999999999) are a placeholder, not a number: couriers
+ * reject them. The API refuses them too.
  */
 export const INDIAN_MOBILE_RE = /^[6-9]\d{9}$/;
 
