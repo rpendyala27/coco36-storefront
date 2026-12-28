@@ -123,6 +123,14 @@ export const Checkout = () => {
     confirmStartedAt?: number;
     cancelReason?: string | null;
   } | null>(null);
+  // To checkout again from the confirmed screen (the cart drawer's button): the
+  // form, for what a found order left in the cart.
+  useEffect(() => {
+    if (confirmedOrder?.phase !== 'confirmed') return;
+    setConfirmedOrder(null);
+    setStep('details');
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only a new visit
+  }, [visit]);
   const [submitting, setSubmitting] = useState(false);
   const [problem, setProblem] = useState<{ message: string; part?: CheckoutPart } | null>(null);
   const error = problem?.message ?? null;

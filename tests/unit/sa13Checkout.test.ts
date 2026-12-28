@@ -43,7 +43,7 @@ vi.mock('react', async (original) => {
 vi.mock('react-router-dom', async (original) => ({
   ...(await original<typeof import('react-router-dom')>()),
   useNavigate: () => () => {},
-  useLocation: () => ({ key: 'visit-1' }),
+  useLocation: () => ({ key: world.visit }),
 }));
 
 const VARIANT = '22222222-2222-4222-8222-222222222222';
@@ -67,6 +67,10 @@ const world = vi.hoisted(() => ({
   delivery: null as unknown as (pin: string) => Promise<unknown>,
   problems: [] as unknown[],
   config: null as unknown as () => Promise<unknown>,
+  visit: 'visit-1',
+  purchases: [] as { lines: { unitPricePaise: number }[] }[],
+  /** What the page hands usePrepaidCheckout: called with a paid order and its lines. */
+  paid: null as unknown as (order: unknown, lines: unknown[]) => void,
 }));
 
 vi.mock('../../src/context/CartContext', () => ({
@@ -114,7 +118,7 @@ vi.mock('../../src/lib/checkout', async (original) => ({
   ...(await original<typeof import('../../src/lib/checkout')>()),
   newIdempotencyKey: () => `chk_test_${++world.keys}`,
 }));
-vi.mock('../../src/lib/analytics', () => ({ trackBeginCheckout: () => {}, trackPurchase: () => {} }));
+vi.mock('../../src/lib/analytics', () => ({ trackBeginCheckout: () => {}, trackPurchase: (p: never) => { world.purchases.push(p); } }));
 vi.mock('../../src/lib/sentry', () => ({ reportCheckoutProblem: (...p: unknown[]) => { world.problems.push(p); } }));
 vi.mock('../../src/lib/userStorage', async (original) => ({
   ...(await original<typeof import('../../src/lib/userStorage')>()),
@@ -125,7 +129,7 @@ vi.mock('../../src/lib/userStorage', async (original) => ({
 }));
 const here = vi.hoisted(() => ({ current: new AbortController() }));
 vi.mock('../../src/pages/usePrepaidCheckout', () => ({
-  usePrepaidCheckout: () => ({ result: null, here, load: () => [], save: () => {}, forget: () => {}, settle: () => {}, confirming: () => {} }),
+  usePrepaidCheckout: (args: { onConfirmed: typeof world.paid }) => { world.paid = args.onConfirmed; return ({ result: null, here, load: () => [], save: () => {}, forget: () => {}, settle: () => {}, confirming: () => {} }); },
 }));
 
 const { Checkout } = await import('../../src/pages/Checkout');
@@ -212,7 +216,7 @@ beforeEach(() => {
     items: [{ productId: 'p1', sizeId: VARIANT, quantity: 2, name: 'Vanilla Beans', sizeLabel: '5 beans', unitPriceInPaise: 89_900, image: 'https://img.example.test/v.jpg', sku: 'VAN-5' }],
     stock: null, cleared: 0, profile: { id: 'u1', name: 'Asha Rao', phone: '9848022338' }, addresses: [row('addr-1', '500001', true)],
     auth: async () => ({ Authorization: 'Bearer test-token' }), codEnabled: true, storage: new Map(), keys: 0,
-    order: async () => ({ data: null, error: null }), lookups: [], delivery: async () => ({ deliverable: true, codAllowed: true }), problems: [], config: null,
+    order: async () => ({ data: null, error: null }), lookups: [], delivery: async () => ({ deliverable: true, codAllowed: true }), problems: [], config: null, visit: 'visit-1', purchases: [],
   });
   answers = {};
   sent = [];
@@ -327,6 +331,11 @@ describe('the order was placed after all', () => {
     await wait(1_000);
     expect(world.items.map((i) => [i.sizeId, i.quantity])).toEqual([[VARIANT, 1], [OTHER, 1]]);
     expect(orders()).toHaveLength(1);
+    // The drawer's Checkout button, from this same page: the form for what is left.
+    world.visit = 'visit-2';
+    await settle();
+    expect(confirmed()).toBeUndefined();
+    expect(text(render())).toContain('Place your order.');
   });
 
   it.each([
@@ -454,23 +463,34 @@ describe('starting an online payment', () => {
   });
 });
 
+describe('the purchase event', () => {
+  it.each([['the price the shopper agreed to', 85_000, 85_000], ["without one, the cart's", undefined, 89_900]])('%s', async (_what, agreed, sentPrice) => {
+    await settle();
+    world.paid({ orderNumber: 'C36-1', totalPaise: 170_000 }, [{ variantId: VARIANT, qty: 2, unitPricePaise: agreed }]);
+    expect(world.purchases.map((p) => p.lines.map((l) => l.unitPricePaise))).toEqual([[sentPrice]]);
+  });
+});
+
 describe("Razorpay's script", () => {
   type Tag = { src?: string; onload?: () => void; onerror?: () => void; gone?: boolean; remove: () => void };
   let tags: Tag[];
   const inPage = () => tags.filter((t) => !t.gone);
-  const arrives = () => { (window as unknown as Record<string, unknown>).Razorpay = class {}; inPage()[0].onload!(); };
+  const arrives = () => { (window as unknown as Record<string, unknown>).Razorpay = class { on() {} open() { opened++; } close() {} }; inPage()[0].onload!(); };
   beforeEach(() => {
     tags = [];
-    vi.stubGlobal('window', {});
+    vi.stubGlobal('window', { addEventListener() {} });
     vi.stubGlobal('document', {
+      addEventListener() {},
       createElement: () => { const t: Tag = { remove: () => { t.gone = true; } }; return t; },
       body: { appendChild: (t: Tag) => { tags.push(t); } },
     });
   });
   afterEach(async () => { await wait(15_000); });
 
-  it('blocked, then allowed: one tap says so, the next goes on', async () => {
+  it('blocked, then allowed: one tap says so, the next opens Razorpay', async () => {
     await ready('prepaid');
+    const amount = Number(/([\d,.]+)$/.exec(text(payButton()))![1].replace(/,/g, '')) * 100;
+    answers['/api/checkout/start'] = [json(200, { checkoutId: 'c-1', razorpayOrderId: 'order_1', amount, holdExpiresAt: new Date(Date.now() + 30 * 60_000).toISOString() })];
     inPage()[0].onerror!();
     await settle();
     expect(alertText()).toBe('');
@@ -487,6 +507,19 @@ describe("Razorpay's script", () => {
     arrives();
     await wait();
     expect(posted('/api/checkout/start')).toHaveLength(1);
+    expect(opened).toBe(1);
+  });
+
+  it('a given-up tag that fails late does not end the try after it', async () => {
+    await ready('prepaid');
+    const [old] = tags;
+    await wait(15_000);
+    press();
+    await wait();
+    old.onerror?.();
+    await reload();
+    expect(tags).toHaveLength(2);
+    expect(inPage()).toHaveLength(1);
   });
 
   it('slow: one tag, "Processing…", and its sentence after 15 seconds', async () => {

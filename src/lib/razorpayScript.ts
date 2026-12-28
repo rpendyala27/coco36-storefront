@@ -12,6 +12,9 @@ export function loadRazorpay(): Promise<boolean> {
     const script = document.createElement('script');
     const done = () => {
       clearTimeout(timer);
+      // A tag given up on can still answer: not over the try after it.
+      script.onload = null;
+      script.onerror = null;
       loading = null;
       const loaded = Boolean(window.Razorpay);
       if (!loaded) script.remove();
