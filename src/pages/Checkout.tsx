@@ -282,7 +282,8 @@ export const Checkout = () => {
   // empties). Not again when the profile is re-read: a name the shopper cleared
   // stays empty. A profile row for another account is ignored.
   useEffect(() => {
-    if (!uid || !profile || profile.id !== uid || prefilled.current === visit) return;
+    if (!uid || !profile || profile.id !== uid) return;
+    if (prefilled.current === visit) return;
     prefilled.current = visit;
     setForm((f) => ({
       ...f,
@@ -729,8 +730,8 @@ export const Checkout = () => {
             setError(CHECKOUT_EXPIRED_MESSAGE);
             return;
           }
-          // Refused: the next try is a new attempt. Not after a 401, a 429 or
-          // a 5xx: an earlier try without an answer may have made the order.
+          // The server answered: refused, so the next try is a new attempt. Not after
+          // a 401, a 429 or a 5xx: this or an earlier try without an answer may have made the order.
           if (!keepsOrderKey(orderRes.status)) freshAttempt();
           if (payload.code === 'ordering_closed') {
             setServerClosed(true);
