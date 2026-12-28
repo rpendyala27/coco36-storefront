@@ -117,7 +117,7 @@ export function clearCheckoutAttempt(storage: KeyStore | null | undefined, uid: 
 
 /**
  * Online checkouts not settled yet, per shopper (prepaidCheckout.ts). Sign-out
- * leaves them, unlike the drafts above: they hold ids and quantities only, and
+ * leaves them, unlike the drafts above: they hold ids, quantities and prices only, and
  * are what stops someone who paid from paying again after signing back in.
  */
 const pendingKey = (uid: string) => `coco36.checkout-pending:${uid}`;

@@ -21,12 +21,19 @@ import { useResetOnChange } from '../hooks/useResetOnChange';
 import { DeliveryAnswer } from '../components/CheckDelivery';
 import { checkDelivery, pinProblem, rememberPincode, type DeliveryCheck } from '../lib/delivery';
 import { fetchCodEnabled, refuseCodOrder, showCodPayment } from '../lib/codGate';
+import { loadRazorpay } from '../lib/razorpayScript';
+import { reportCheckoutProblem } from '../lib/sentry';
+import {
+  CASH_ORDER_FAILED_MESSAGE, CASH_ORDER_NOT_SENT_MESSAGE, CASH_ORDER_UNANSWERED_MESSAGE, keepsOrderKey, leavesOrderUnknown,
+  PAYMENT_PAGE_FAILED_MESSAGE, PAYMENT_START_FAILED_MESSAGE, shopperError, SIGN_IN_AGAIN_MESSAGE,
+} from '../lib/shopperErrors';
+import { ANSWER_LIMIT_MS, fetchJson, READ_LIMIT_MS, withTimeLimit } from '../lib/timeLimit';
 import { shippingInTotal, summarizeCart } from '../lib/cartSummary';
 import { readLiveVariants } from '../lib/livePrices';
 import { agreePrices, applyChanges, applyLivePrices, refusedChanges, stockChanges, takePaid, type LineChange } from '../lib/cartCheck';
-import { ACCOUNT_CHANGED, lastCheckoutClear, payPrepaid, PAYMENT_START_FAILED_MESSAGE, readCheckoutStatus, readClockOffset, startCheckout, wakingSleep, type PayDeps, type PayEvent } from '../lib/prepaidCheckout';
+import { ACCOUNT_CHANGED, lastCheckoutClear, payPrepaid, readCheckoutStatus, readClockOffset, startCheckout, wakingSleep, type CheckoutLine, type PayDeps, type PayEvent } from '../lib/prepaidCheckout';
 import {
-  attemptForCart, attemptSignature, classifyPaymentFailure, confirmingTimeoutMs, isCheckoutExpired,
+  attemptForCart, attemptLines, attemptSignature, classifyPaymentFailure, confirmingTimeoutMs, findPlacedOrder, isCheckoutExpired, isUnanswered,
   lockHeldAfter, outcomeOnDismiss, PAYMENT_WINDOW_CLOSED_MESSAGE, CHECKOUT_EXPIRED_MESSAGE, ORDER_CHANGED_MESSAGE, PAYMENT_WINDOW_ENDED_MESSAGE, checkoutPaymentError,
   paymentWindowSeconds, placedOrderMethod, pollUntilPaymentConfirmed, razorpayDisplayConfig,
   readOwnOrderCheckout, tryBeginSubmit, withCreatedOrder, type CheckoutAttempt, type PaymentConfirmPhase, type RazorpayFailure,
@@ -37,7 +44,7 @@ import { PriceChangeNotice, RemovedLinesNotice } from '../components/CartSummary
 import { CartChangeDialog, TotalChangedDialog } from '../components/ConfirmDialog';
 import { PaymentResult } from '../components/PaymentResult';
 import {
-  browserStores, clearCheckoutAttempt, clearCheckoutDraft, EMPTY_CHECKOUT_DRAFT, readCheckoutDraft, writeCheckoutAttempt, writeCheckoutDraft, type CheckoutDraft,
+  browserStores, clearCheckoutAttempt, clearCheckoutDraft, EMPTY_CHECKOUT_DRAFT, readCheckoutAttempt, readCheckoutDraft, writeCheckoutAttempt, writeCheckoutDraft, type CheckoutDraft,
 } from '../lib/userStorage';
 import { useCheckoutResume } from './useCheckoutResume';
 import { usePrepaidCheckout } from './usePrepaidCheckout';
@@ -51,6 +58,11 @@ declare global {
 }
 
 type PaymentMethod = 'prepaid' | 'cod';
+/** The part of the page a refusal is about. */
+type CheckoutPart = 'name' | 'phone' | 'cart' | 'shipping' | 'delivery' | 'billing';
+
+/** The cash re-check goes on with the settings it has after this long. */
+const SETTINGS_LIMIT_MS = 8_000;
 
 export const Checkout = () => {
   const { items, clear, changeItems, subtotal, stock, setMaxQty, refreshStock, removedLines, dismissRemovedLines } = useCart();
@@ -111,8 +123,18 @@ export const Checkout = () => {
     confirmStartedAt?: number;
     cancelReason?: string | null;
   } | null>(null);
+  // To checkout again from the confirmed screen (the cart drawer's button): the
+  // form, for what a found order left in the cart.
+  useEffect(() => {
+    if (confirmedOrder?.phase !== 'confirmed') return;
+    setConfirmedOrder(null);
+    setStep('details');
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only a new visit
+  }, [visit]);
   const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [problem, setProblem] = useState<{ message: string; part?: CheckoutPart } | null>(null);
+  const error = problem?.message ?? null;
+  const setError = (message: string | null, part?: CheckoutPart) => setProblem(message ? { message, part } : null);
   /** What the pay button says after a payment that didn't complete. */
   const [retryLabel, setRetryLabel] = useState<'Pay again' | 'Try again'>();
   /** Lines the shopper must agree to change before they can pay. */
@@ -120,7 +142,6 @@ export const Checkout = () => {
   /** The server's total differs from the one on the page: waiting for a yes or no. */
   const [totalAsk, setTotalAsk] = useState<{ total: number; answer: (yes: boolean) => void } | null>(null);
   const agreedTotal = useRef<number | null>(null);
-  const [razorpayLoaded, setRazorpayLoaded] = useState(false);
   // One idempotency key per checkout attempt: a double-click or a retry after
   // a network error returns the same order instead of a second one. The key
   // is also stored for this shopper, so a reload or a UPI app switch reuses
@@ -218,6 +239,7 @@ export const Checkout = () => {
     },
     onClearAttempt: freshAttempt,
   });
+  const takeOut = (paid: readonly CheckoutLine[]) => changeItems((prev) => takePaid(prev, paid));
   const prepaid = usePrepaidCheckout({
     uid,
     submitLock,
@@ -225,10 +247,10 @@ export const Checkout = () => {
     onConfirmed: (order, paid) => {
       const lines = paid.flatMap((p) => {
         const it = items.find((i) => i.sizeId === p.variantId);
-        return it ? [{ sku: it.sku ?? '', name: it.name, variant: it.sizeLabel, unitPricePaise: it.unitPriceInPaise, quantity: p.qty }] : [];
+        return it ? [{ sku: it.sku ?? '', name: it.name, variant: it.sizeLabel, unitPricePaise: p.unitPricePaise ?? it.unitPriceInPaise, quantity: p.qty }] : [];
       });
       trackPurchase({ orderNumber: order.orderNumber, totalPaise: order.totalPaise, shippingPaise: shippingInTotal(order.totalPaise, lines), lines });
-      changeItems((prev) => takePaid(prev, paid));
+      takeOut(paid);
     },
     onUnpaid: () => { setError(PAYMENT_WINDOW_CLOSED_MESSAGE); setRetryLabel('Pay again'); },
   });
@@ -253,23 +275,30 @@ export const Checkout = () => {
     setDraftUid(null);
   });
 
+  /** The visit the profile filled the form in for. */
+  const prefilled = useRef<string | null>(null);
+
   // Then start from this account's own draft.
   useEffect(() => {
+    prefilled.current = null;
     if (!uid) return;
     setForm(readCheckoutDraft(browserStores().session, uid) ?? EMPTY_CHECKOUT_DRAFT);
     setDraftUid(uid);
   }, [uid]);
 
-  // Prefill from this account's profile once it loads (only fills empties —
-  // preserves user edits). A profile row for another account is ignored.
+  // Prefill from this account's profile once per visit, when it loads (only fills
+  // empties). Not again when the profile is re-read: a name the shopper cleared
+  // stays empty. A profile row for another account is ignored.
   useEffect(() => {
     if (!uid || !profile || profile.id !== uid) return;
+    if (prefilled.current === visit) return;
+    prefilled.current = visit;
     setForm((f) => ({
       ...f,
       name:  f.name  || profile.name  || '',
       phone: f.phone || profile.phone || '',
     }));
-  }, [uid, profile]);
+  }, [uid, profile, visit]);
 
   // ── Delivery to the chosen address (Phase 2A) ─────────────────────────────
   // The server refuses an undeliverable address anyway; this tells the shopper
@@ -277,21 +306,26 @@ export const Checkout = () => {
   // The global cod.enabled gate is separate: off, missing, or unreadable hides
   // the control. Per-PIN availability is unchanged once the gate is on.
   const shipAddr = addresses.find((a) => a.id === selectedShipId) ?? null;
-  const [delivery, setDelivery] = useState<DeliveryCheck | null>(null);
-  const [deliveryError, setDeliveryError] = useState<string | null>(null);
-  const codShown = showCodPayment(cfg.codEnabled, delivery ? delivery.codAllowed : null);
+  const codShown = showCodPayment(cfg.codEnabled, null);
   const paymentMethod: PaymentMethod = codShown && form.paymentMethod === 'cod' ? 'cod' : 'prepaid';
   const itemIds = items.map((it) => it.sizeId).join(',');
   useEffect(() => {
     if (codShown) return;
     setForm((f) => (f.paymentMethod === 'cod' ? { ...f, paymentMethod: 'prepaid' } : f));
   }, [codShown]);
+  // The answer is kept with its question and used only while they match. Until
+  // then Pay stays open: the server refuses a wrong address.
+  const deliveryQuestion = shipAddr ? `${shipAddr.pincode}|${itemIds}|${paymentMethod}` : null;
+  const [deliveryAnswer, setDeliveryAnswer] = useState<{ question: string; result?: DeliveryCheck; error?: string } | null>(null);
+  const answered = deliveryAnswer?.question === deliveryQuestion ? deliveryAnswer : null;
+  const delivery = answered?.result ?? null;
+  const deliveryError = answered?.error ?? null;
   useEffect(() => {
-    if (!shipAddr) { setDelivery(null); setDeliveryError(null); return; }
+    if (!shipAddr || !deliveryQuestion) return;
     let live = true;
     checkDelivery(shipAddr.pincode, { variantIds: itemIds ? itemIds.split(',') : [], cod: paymentMethod === 'cod' })
-      .then((r) => { if (!live) return; setDelivery(r); setDeliveryError(null); if (r.deliverable) rememberPincode(shipAddr.pincode); })
-      .catch((e: Error) => { if (live) { setDelivery(null); setDeliveryError(e.message); } });
+      .then((r) => { if (!live) return; setDeliveryAnswer({ question: deliveryQuestion, result: r }); if (r.deliverable) rememberPincode(shipAddr.pincode); })
+      .catch((e: Error) => { if (live) setDeliveryAnswer({ question: deliveryQuestion, error: e.message }); });
     return () => { live = false; };
   }, [shipAddr?.pincode, itemIds, paymentMethod]);
   const deliveryBlock: string | null = !delivery
@@ -336,19 +370,8 @@ export const Checkout = () => {
   }, [form, uid, draftUid]);
 
   // ── Load Razorpay SDK ───────────────────────────────────────────────────────
-  useEffect(() => {
-    if (window.Razorpay) {
-      setRazorpayLoaded(true);
-      return;
-    }
-    const script = document.createElement('script');
-    script.src   = 'https://checkout.razorpay.com/v1/checkout.js';
-    script.async = true;
-    script.onload  = () => setRazorpayLoaded(true);
-    script.onerror = () => setError('Could not load payment gateway. Please refresh.');
-    document.body.appendChild(script);
-    return () => { document.body.removeChild(script); };
-  }, []);
+  // Silently: a tap on Pay waits for it, asks again and says so if it can't.
+  useEffect(() => { void loadRazorpay(); }, []);
 
   // ── Totals ──────────────────────────────────────────────────────────────────
   // Paise end-to-end — Supabase, cart, checkout, payment gateway all agree.
@@ -486,25 +509,52 @@ export const Checkout = () => {
     let razorpayOpen = false;
     /** Another shopper signed in during this payment: the lock and the page are theirs now. */
     let handedOver = false;
+    setSubmitting(true);
     try {
       setError(null);
       setRetryLabel(undefined);
+
+      const last: Pick<PayDeps, 'load' | 'save' | 'forget' | 'readStatus' | 'emit' | 'now' | 'clockOffset' | 'signal' | 'sleeper'> = {
+        load: prepaid.load, save: prepaid.save, forget: prepaid.forget, readStatus: readCheckoutStatus, emit: onPayEvent, now: Date.now,
+        clockOffset: readClockOffset, signal: prepaid.here.current.signal, sleeper: wakingSleep,
+      };
+
+      // A cash order that got no answer may exist. Look for it before anything
+      // else, whatever is chosen now: it must not be ordered or paid again.
+      const unanswered = [attempt.current, readCheckoutAttempt(browserStores().local, uid)].find(isUnanswered);
+      if (unanswered && uid) {
+        attempt.current = unanswered;
+        const order = await findPlacedOrder(supabase, unanswered.key, uid);
+        if (last.signal.aborted) return;
+        if (order.kind === 'unreadable') { setError(CASH_ORDER_UNANSWERED_MESSAGE); return; }
+        if (order.kind === 'signed_out') { setError(SIGN_IN_AGAIN_MESSAGE); return; }
+        if (order.kind === 'placed') {
+          freshAttempt();
+          setConfirmedOrder({ orderId: order.orderId, orderNumber: order.orderNumber, total_paise: order.totalPaise, phase: 'confirmed' });
+          setStep('confirmed');
+          clearCheckoutDraft(browserStores().session, uid);
+          // The cart may have changed since: only what was ordered goes.
+          takeOut(attemptLines(unanswered));
+          return;
+        }
+        if (order.kind === 'over') freshAttempt();
+      }
 
       // Contact is required (the page is no longer a <form>, so we check here —
       // see the <div> wrapper note below).
       const nameErr = customerNameError(form.name);
       if (nameErr) {
-        setError(nameErr);
+        setError(nameErr, 'name');
         return;
       }
       if (!form.phone.trim()) {
-        setError(PHONE_REQUIRED_MESSAGE);
+        setError(PHONE_REQUIRED_MESSAGE, 'phone');
         return;
       }
       // Same rule as signup and the admin API, plus no placeholder numbers (F49).
       const customerPhone = normaliseIndianMobile(form.phone);
       if (!customerPhone) {
-        setError(PHONE_INVALID_MESSAGE);
+        setError(PHONE_INVALID_MESSAGE, 'phone');
         return;
       }
 
@@ -514,15 +564,12 @@ export const Checkout = () => {
       if (invalidItems.length > 0) {
         setError(
           `${invalidItems.length} item${invalidItems.length === 1 ? '' : 's'} in your cart can't be checked out (${invalidItems.map((it) => it.name).join(', ')}). ` +
-          `Please remove them from the cart drawer and re-add from the shop.`,
+          'Remove them from your cart, then add them again from the shop.',
+          'cart',
         );
         return;
       }
 
-      const last: Pick<PayDeps, 'load' | 'save' | 'forget' | 'readStatus' | 'emit' | 'now' | 'clockOffset' | 'signal' | 'sleeper'> = {
-        load: prepaid.load, save: prepaid.save, forget: prepaid.forget, readStatus: readCheckoutStatus, emit: onPayEvent, now: Date.now,
-        clockOffset: readClockOffset, signal: prepaid.here.current.signal, sleeper: wakingSleep,
-      };
       if (soldOut.length > 0) {
         // Sold out may be because they bought it: a payment that arrived late.
         if (!(await lastCheckoutClear(last))) return;
@@ -531,63 +578,63 @@ export const Checkout = () => {
       }
 
       if (!selectedShipId) {
-        setError('Please select or add a shipping address.');
+        setError('Choose a shipping address, or fill in a new one and save it.', 'shipping');
         return;
       }
       const pinErr = shipAddr ? pinProblem(shipAddr.pincode.trim()) : null;
       if (pinErr) {
-        setError(pinErr);
+        setError(pinErr, 'shipping');
         return;
       }
       if (deliveryBlock) {
-        setError(deliveryBlock);
+        setError(deliveryBlock, 'delivery');
         return;
       }
       const billAddressId = billSameAsShip ? selectedShipId : selectedBillId;
       if (!billAddressId) {
-        setError('Please select or add a billing address (or tick "same as shipping").');
+        setError('Choose a billing address, or tick "Same as shipping address".', 'billing');
         return;
       }
 
-      if (paymentMethod === 'prepaid' && !razorpayLoaded) {
-        setError('Payment gateway still loading. Please wait a moment.');
-        return;
+      if (paymentMethod === 'prepaid') {
+        const loaded = await loadRazorpay();
+        if (last.signal.aborted) return;
+        if (!loaded) { setError(PAYMENT_PAGE_FAILED_MESSAGE); return; }
       }
 
       // The API identifies the shopper from this token (never from the body).
-      const auth = await authHeader();
-      if (!auth) {
-        setError('Your session has expired. Please sign in again to place the order.');
+      // It throws when the token can't be read; null is a real sign-out.
+      let auth: Record<string, string> | null;
+      try {
+        auth = await withTimeLimit(ANSWER_LIMIT_MS, async () => await authHeader());
+      } catch {
+        if (!last.signal.aborted) setError(paymentMethod === 'cod' ? CASH_ORDER_NOT_SENT_MESSAGE : PAYMENT_START_FAILED_MESSAGE);
         return;
       }
-
-      setSubmitting(true);
+      if (last.signal.aborted) return;
+      if (!auth) {
+        setError(SIGN_IN_AGAIN_MESSAGE);
+        return;
+      }
 
       // Fresh settings read. A COD order is refused unless cod.enabled is JSON true.
       if (paymentMethod === 'cod') {
         const [codEnabled, freshCfg, prices] = await Promise.all([
           fetchCodEnabled(),
-          refreshStoreConfig(),
-          Promise.race([
-            readLiveVariants(items.map((it) => it.sizeId)),
-            new Promise<null>((resolve) => { setTimeout(() => resolve(null), 5_000); }),
-          ]),
+          withTimeLimit(SETTINGS_LIMIT_MS, () => refreshStoreConfig()).catch(() => cfg),
+          withTimeLimit(READ_LIMIT_MS, () => readLiveVariants(items.map((it) => it.sizeId))).catch(() => null),
         ]);
         const refusal = refuseCodOrder('cod', codEnabled);
         if (refusal) {
           setError(refusal.error);
           setForm((f) => ({ ...f, paymentMethod: 'prepaid' }));
-          setSubmitting(false);
           return;
         }
         // This order is placed before the server says its total, so today's
         // total is worked out here first. What couldn't be read counts as
         // unchanged: the server still decides. A closed shop shows its own page.
         const now = summarizeCart(prices ? applyLivePrices(items, prices) : items, stock, freshCfg, { codFeePaise: freshCfg.codSurchargePaise });
-        if (freshCfg.orderingOpen === false || !(await confirmOrderTotal(now.total, last.signal))) {
-          setSubmitting(false);
-          return;
-        }
+        if (freshCfg.orderingOpen === false || !(await confirmOrderTotal(now.total, last.signal))) return;
       }
 
       const sig = attemptSignature({
@@ -603,7 +650,7 @@ export const Checkout = () => {
       const unpaidOrder = Boolean(attempt.current.orderId) && attempt.current.signature === sig;
       if (paymentMethod === 'prepaid' && !unpaidOrder) {
         const { signal } = last;
-        if (signal.aborted) { setSubmitting(false); return; }
+        if (signal.aborted) return;
         signal.addEventListener('abort', () => {
           if (signal.reason !== ACCOUNT_CHANGED) return;
           handedOver = true;
@@ -617,29 +664,35 @@ export const Checkout = () => {
         const lines = items.map((it) => ({ variantId: it.sizeId, qty: it.quantity }));
         await payPrepaid({
           ...last,
-          lines,
+          lines: items.map((it) => ({ variantId: it.sizeId, qty: it.quantity, unitPricePaise: it.unitPriceInPaise })),
+          linesTotal: summary.total,
           start: () => startCheckout({ items: lines, shipAddressId: selectedShipId, billAddressId, customerName: form.name, customerPhone }),
           confirmTotal,
           open: (w) => {
-            const rzp = new window.Razorpay({
-              key: RAZORPAY_KEY_ID,
-              amount: w.amount,
-              currency: 'INR',
-              name: 'COCO36',
-              description: 'Your COCO36 order',
-              order_id: w.razorpayOrderId,
-              prefill: { name: form.name, email: accountEmail, contact: form.phone },
-              notes: { checkoutId: w.checkoutId },
-              theme: { color: '#4e7d24' },
-              timeout: w.timeout,
-              config: razorpayDisplayConfig(),
-              handler: w.onPaid,
-              modal: { ondismiss: w.onClosed },
-            });
-            rzp.on('payment.failed', (resp: { error?: RazorpayFailure } | undefined) => w.onFailed(resp?.error ?? {}));
-            rzp.open();
-            razorpayOpen = true;
-            return () => rzp.close();
+            try {
+              const rzp = new window.Razorpay({
+                key: RAZORPAY_KEY_ID,
+                amount: w.amount,
+                currency: 'INR',
+                name: 'COCO36',
+                description: 'Your COCO36 order',
+                order_id: w.razorpayOrderId,
+                prefill: { name: form.name, email: accountEmail, contact: form.phone },
+                notes: { checkoutId: w.checkoutId },
+                theme: { color: '#4e7d24' },
+                timeout: w.timeout,
+                config: razorpayDisplayConfig(),
+                handler: w.onPaid,
+                modal: { ondismiss: w.onClosed },
+              });
+              rzp.on('payment.failed', (resp: { error?: RazorpayFailure } | undefined) => w.onFailed(resp?.error ?? {}));
+              rzp.open();
+              razorpayOpen = true;
+              return () => rzp.close();
+            } catch (e) {
+              reportCheckoutProblem('payment window did not open');
+              throw e;
+            }
           },
         }).catch(() => { if (!handedOver) onPayEvent({ type: 'error', message: PAYMENT_START_FAILED_MESSAGE, retry: 'Try again' }); });
         return;
@@ -650,8 +703,10 @@ export const Checkout = () => {
       attempt.current = attemptForCart(attempt.current, sig);
       writeCheckoutAttempt(browserStores().local, uid, attempt.current);
 
+      /** What to say when nobody knows whether the order was made. An older online order is asked for again with its own key. */
+      const unknown = paymentMethod === 'cod' ? CASH_ORDER_UNANSWERED_MESSAGE : PAYMENT_START_FAILED_MESSAGE;
       try {
-        const orderRes = await fetch(`${API_URL}/api/orders/create`, {
+        const orderRes = await withTimeLimit(ANSWER_LIMIT_MS, (signal) => fetchJson(`${API_URL}/api/orders/create`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', ...auth },
           body: JSON.stringify({
@@ -665,29 +720,37 @@ export const Checkout = () => {
             paymentMethod,
             idempotencyKey: attempt.current.key,
           }),
-        });
+          signal,
+        })).catch(() => null);
 
-        const payload = await orderRes.json();
+        // Another shopper signed in meanwhile: the page is theirs. The key is still stored for this one.
+        if (last.signal.reason === ACCOUNT_CHANGED) return;
+        const payload = orderRes?.body;
+        // No whole answer: the order may exist. The key stays, so the next tap finds it or asks for the same one.
+        if (!orderRes || !payload || (orderRes.ok && !(payload.orderId && payload.orderNumber))) {
+          setError(unknown);
+          return;
+        }
         if (!orderRes.ok) {
           // That order is already cancelled. The next tap places a new one.
           if (isCheckoutExpired(orderRes.status, payload.code)) {
             freshAttempt();
             setError(CHECKOUT_EXPIRED_MESSAGE);
-            setSubmitting(false);
             return;
           }
-          // The server answered: the order was refused, or cancelled after a
-          // gateway error. The next try is a new attempt. (A network failure
-          // throws before this and keeps the key, so a retry can't double-order.)
-          freshAttempt();
+          // The server answered: refused, so the next try is a new attempt. Not after
+          // a 401, a 429 or a 5xx: this or an earlier try without an answer may have made the order.
+          if (!keepsOrderKey(orderRes.status)) freshAttempt();
           if (payload.code === 'ordering_closed') {
             setServerClosed(true);
-            setSubmitting(false);
             return;
           }
           // Stock may have moved since the cart last checked; re-read it.
           if (orderRes.status === 409) refreshStock();
-          throw new Error(payload.error ?? 'Order creation failed');
+          setError(leavesOrderUnknown(orderRes)
+            ? unknown
+            : shopperError(orderRes, paymentMethod === 'cod' ? CASH_ORDER_FAILED_MESSAGE : PAYMENT_START_FAILED_MESSAGE));
+          return;
         }
 
         const { orderId, orderNumber, razorpayOrderId, amount, unpaidHoldMinutes, holdExpiresAt } = payload;
@@ -703,7 +766,6 @@ export const Checkout = () => {
         if (placedMethod.mismatch) {
           freshAttempt();
           setError(ORDER_CHANGED_MESSAGE);
-          setSubmitting(false);
           return;
         }
         if (!attempt.current.paymentMethod) attempt.current.paymentMethod = placedMethod.method;
@@ -717,7 +779,7 @@ export const Checkout = () => {
 
         if (placedMethod.method === 'cod') {
           freshAttempt();
-          setConfirmedOrder({ orderNumber, total_paise: amount, phase: 'confirmed' });
+          setConfirmedOrder({ orderId, orderNumber, total_paise: amount, phase: 'confirmed' });
           setStep('confirmed');
           clearCheckoutDraft(browserStores().session, uid);
           setTimeout(() => clear(), 300);
@@ -734,14 +796,10 @@ export const Checkout = () => {
         writeCheckoutAttempt(browserStores().local, uid, attempt.current);
         // An older order is paid at its own amount, which may not be the one on
         // the button. Asked before the window time is worked out: the question takes time.
-        if (!(await confirmOrderTotal(amount, last.signal))) {
-          setSubmitting(false);
-          return;
-        }
+        if (!(await confirmOrderTotal(amount, last.signal))) return;
         const windowSeconds = paymentWindowSeconds(attempt.current.placedAt, Date.now(), { unpaidHoldMinutes, holdExpiresAt });
         if (windowSeconds === null) {
           setError(PAYMENT_WINDOW_ENDED_MESSAGE);
-          setSubmitting(false);
           return;
         }
         // A failure earlier in this window, so closing it afterwards is not
@@ -808,12 +866,14 @@ export const Checkout = () => {
 
         rzp.open();
         razorpayOpen = true;
-      } catch (err: any) {
-        setError(err?.message ?? 'Something went wrong. Please try again.');
-        setSubmitting(false);
+      } catch {
+        // An older online order whose payment window would not open.
+        reportCheckoutProblem('payment window did not open');
+        setError(PAYMENT_START_FAILED_MESSAGE);
       }
     } finally {
       if (!razorpayOpen && !handedOver) submitLock.current = lockHeldAfter('error');
+      if (!razorpayOpen && !handedOver) setSubmitting(false);
     }
   };
 
@@ -992,8 +1052,9 @@ export const Checkout = () => {
 
               {editing?.from === 'ship' && editForm}
 
-              {shipAddr && !addingShip && editing?.from !== 'ship' && (delivery || deliveryError) && (
+              {shipAddr && !addingShip && editing?.from !== 'ship' && (
                 <div className="mb-3 text-sm" data-testid="checkout-delivery">
+                  {!answered && <p role="status" className="text-brand-muted">Checking delivery…</p>}
                   {delivery && <DeliveryAnswer pin={shipAddr.pincode} result={delivery} />}
                   {deliveryError && <p className="text-brand-muted">{deliveryError}</p>}
                   {delivery?.deliverable && paymentMethod === 'cod' && !delivery.codAllowed && (
@@ -1180,7 +1241,7 @@ export const Checkout = () => {
               )}
 
               {error && (
-                <div role="alert" className="text-[11px] font-bold text-red-600 bg-red-50 border border-red-200 px-4 py-3 normal-case tracking-normal leading-snug">
+                <div role="alert" data-part={problem?.part} className="text-[11px] font-bold text-red-600 bg-red-50 border border-red-200 px-4 py-3 normal-case tracking-normal leading-snug">
                   {error}
                 </div>
               )}

@@ -2,14 +2,15 @@ import { useEffect, useRef, useState, type MutableRefObject } from 'react';
 import type { PaymentConfirmPhase } from '../lib/checkout';
 import {
   ACCOUNT_CHANGED, afterSettled, isSettled, LAST_PAYMENT_CHECK_MS, pollCheckoutStatus, readCheckoutStatus, resumePlan,
-  type CheckoutLine, type CheckoutOrder, type PendingCheckout, type SettledCheckout,
+  type CheckoutOrder, type PaidLine, type PendingCheckout, type SettledCheckout,
 } from '../lib/prepaidCheckout';
 import { browserStores, forgetPendingCheckout, readPendingCheckouts, savePendingCheckout } from '../lib/userStorage';
 
-export interface PrepaidResult { checkoutId: string; phase: PaymentConfirmPhase; orderNumber: string; totalPaise: number }
+/** `orderId`: once there is an order. For SA-14; nothing shows it yet. */
+export interface PrepaidResult { checkoutId: string; phase: PaymentConfirmPhase; orderId?: string; orderNumber: string; totalPaise: number }
 
 const screen = (checkoutId: string, phase: PaymentConfirmPhase, order?: CheckoutOrder): PrepaidResult =>
-  ({ checkoutId, phase, orderNumber: order?.orderNumber ?? '', totalPaise: order?.totalPaise ?? 0 });
+  ({ checkoutId, phase, orderId: order?.id, orderNumber: order?.orderNumber ?? '', totalPaise: order?.totalPaise ?? 0 });
 
 /** Results with nothing left to wait for: they make way when the shopper goes to checkout again. */
 export const finishedOnReturn = (phase: PaymentConfirmPhase) => phase === 'confirmed' || phase === 'paid_cancelled';
@@ -25,7 +26,7 @@ export function usePrepaidCheckout(args: {
   /** Changes on every navigation, also from /checkout to /checkout (the cart drawer's button). */
   visit: string;
   /** Called once per confirmed order, with what was paid for. */
-  onConfirmed: (order: CheckoutOrder, paid: CheckoutLine[]) => void;
+  onConfirmed: (order: CheckoutOrder, paid: PaidLine[]) => void;
   /** The tab closed during a payment and no payment arrived. */
   onUnpaid: () => void;
 }) {

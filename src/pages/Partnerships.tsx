@@ -1,8 +1,7 @@
 import type React from 'react';
 import { useState } from 'react';
 import { motion } from 'motion/react';
-import { API_URL } from '../lib/supabase';
-import { PARTNERSHIPS_AUTO_REPLY, type EnquirySource } from '../content/enquiryCopy';
+import { PARTNERSHIPS_AUTO_REPLY } from '../content/enquiryCopy';
 import {
   Beaker, Layers, Tag, Cpu, ArrowRight, Building2, IceCream, CookingPot, Wine, Send, Check,
 } from 'lucide-react';
@@ -11,7 +10,7 @@ import { FormSelect, FormTextArea } from '../components/FormControls';
 import { EnquiryPrivacyLine } from '../components/EnquiryPrivacyLine';
 import { EnquirySent } from '../components/EnquirySent';
 import { look } from '../components/businessPageLook';
-import { LINE_LIMIT, MESSAGE_LIMIT, emailProblem, missing, problems, tooLong, useFirstInvalidFocus } from '../lib/enquiryForm';
+import { LINE_LIMIT, MESSAGE_LIMIT, emailProblem, missing, problems, sendEnquiry, tooLong, useFirstInvalidFocus } from '../lib/enquiryForm';
 
 const OFFERINGS = [
   {
@@ -86,25 +85,16 @@ export const Partnerships = () => {
     if (Object.keys(wrong).length) { focusFirstInvalid(); return; }
     setSubmitting(true);
     try {
-      const res = await fetch(`${API_URL}/api/enquiry`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          source: 'partnerships' satisfies EnquirySource,
-          name: form.name,
-          email: form.email,
-          organisation: form.company,
-          application: form.application,
-          message: `Annual volume: ${form.volume || '(not specified)'}\n\n${form.message}`,
-        }),
+      const problem = await sendEnquiry({
+        source: 'partnerships',
+        name: form.name,
+        email: form.email,
+        organisation: form.company,
+        application: form.application,
+        message: `Annual volume: ${form.volume || '(not specified)'}\n\n${form.message}`,
       });
-      if (!res.ok) {
-        const j = await res.json().catch(() => ({}));
-        throw new Error(j.error ?? 'Submission failed');
-      }
-      setSubmitted(true);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Submission failed');
+      setError(problem);
+      setSubmitted(problem === null);
     } finally {
       setSubmitting(false);
     }

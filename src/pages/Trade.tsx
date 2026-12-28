@@ -2,8 +2,7 @@ import type React from 'react';
 import { useState } from 'react';
 import { motion } from 'motion/react';
 import { Link } from 'react-router-dom';
-import { API_URL } from '../lib/supabase';
-import { SALES_AUTO_REPLY, type EnquirySource } from '../content/enquiryCopy';
+import { SALES_AUTO_REPLY } from '../content/enquiryCopy';
 import {
   Boxes, FileCheck2, CalendarClock, Sprout, ArrowRight, Send, Check,
 } from 'lucide-react';
@@ -13,7 +12,7 @@ import { FormSelect, FormTextArea } from '../components/FormControls';
 import { EnquiryPrivacyLine } from '../components/EnquiryPrivacyLine';
 import { EnquirySent } from '../components/EnquirySent';
 import { look } from '../components/businessPageLook';
-import { LINE_LIMIT, MESSAGE_LIMIT, PHONE_LIMIT, emailProblem, missing, problems, tooLong, useFirstInvalidFocus } from '../lib/enquiryForm';
+import { LINE_LIMIT, MESSAGE_LIMIT, PHONE_LIMIT, emailProblem, missing, problems, sendEnquiry, tooLong, useFirstInvalidFocus } from '../lib/enquiryForm';
 
 /**
  * /trade — the B2B buyer / wholesale program.
@@ -97,26 +96,17 @@ export const Trade = () => {
         form.message,
       ].filter((l, i, a) => l !== '' || a[i - 1] !== '').join('\n');
 
-      const res = await fetch(`${API_URL}/api/enquiry`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          source: 'trade' satisfies EnquirySource,
-          name: form.name,
-          email: form.email,
-          phone: form.phone || undefined,
-          organisation: form.company,
-          application: form.requestType || 'Trade enquiry',
-          message,
-        }),
+      const problem = await sendEnquiry({
+        source: 'trade',
+        name: form.name,
+        email: form.email,
+        phone: form.phone || undefined,
+        organisation: form.company,
+        application: form.requestType || 'Trade enquiry',
+        message,
       });
-      if (!res.ok) {
-        const j = await res.json().catch(() => ({}));
-        throw new Error(j.error ?? 'Submission failed');
-      }
-      setSubmitted(true);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Submission failed');
+      setError(problem);
+      setSubmitted(problem === null);
     } finally {
       setSubmitting(false);
     }

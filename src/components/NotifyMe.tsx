@@ -7,6 +7,7 @@ import {
   NOTIFY_UNAVAILABLE, NOTIFY_AUDIENCE_LABEL,
 } from '../content/notifyCopy';
 import { lockBodyScroll } from '../lib/scrollLock';
+import { ANSWER_LIMIT_MS, fetchJson, withTimeLimit } from '../lib/timeLimit';
 
 export interface NotifyFields {
   email: string;
@@ -227,7 +228,7 @@ export function NotifyMe({ productKey, productName, comingSoon = false, classNam
     setStatus('submitting');
     setMessage(undefined);
     try {
-      const res = await fetch('/api/notify', {
+      const res = await withTimeLimit(ANSWER_LIMIT_MS, (signal) => fetchJson('/api/notify', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -239,10 +240,11 @@ export function NotifyMe({ productKey, productName, comingSoon = false, classNam
           packSize: fields.packSize,
           company: fields.company,
         }),
-      });
-      const body = await res.json().catch(() => null) as {
+        signal,
+      }));
+      const body = res.body as {
         ok?: boolean; alreadyListed?: boolean; error?: string; fieldErrors?: NotifyFieldErrors;
-      } | null;
+      } | undefined;
       if (res.status === 429) {
         setStatus('error');
         setMessage(body?.error || NOTIFY_RATE_LIMIT);

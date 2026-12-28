@@ -1,6 +1,7 @@
 import { API_URL } from './supabase';
 import { authHeader } from './apiAuth';
 import { ORDER_STATUS_FLOW, type OrderStatus } from './order-status';
+import { READ_LIMIT_MS, withTimeLimit } from './timeLimit';
 
 /**
  * One key per checkout attempt. The admin API's place_order() returns the
@@ -11,7 +12,8 @@ import { ORDER_STATUS_FLOW, type OrderStatus } from './order-status';
  * attempt is stored for the shopper, so a reload, a killed tab, or a UPI app
  * switch sends that key again instead of placing a second order. A new key
  * is made when the cart, address, payment method, name, or phone changes,
- * when the server refuses the order, or once payment is confirmed.
+ * when the server refuses the order, or once payment is confirmed. An answer
+ * that never came, a 401, a 429 or a 5xx is not a refusal: the order may exist.
  */
 export function newIdempotencyKey(): string {
   const id = typeof crypto !== 'undefined' && 'randomUUID' in crypto
@@ -78,6 +80,18 @@ export function attemptSignature(input: AttemptSignatureInput): string {
 export function attemptForCart(attempt: CheckoutAttempt, signature: string): CheckoutAttempt {
   if (attempt.signature && attempt.signature !== signature) return { key: newIdempotencyKey(), signature };
   return { ...attempt, signature };
+}
+
+/** A cash order that was sent and never answered: it may exist. */
+export const isUnanswered = (attempt: CheckoutAttempt | null): attempt is CheckoutAttempt =>
+  Boolean(attempt?.signature) && !attempt?.orderId;
+
+/** The cart lines an attempt was made for, out of its signature. */
+export function attemptLines(attempt: CheckoutAttempt): { variantId: string; qty: number }[] {
+  return attempt.signature.split('\u001f')[0].split('|').flatMap((line) => {
+    const [variantId, qty] = line.split(':');
+    return Number(qty) > 0 ? [{ variantId, qty: Number(qty) }] : [];
+  });
 }
 
 /**
@@ -220,9 +234,9 @@ export function isCheckoutExpired(status: number, code: unknown): boolean {
  * the server answers 409 checkout_expired.
  */
 export async function abandonCheckout(orderId: string): Promise<void> {
-  const auth = await authHeader();
-  if (!auth) return;
   try {
+    const auth = await authHeader();
+    if (!auth) return;
     await fetch(`${API_URL}/api/orders/abandon`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...auth },
@@ -522,6 +536,43 @@ export async function readOwnOrderCheckout(
     status: data.status,
     cancelReason: typeof reason === 'string' && reason.trim() ? reason : null,
   };
+}
+
+export type PlacedOrderRead =
+  | { kind: 'placed'; orderId: string; orderNumber: string; totalPaise: number }
+  /** No order has this key, or it is over (cancelled, or an earlier purchase): a new one may be placed. */
+  | { kind: 'none' | 'over' }
+  | { kind: 'signed_out' }
+  | { kind: 'unreadable' };
+
+/** A found order older than this is an earlier purchase, not the one being placed now. */
+const SAME_PURCHASE_MS = 24 * 60 * 60_000;
+
+/**
+ * The shopper's own order made with this idempotency key. Never throws.
+ *
+ * The token first: without one the client reads as a guest, who sees no rows,
+ * and that would look like "no order".
+ */
+export function findPlacedOrder(
+  client: { from(table: string): any },
+  key: string,
+  customerId: string,
+): Promise<PlacedOrderRead> {
+  return withTimeLimit(READ_LIMIT_MS, async (): Promise<PlacedOrderRead> => {
+    if (!(await authHeader())) return { kind: 'signed_out' };
+    const { data, error } = await client
+      .from('orders')
+      .select('id, order_number, total_paise, status, placed_at')
+      .eq('idempotency_key', key)
+      .eq('customer_id', customerId)
+      .maybeSingle();
+    if (error || data === undefined) return { kind: 'unreadable' };
+    if (data === null) return { kind: 'none' };
+    // A time that can't be read counts as recent: never a second order by mistake.
+    if (data.status === 'cancelled' || Date.now() - Date.parse(data.placed_at) > SAME_PURCHASE_MS) return { kind: 'over' };
+    return { kind: 'placed', orderId: data.id, orderNumber: data.order_number, totalPaise: Number(data.total_paise) };
+  }).catch(() => ({ kind: 'unreadable' }));
 }
 
 export interface PollOptions {

@@ -431,14 +431,20 @@ describe('POST /api/checkout/start', () => {
 
   it.each([
     [400, { error: 'The shipping address needs a valid 6-digit PIN code.', code: 'invalid_pincode' }],
-    [400, { error: 'Invalid item in cart' }],
     [409, { error: "We can't deliver to this address yet.", code: 'no_zone' }],
     [429, { error: 'Too many tries. Please wait a few minutes and try again.', code: 'rate_limited' }],
     [502, { error: "We couldn't open the payment page. Nothing was charged. Please try again.", code: 'gateway_error' }],
-    [503, { error: "We couldn't confirm delivery right now. Please try again in a minute." }],
-    [500, { error: 'Something went wrong placing your order. Please try again.' }],
   ])('%i shows the server\'s words: %o', async (status, payload) => {
     expect(await refused(status, payload)).toEqual({ type: 'error', message: payload.error });
+  });
+
+  // SA-13: a text without a code we know may be internal.
+  it.each([
+    [400, { error: 'Invalid item in cart' }],
+    [503, { error: "We couldn't confirm delivery right now. Please try again in a minute." }],
+    [500, { error: 'Something went wrong placing your order. Please try again.' }],
+  ])('%i without a code shows our own words: %o', async (status, payload) => {
+    expect(await refused(status, payload)).toEqual({ type: 'error', message: "We couldn't start the payment. Nothing was charged. Please try again." });
   });
 
   it('ordering closed, signed out, a broken answer and no network', async () => {
