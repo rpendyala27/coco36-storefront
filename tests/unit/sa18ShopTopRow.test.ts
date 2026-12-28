@@ -189,7 +189,7 @@ describe('the row of tabs on the page', () => {
   it('keeps its place and is empty while the products load', () => {
     Object.assign(state, { products: [], loading: true });
     const html = shopAt('/shop');
-    expect(html).toContain('<div aria-hidden="true" class="h-11 border-b border-brand-line"></div>');
+    expect(html).toContain('<div aria-hidden="true" class="border-b border-brand-line"><div class="h-11"></div></div>');
     expect(html).not.toContain('Shop by category');
   });
 
@@ -355,7 +355,7 @@ describe('no products at all', () => {
     expect(html).toContain(OPENS_SOON);
     expect(html).toContain('Please check back.');
     expectNoControls(html);
-    expect(html).toContain('<div aria-hidden="true" class="h-11 border-b border-brand-line"></div>');
+    expect(html).toContain('<div aria-hidden="true" class="border-b border-brand-line"><div class="h-11"></div></div>');
   });
 
   it('a guide shows the same card', () => {

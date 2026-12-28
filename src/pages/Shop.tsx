@@ -310,8 +310,8 @@ export const Shop = () => {
   };
 
   // Scroll to the catalog AFTER the tabs + filtered grid commit — a single,
-  // stable scroll. #catalog's scroll-margin-top clears the sticky stack
-  // (header + tab row).
+  // stable scroll. #catalog's scroll-margin-top is the sticky stack: the
+  // header's 80px and the tab row's 45px.
   useLayoutEffect(() => {
     if (!pendingCatalogScroll.current) return;
     pendingCatalogScroll.current = false;
@@ -426,8 +426,9 @@ export const Shop = () => {
   return (
     <div className="pt-20 bg-brand-paper min-h-screen">
       {/* ── Page header — breadcrumb, the page's one H1, intro, search.
-          relative z-20: keeps the search dropdown above the page below. ── */}
-      <section className="relative z-20 bg-brand-surface border-b border-brand-line">
+          relative z-35: keeps the search dropdown above the tab row below (z-30),
+          and under the site header (z-40). ── */}
+      <section className="relative z-35 bg-brand-surface border-b border-brand-line">
         <div className="max-w-7xl mx-auto px-4 md:px-12 lg:px-20 pt-6 md:pt-8 pb-6 md:pb-8">
           <Breadcrumbs crumbs={crumbs} />
           {!categorySlug ? (
@@ -502,7 +503,7 @@ export const Shop = () => {
       </ShopTabRow>
 
       {/* ── Catalog ── */}
-      <section id="catalog" className="scroll-mt-36 px-4 md:px-12 lg:px-20 pt-3 pb-10 md:pt-5">
+      <section id="catalog" className="scroll-mt-[125px] px-4 md:px-12 lg:px-20 pt-3 pb-10 md:pt-5">
         <div className="max-w-7xl mx-auto">
           {/* Sub-categories: a line of their own, only in a category that has some. */}
           {!noControls && drillChildren.length > 0 && (

@@ -26,7 +26,7 @@ export function ShopTabRow({ selected, children }: { selected: string; children?
     else if (right > list.scrollLeft + list.clientWidth) list.scrollLeft = right - list.clientWidth;
   }, [selected, tabs]);
 
-  if (tabs === 0) return <div aria-hidden="true" className="h-11 border-b border-brand-line" />;
+  if (tabs === 0) return <div aria-hidden="true" className="border-b border-brand-line"><div className="h-11" /></div>;
   return (
     <div className="sticky top-20 z-30 border-b border-brand-line bg-brand-paper [@media(max-height:499px)]:static">
       <nav aria-label="Shop by category" className="max-w-7xl mx-auto px-3 md:px-11 lg:px-19">
