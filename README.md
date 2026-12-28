@@ -1,25 +1,28 @@
 # coco36-storefront — coco36.com
 
-Vite 6 + React 19 + React Router 7 + Tailwind v4, deployed on Vercel. Product
-pages are server-rendered for SEO by `api/render.ts`; the rest is a SPA.
+Vite 6 + React 19 + React Router 7 + Tailwind v4, deployed on Vercel. Every
+page address goes through `api/render.ts`. It answers with the right status, the page's
+`<head>` and a text version for search engines; after that the site is a single-page app.
 
 ## Trust boundary
 
-- The storefront is **public**: everything in it, and everything it builds, is
-  visible to anyone. It holds only public values: the Supabase **anon** key
-  and the Razorpay **key id**. `npm run build` runs `scripts/check-bundle-secrets.mjs`,
+- The code and `dist/` are **public** and hold public values only: the Supabase
+  **anon** key and the Razorpay **key id**. `npm run build` runs `scripts/check-bundle-secrets.mjs`,
   which fails if a secret-looking value reaches `dist/`.
+- The `/api` functions run on Vercel and read secrets, which never get a `VITE_` name.
 - Reads (catalogue, the shopper's own orders, addresses, invoices) go straight
   to Supabase with the anon key; **row-level security** decides what each
   shopper may see.
 - Anything that needs trust goes to the admin API (`VITE_API_URL`,
   admin.coco36.com) with the shopper's `Authorization: Bearer <access token>`:
-  placing an order (`/api/orders/create`), releasing an unpaid checkout
-  (`/api/orders/abandon`), returns, and the customer-profile sync. Prices,
+  starting an online payment (`/api/checkout/start`), placing a cash order
+  (`/api/orders/create`), returns, and the customer-profile sync. Prices,
   tax and stock are decided there, in one database transaction; nothing the
   browser sends about money is trusted.
-- Checkout sends one idempotency key per attempt, so a double-click or a retry
-  after a network error never places two orders.
+- A cash order sends one idempotency key per attempt, so a double-click or a retry
+  after a network error never places two orders. An online payment has no order
+  until the payment arrives; the same cart again gets the same checkout while its
+  stock hold lasts.
 
 ## Environment variables (names only)
 
@@ -34,11 +37,18 @@ See `.env.example`.
 | `VITE_GA_MEASUREMENT_ID` | Previous name for the measurement id. Used only when `VITE_GA_ID` is unset |
 | `VITE_GA_DEV` | Set to `true` to load gtag.js from `npm run dev`. Off by default |
 | `VITE_SENTRY_DSN` | public browser DSN only. Omit and the browser sends nothing |
-| `APP_URL` | site origin for server-rendered canonical URLs |
 | `SENTRY_DSN` | server DSN. Omit and `/api` sends nothing |
 | `SENTRY_AUTH_TOKEN` | build-time source map upload. Never a `VITE_` name |
 | `SENTRY_ORG`, `SENTRY_PROJECT` | `coco36` and `coco36-storefront` |
 | `SENTRY_TEST_SECRET` | server-only. Unset, the test route is 404 |
+| `SUPABASE_SERVICE_ROLE_KEY` | server-only. Back-in-stock sign-ups, `/api/account/*`, and hidden products' redirects |
+| `INDEXNOW_KEY` | server-only. IndexNow key file and pings. Unset, no pings |
+| `INDEXNOW_SUBMIT_SECRET` | server-only, optional. Bearer that `/api/indexnow-submit` also accepts |
+| `RESTOCK_EMAIL_ENABLED` | server-only. Back-in-stock mail goes out only when it is exactly `true` |
+| `RESEND_API_KEY` | server-only. Sends the back-in-stock mail |
+| `RESTOCK_EMAIL_FROM` | server-only, optional. Another From address for that mail |
+| `NOTIFY_EXPORT_SECRET` | server-only. Bearer for `/api/notify-export` and `/api/restock-alerts` |
+| `NOTIFY_ADMIN_EMAILS` | server-only, optional. Signed-in emails that may use those two routes |
 
 `VERCEL_GIT_COMMIT_SHA` and `VERCEL_ENV` are set by Vercel. They become the
 Sentry release and environment. Do not copy them into `VITE_` names.

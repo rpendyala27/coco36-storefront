@@ -2,7 +2,7 @@ import { createClient } from '@supabase/supabase-js';
 import { readAuthLink, stripAuthErrorParams, type AuthLinkState } from './authLink';
 
 /**
- * Browser Supabase client for the COCO36 storefront (Vite/Netlify).
+ * Browser Supabase client for the COCO36 storefront (Vite, on Vercel).
  *
  * Reads:
  *   - Products + variants + images (public read via RLS)
@@ -11,9 +11,8 @@ import { readAuthLink, stripAuthErrorParams, type AuthLinkState } from './authLi
  * Writes:
  *   - Customer signup/login (Supabase Auth)
  *
- * Order creation does NOT happen here — it goes through the
- * coco36-next Next.js API (`/api/orders/create`) which uses the
- * service role key to insert with tamper-proof pricing.
+ * Orders are not made here: the admin API makes orders and sets prices
+ * (`/api/checkout/start`, `/api/orders/create`).
  */
 const supabaseUrl     = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;

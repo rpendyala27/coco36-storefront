@@ -1,5 +1,7 @@
 # QA baseline: coco36-storefront
 
+A record of that day. What runs today is in the root README, section Test.
+
 Recorded 2026-11-03 on `main` @ `adb84cd` (after the SEO PR #34 merge), before any Phase 0 change.
 Node 22.23.4, npm 10.9.9.
 

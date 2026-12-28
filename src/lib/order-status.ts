@@ -3,7 +3,7 @@
  *
  * ⚠️  MIRROR FILE. Edit both copies together:
  *     - coco36-next/lib/order-status.ts             (Next.js admin)
- *     - coco36-storefront/src/lib/order-status.ts   (this file — Vite storefront)
+ *     - coco36-storefront/src/lib/order-status.ts   (Vite storefront)
  *
  * Why mirrored, not a npm package: two independent Vercel projects on
  * different repos — a monorepo refactor isn't worth it for ~50 lines.

@@ -210,7 +210,7 @@ export default function App() {
 
               {/* Auth */}
               <Route path="/auth" element={<AuthPage />} />
-              {/* /cms removed — admin now lives at https://coco36-next.vercel.app/admin */}
+              {/* /cms is gone. The admin is its own site, admin.coco36.com. */}
               <Route path="/cms" element={<Navigate to="/" replace />} />
 
               {/* Customer account + order history */}

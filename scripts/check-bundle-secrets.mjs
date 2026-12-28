@@ -8,9 +8,10 @@
  * (the client bundle) for:
  *   1. Supabase JWTs whose role is not `anon` (e.g. the service_role key).
  *      The anon key is public by design and allowed.
- *   2. Known secret key formats: Supabase secret keys (sb_secret_…), Razorpay
- *      key secrets next to a key id, Resend (re_…), Anthropic (sk-ant-…),
- *      OpenAI-style (sk-…), AWS access keys, private-key blocks.
+ *   2. Known secret key formats: Supabase secret keys (sb_secret_…), Resend
+ *      (re_…), Anthropic (sk-ant-…), OpenAI-style (sk-…), AWS access keys,
+ *      private-key blocks. A Razorpay key secret has no fixed format: rule 3
+ *      finds it where the build has its value.
  *   3. The literal VALUE of any secret-looking environment variable present at
  *      build time (name contains SECRET, SERVICE_ROLE, PASSWORD, PRIVATE,
  *      TOKEN or ends in _KEY; NEXT_PUBLIC_*, VITE_* and VERCEL_* are public
@@ -77,7 +78,7 @@ for (const dir of dirs) {
       for (const m of text.matchAll(re)) findings.push(`${file}: ${label} (${m[0].slice(0, 12)}…)`);
     }
     for (const m of text.matchAll(JWT)) {
-      let role = '?';
+      let role;
       try {
         role = JSON.parse(Buffer.from(m[0].split('.')[1], 'base64url').toString('utf8')).role ?? '?';
       } catch { /* not a real JWT */ continue; }
