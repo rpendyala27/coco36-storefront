@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -201,6 +202,21 @@ describe('the row of tabs on the page', () => {
   });
 });
 
+describe('what covers what', () => {
+  const z = (cls: string | undefined) => Number(cls?.match(/(?:^| )z-(\d+)/)?.[1]);
+
+  it('the search suggestions open over the tabs, and the phone\'s "Added" bar and the header stay on top', () => {
+    const html = shopAt('/shop');
+    const tabs = z(html.match(/<div class="([^"]*)"><nav aria-label="Shop by category"/)?.[1]);
+    const head = z(html.match(/<section class="([^"]*)"/)?.[1]);
+    const bar = z(readFileSync('src/components/AddedBar.tsx', 'utf8').match(/className="(pointer-events-none fixed[^"]*)"/)?.[1]);
+    const picker = z(readFileSync('src/components/ProductCard.tsx', 'utf8').match(/ref=\{pickerRef\} className="([^"]*)"/)?.[1]);
+    expect(tabs).toBeGreaterThan(picker);
+    expect(head).toBeGreaterThan(tabs);
+    expect(bar).toBeGreaterThan(head);
+  });
+});
+
 describe('sub-categories', () => {
   it('have a line of their own in a category that has some, as 44px links, without the path', () => {
     const html = shopAt('/shop/category/extracts?sort=name');
@@ -355,6 +371,13 @@ describe('titles', () => {
     state.catsLoading = false;
     expect(shopAt('/shop')).toMatch(selectedAll);
   });
+
+  it('nor on an old ?cat= link before it is sent on', () => {
+    state.catsLoading = true;
+    const tabs = tabsOf(shopAt('/shop?cat=extracts'));
+    expect(tabs[0].text).toBe('All');
+    expect(tabs.filter((t) => t.selected)).toEqual([]);
+  });
 });
 
 describe('no products at all', () => {
@@ -366,6 +389,16 @@ describe('no products at all', () => {
     expect(html).toContain('Please check back.');
     expectNoControls(html);
     expect(html).toContain('<div aria-hidden="true" class="border-b border-brand-line"><div class="h-11"></div></div>');
+  });
+
+  it('a category address keeps the space of the controls under the grey cards until the categories are in', () => {
+    state.catsLoading = true;
+    const html = shopAt('/shop/category/extracts');
+    expect(html).not.toContain(OPENS_SOON);
+    // The same nine columns and the same hidden row as while the products load.
+    Object.assign(state, { loading: true });
+    expect(html).toBe(shopAt('/shop/category/extracts'));
+    expect(html).toContain('lg:col-span-9');
   });
 
   it('a guide shows the same card', () => {

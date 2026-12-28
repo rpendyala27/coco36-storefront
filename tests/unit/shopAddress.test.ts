@@ -77,6 +77,7 @@ vi.mock('../../src/context/CartContext', () => ({ useCart: () => ({ addItem: () 
 const { Shop } = await import('../../src/pages/Shop');
 const { SearchBox } = await import('../../src/components/SearchBox');
 const { ProductCard } = await import('../../src/components/ProductCard');
+const { ShopTab } = await import('../../src/components/ShopTabs');
 
 const category = (id: string, name: string, parentId: string | null = null): Category =>
   ({ id, slug: id, name, parentId, sortOrder: 0, imageUrl: 'https://img.example.test/c.jpg', description: null });
@@ -297,6 +298,41 @@ describe('filters and sort are in the address', () => {
     open('/shop/category/sugars?tag=baking&origin=India&sort=name');
     press('Bestsellers', 'onClick');
     expect(route.went).toEqual([{ to: '/shop?origin=India&sort=name&designation=bestseller', replace: false }]);
+  });
+
+  /** A tab, as the page draws it. */
+  const tab = (label: string) => props(elements(tree).find((e) => e.type === ShopTab && props(e).children === label)!);
+
+  it("a designation tab's × keeps the other filters and adds no page to go Back through", () => {
+    open('/shop?origin=India&designation=bestseller&sort=name');
+    press('Bestsellers', 'onClick');
+    expect(route.went).toEqual([{ to: '/shop?origin=India&sort=name', replace: true }]);
+  });
+
+  it.each(['ctrlKey', 'metaKey', 'shiftKey'])('a %s click on a designation tab is the browser\'s: this page stays', (key) => {
+    open('/shop?origin=India');
+    const preventDefault = vi.fn();
+    (tab('Bestsellers').onClick as (e: object) => void)({ [key]: true, preventDefault });
+    settle();
+    expect(preventDefault).not.toHaveBeenCalled();
+    expect(route.went).toEqual([]);
+    expect(tab('Bestsellers').to).toBe('/shop?origin=India&designation=bestseller');
+  });
+
+  it.each([
+    ['/shop?designation=bestseller', 'All', '/shop'],
+    ['/shop?designation=bestseller', 'Bestsellers', null],
+    ['/shop?designation=bestseller', 'Salts', '/shop/category/salts'],
+    ['/shop/category/salts', 'Salts', '/shop'],
+  ])('%s: tapping %j brings the first row of cards into view', (from, label, to) => {
+    const scrollIntoView = vi.fn();
+    vi.stubGlobal('document', { ...document, getElementById: (id: string) => (id === 'catalog' ? { scrollIntoView } : null) });
+    open(from);
+    expect(scrollIntoView).not.toHaveBeenCalled();
+    (tab(label).onClick as (e: object) => void)({ preventDefault() {} });
+    if (to) visit(to); // the link's own move
+    else settle();
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
   });
 
   it('"Clear all" and "All" clear everything but the sort', () => {

@@ -305,7 +305,7 @@ export const Shop = () => {
   const designationClick = (slug: string, selected: boolean) => (e: React.MouseEvent) => {
     if (opensElsewhere(e)) return;
     e.preventDefault();
-    if (selected) setFilters({ designation: null });
+    if (selected) { setFilters({ designation: null }); scrollToCatalog(); }
     else selectDesignation(slug);
   };
 
@@ -354,14 +354,15 @@ export const Shop = () => {
   const gridLoading = (loading && PRODUCTS.length === 0) || (needsTree && treeLoading);
   const gridFailed  = !gridLoading && (productsFailed || (needsTree && treeFailed));
   // With no products at all, or after a failed read, the page has no tabs,
-  // filters, sort or count (SA-18): they would do nothing.
-  const noControls = gridFailed || shopEmpty;
+  // filters, sort or count (SA-18): they would do nothing. Their space stays
+  // while the grey cards show, so the cards do not move.
+  const noControls = gridFailed || (shopEmpty && !gridLoading);
   // The filters go away with the grid: the phone sheet must not come back open.
   useEffect(() => { if (noControls) setFiltersOpen(false); }, [noControls]);
   const tabs = PRODUCTS.length === 0 || gridFailed ? [] : shopTabs({
     roots: tree.roots, stocked: stockedCategories, designations: designationTiles,
     // By the address: a category page has something chosen before its categories are in.
-    rootId: breadcrumb[0]?.id ?? null, designation, nothingChosen: noFilters && !categorySlug,
+    rootId: breadcrumb[0]?.id ?? null, designation, nothingChosen: noFilters && !categorySlug && !legacyLink,
   });
   const tabAddress = (tab: (typeof tabs)[number]) => {
     if (tab.kind === 'all') return allHref;
@@ -427,9 +428,9 @@ export const Shop = () => {
   return (
     <div className="pt-20 bg-brand-paper min-h-screen">
       {/* ── Page header — breadcrumb, the page's one H1, intro, search.
-          relative z-35: keeps the search dropdown above the tab row below (z-30),
-          and under the site header (z-40). ── */}
-      <section className="relative z-35 bg-brand-surface border-b border-brand-line">
+          relative z-28: keeps the search dropdown above the tab row below (z-25),
+          and both under the phone's "Added" bar (z-30) and the site header (z-40). ── */}
+      <section className="relative z-28 bg-brand-surface border-b border-brand-line">
         <div className="max-w-7xl mx-auto px-4 md:px-12 lg:px-20 pt-6 md:pt-8 pb-6 md:pb-8">
           <Breadcrumbs crumbs={crumbs} />
           {!categorySlug ? (
@@ -496,7 +497,7 @@ export const Shop = () => {
             to={tabAddress(tab)}
             selected={tab.selected}
             removable={tab.removable}
-            onClick={tab.kind === 'designation' ? designationClick(tab.id, tab.selected) : tab.kind === 'category' && !tab.selected ? linkToCatalog : undefined}
+            onClick={tab.kind === 'designation' ? designationClick(tab.id, tab.selected) : linkToCatalog}
           >
             {tab.label}
           </ShopTab>
