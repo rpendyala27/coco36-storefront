@@ -339,7 +339,8 @@ const STATIC_COPY: Record<string, { h1: string; lede: string }> = {
   '/checkout':     { h1: 'Checkout', lede: 'Review your bag and place your order.' },
   '/account':      { h1: 'Your account', lede: 'Orders, invoices and saved addresses.' },
   '/account/reset-password': { h1: 'Set a new password', lede: 'Choose a new password for your COCO36 account.' },
-  '/cart':         { h1: 'Your cart', lede: 'Your cart is empty. Browse the shop to add ingredients.' },
+  // The server cannot see the browser's cart, so this line fits a full one and an empty one.
+  '/cart':         { h1: 'Your cart', lede: 'Check your items, then go to checkout.' },
 };
 
 function renderCopy(section: InfoSection, headingTag: 'h2' | 'h3'): string {

@@ -1,9 +1,10 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 import { HeroFilm } from '../components/HeroFilm';
 import { TrustBand } from '../components/TrustBand';
 import { ProductCard } from '../components/ProductCard';
+import { ProductCardPlaceholder } from '../components/ProductCardPlaceholder';
 import { LoadFailed } from '../components/LoadFailed';
 import { ValueProps } from '../components/ValueProps';
 import { useProducts } from '../hooks/useProducts';
@@ -31,9 +32,16 @@ export const Home = () => {
 
   const featured   = useMemo(() => featuredProducts(products), [products]);
   const categories = useMemo(() => browseCategories(tree, products), [tree, products]);
-  // Loaded, and nothing is live: the shop is not open yet (SF-01).
-  const shopEmpty = !loading && !error && products.length === 0;
   const failed = !!error && products.length === 0;
+  // Featured is there once it has products to show, or its read failed. While
+  // the products first load there is nothing in its place: grey cards that then
+  // go away when the shop is empty made the page 460 to 490px shorter (SA-11).
+  // After a failed read the section stays while Retry reads again: the button
+  // was in it, and focus was put on it (LoadFailed).
+  const [hasFailed, setHasFailed] = useState(false);
+  if (failed && !hasFailed) setHasFailed(true);
+  const retrying = hasFailed && loading && featured.length === 0;
+  const showFeatured = featured.length > 0 || failed || retrying;
   const retryFailed = () => {
     retry?.();
     if (treeError) retryTree?.();
@@ -44,9 +52,9 @@ export const Home = () => {
       <HeroFilm />
       <TrustBand />
 
-      {/* ── Featured ingredients — every live product, linked. Hidden when
-          the shop has nothing live, like the categories section below. ── */}
-      {!shopEmpty && (
+      {/* ── Featured ingredients — every live product, linked. Hidden until
+          there are products, like the categories section below. ── */}
+      {showFeatured && (
       <section aria-labelledby="featured-heading" className="px-4 md:px-12 lg:px-20 py-10 md:py-14">
         <div className="max-w-7xl mx-auto">
           <div className="flex items-end justify-between gap-4 flex-wrap mb-6 md:mb-8">
@@ -58,11 +66,9 @@ export const Home = () => {
               Shop all ingredients <ArrowRight size={14} />
             </Link>
           </div>
-          {loading && featured.length === 0 ? (
+          {retrying ? (
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6">
-              {Array.from({ length: 4 }).map((_, i) => (
-                <div key={i} className="card"><div className="aspect-[4/3] skeleton" /><div className="p-5 space-y-3"><div className="h-3 w-2/3 skeleton rounded" /><div className="h-5 w-1/2 skeleton rounded" /></div></div>
-              ))}
+              {Array.from({ length: 4 }).map((_, i) => <ProductCardPlaceholder key={i} />)}
             </div>
           ) : failed ? (
             <LoadFailed onRetry={retryFailed} />
@@ -96,9 +102,9 @@ export const Home = () => {
         </section>
       )}
 
-      {/* ── Ingredient guides. First section under the trust band when the
-          shop is empty, so it takes the top padding Featured would have given. ── */}
-      <section aria-labelledby="guides-heading" className={`px-4 md:px-12 lg:px-20 pb-14 md:pb-20 ${shopEmpty ? 'pt-10 md:pt-14' : ''}`}>
+      {/* ── Ingredient guides. First section under the trust band whenever
+          Featured is not there, so it takes the top padding Featured would have given. ── */}
+      <section aria-labelledby="guides-heading" className={`px-4 md:px-12 lg:px-20 pb-14 md:pb-20 ${showFeatured ? '' : 'pt-10 md:pt-14'}`}>
         <div className="max-w-7xl mx-auto">
           <div className="flex items-end justify-between gap-4 flex-wrap mb-6 md:mb-8">
             <div>

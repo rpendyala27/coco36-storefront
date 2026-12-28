@@ -270,10 +270,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 export const useAuth = () => useContext(AuthContext);
 
 /** Shown on account and checkout while the session is still being read, so a
- *  signed-in shopper is not sent to /auth. */
+ *  signed-in shopper is not sent to /auth. A full screen high, so the footer
+ *  stays below the fold until the page is there (SA-11). */
 export function AuthPending() {
   return (
-    <div className="min-h-[60vh] flex items-center justify-center pt-20 bg-brand-paper">
+    <div className="min-h-svh flex items-center justify-center pt-20 bg-brand-paper">
       <p className="text-sm text-brand-muted">Loading…</p>
     </div>
   );

@@ -30,7 +30,7 @@ export const LotPassport = () => {
     ? { title: `Lot ${p.lot_code} · ${p.product.name} | COCO36`, description: `Where lot ${p.lot_code} of ${p.product.name} came from, and its certificates.`, robots: 'noindex', jsonLd: [] }
     : notFoundMeta());
 
-  if (state.loading) return <div className="min-h-[60vh] pt-32 px-6 text-center text-brand-muted" aria-busy="true">Loading…</div>;
+  if (state.loading) return <div className="min-h-svh pt-32 px-6 text-center text-brand-muted" aria-busy="true">Loading…</div>;
   if (!p) {
     return (
       <div className="min-h-[70vh] pt-28 px-6 flex flex-col items-center justify-center text-center" data-testid="lot-not-found">

@@ -283,7 +283,9 @@ describe('server-rendered pages', () => {
     expect(r.status).toBe(200);
     expect(robots(r.body)).toMatch(/noindex/);
     expect(canonical(r.body)).toBe('https://coco36.com/cart');
-    expect(r.body).toContain('Your cart is empty');
+    // The server cannot see the browser's cart, so it must not call it empty (SA-11).
+    expect(r.body).not.toContain('Your cart is empty');
+    expect(r.body).toContain('<p>Check your items, then go to checkout.</p>');
     expect(r.body).toContain('href="/shop"');
   });
 
