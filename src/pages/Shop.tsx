@@ -1,42 +1,33 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import {
-  ChevronDown, ChevronRight, X, Filter,
-  LayoutGrid, Flame, Sparkles, Star, type LucideIcon,
-} from 'lucide-react';
+import { X, Filter } from 'lucide-react';
 import { ProductCard } from '../components/ProductCard';
 import { SearchBox } from '../components/SearchBox';
 import { LoadFailed } from '../components/LoadFailed';
 import { ShopNotOpen } from '../components/ShopNotOpen';
 import { RequestProduct } from '../components/RequestProduct';
 import { TrustBand } from '../components/TrustBand';
-import { ValueProps } from '../components/ValueProps';
 import { Breadcrumbs } from '../components/Breadcrumbs';
 import type { TagKind } from '../types';
 import { useProducts } from '../hooks/useProducts';
 import { useCategories } from '../hooks/useCategories';
 import { useStoreConfig } from '../lib/storeConfig';
-import { imageUrl, imageSrcSet } from '../lib/img';
 import { CATEGORY_ALIASES, categoryAliasTarget, categoryPath } from '../lib/productPath';
 import { categoryListingMeta, categoryPage } from '../content/categoryPages';
 import { SHOP_LEDE, shopSeoBelowGrid } from '../content/shopIntro';
 import { ShopPromises } from '../components/ShopPromises';
+import { ShopTab, ShopTabRow } from '../components/ShopTabs';
 import { ComingSoonRow } from '../components/ComingSoonRow';
-import { browseCategories, listingIntro, productsInCategory, stockedRootCategories } from '../lib/catalog';
+import { listingIntro, productsInCategory, stockedRootCategories } from '../lib/catalog';
 import { designationBrowseTiles } from '../lib/designationTiles';
 import { readTagSlugs, withTagSlugs } from '../lib/shopTags';
-import { MAX_PRICE_STEP, MIN_MAX_PRICE, SORT_KEYS, SORT_LABELS, readShopFilters, withShopFilters, type ShopFilters } from '../lib/shopFilters';
+import { MAX_PRICE_STEP, MIN_MAX_PRICE, SORT_KEYS, SORT_LABELS, readShopFilters, withShopFilters, type ShopFilters, type SortKey } from '../lib/shopFilters';
 import { matchesSearch, withCategoryText } from '../lib/catalogSearch';
+import { productCount, shopTabs } from '../lib/shopTopRow';
+import { formatMoney } from '../lib/currency';
 import { useSeo } from '../lib/seo';
 import { NOINDEX, categoryCrumbs, notFoundMeta, shopMeta } from '../seo/meta';
 import { GUIDE_LINKS, guidePath } from '../content/guideIndex';
-
-const TILE_ICON: Record<string, LucideIcon> = {
-  bestseller: Flame,
-  'new-arrival': Sparkles,
-  'limited-edition': Star,
-};
-const tileIcon = (slug: string): LucideIcon => TILE_ICON[slug] ?? Sparkles;
 
 // Tag filter groups, derived from tag.kind (no hardcoded slug lists). `designation`
 // renders as badges (on the card), so it's excluded from filters.
@@ -44,7 +35,7 @@ const FILTER_KINDS: TagKind[] = ['certification', 'dietary', 'use_case'];
 const KIND_TITLES: Record<string, string> = {
   certification: 'Certifications',
   dietary:       'Dietary',
-  use_case:      'Use &amp; application',
+  use_case:      'Use & application',
 };
 
 /** The line above the category links when a search finds nothing. */
@@ -64,8 +55,8 @@ const countryOf = (origin: string) => (origin.split('·')[0] ?? '').trim() || or
  * /shop (every live product) and /shop/category/:categorySlug (one category,
  * rolled up over its subtree). The category is part of the PATH — the old
  * `?cat=` / `?category=` query URLs redirect here — so each category is a
- * clean, self-canonical, crawlable page. Tiles, pills and the subcategory
- * trail are real <a href> links.
+ * clean, self-canonical, crawlable page. The tabs and the sub-category line
+ * are real <a href> links.
  *
  * The search, filters and sort are in the query (SA-07), so a reload, a shared
  * link and Back all show the same list. A filter change replaces the address.
@@ -104,7 +95,6 @@ export const Shop = () => {
   const search = (searchParams.get('q') ?? '').trim();
   const filters = useMemo(() => readShopFilters(searchParams), [searchParams]);
   const sortKey = filters.sort;
-  const [sortOpen, setSortOpen]       = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const tagSlugList = useMemo(() => readTagSlugs(searchParams), [searchParams]);
   const tagSlugs = useMemo(() => new Set<string>(tagSlugList), [tagSlugList]);
@@ -286,31 +276,42 @@ export const Shop = () => {
     return shopHref(cat ? categoryPath(cat) : '/shop', withShopFilters(params, { origins: keptOrigins, maxRupees: max, sort: sortKey }));
   };
 
-  // Browse by designation (bestseller / new-arrival) — the tile analogue of a
+  // Browse by designation (bestseller / new-arrival) — the tab analogue of a
   // category. It starts from the whole shop, without the search and the tags.
-  const selectDesignation = (slug: string) => {
-    const params = withTagSlugs(withShopFilters(addressNow(), { designation: slug }), []);
+  const designationAddress = (from: URLSearchParams, slug: string) => {
+    const params = withTagSlugs(withShopFilters(from, { designation: slug }), []);
     params.delete('q');
-    navigate(shopHref('/shop', params), { replace: !categorySlug && !search });
+    return shopHref('/shop', params);
+  };
+  const selectDesignation = (slug: string) => {
+    navigate(designationAddress(addressNow(), slug), { replace: !categorySlug && !search });
     scrollToCatalog();
   };
 
   // Redirect-to-catalog: flag the intent; the scroll runs in a layout effect
   // AFTER the filtered grid re-renders, so the target position is stable (no
-  // mid-animation clamp) and clears the full sticky stack (header + browse bar).
+  // mid-animation clamp) and clears the full sticky stack (header + tab row).
   const pendingCatalogScroll = useRef(false);
-  // Redirect to the catalog. The strip is already collapsed to pills the moment
-  // a filter is set (stripStuck), so it stays stable through the scroll and
-  // won't flicker back to tiles.
   const scrollToCatalog = () => { pendingCatalogScroll.current = true; };
-  /** The same for a link. One opened in a new tab leaves this page where it is. */
-  const linkToCatalog = (e: React.MouseEvent) => {
-    if (!(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)) scrollToCatalog();
+  /** A link opened in a new tab or window leaves this page as it is. */
+  const opensElsewhere = (e: React.MouseEvent) => e.metaKey || e.ctrlKey || e.shiftKey || e.altKey;
+  /** The same scroll for a link. */
+  const linkToCatalog = (e: React.MouseEvent) => { if (!opensElsewhere(e)) scrollToCatalog(); };
+  /**
+   * A designation tab is a link, so it can be copied and opened in a new tab.
+   * A plain click goes through the address bar instead, as every filter does
+   * (SA-07): a filter tapped a moment before is kept, and Back leaves the shop.
+   */
+  const designationClick = (slug: string, selected: boolean) => (e: React.MouseEvent) => {
+    if (opensElsewhere(e)) return;
+    e.preventDefault();
+    if (selected) setFilters({ designation: null });
+    else selectDesignation(slug);
   };
 
-  // Scroll to the catalog AFTER the pills + filtered grid commit — a single,
-  // stable scroll (no correction needed now that the strip pre-collapses).
-  // #catalog's scroll-margin-top clears the sticky stack (header + pill bar).
+  // Scroll to the catalog AFTER the tabs + filtered grid commit — a single,
+  // stable scroll. #catalog's scroll-margin-top clears the sticky stack
+  // (header + tab row).
   useLayoutEffect(() => {
     if (!pendingCatalogScroll.current) return;
     pendingCatalogScroll.current = false;
@@ -327,59 +328,17 @@ export const Shop = () => {
     scrollToCatalog();
   };
 
-  const categoryTiles = useMemo(() => browseCategories(tree, PRODUCTS), [tree, PRODUCTS]);
-  // Pill bar: stocked roots only (F21), plus the active one so it stays highlighted.
+  // Tabs: stocked top categories only (F21), plus the one the visitor is in.
   const stockedCategories = useMemo(() => stockedRootCategories(tree, PRODUCTS), [tree, PRODUCTS]);
-  const pillCategories = tree.roots.filter((c) => c.id === categoryId || stockedCategories.includes(c));
-  // The tile strip is the category nav now (the old pill row is gone), so it
-  // stays visible whether or not something is selected.
-  const showTiles = (categoryTiles.length + designationTiles.length) > 0;
-
-  // Collapse-on-scroll: the browse strip shows image tiles at rest and
-  // condenses to a compact pill bar once it freezes under the header. A
-  // sentinel ABOVE the strip drives it — its position doesn't move when the
-  // strip's own height changes, so the collapse can't retrigger itself.
-  const stripSentinelRef = useRef<HTMLDivElement>(null);
-  const [stuck, setStuck] = useState(false);
-  // Collapse the tall image-tile rail to a slim pill bar once it freezes under
-  // the header, so it stops holding ~40% of the viewport while the grid scrolls.
-  // Driven by a scroll listener reading the sentinel's live position — a plain,
-  // deterministic check (the previous IntersectionObserver silently never
-  // re-collapsed). The sentinel sits ABOVE the rail, so collapsing the rail
-  // can't move it and retrigger the check. 96px ≈ just below the 80px header.
-  useEffect(() => {
-    const el = stripSentinelRef.current;
-    if (!el) return;
-    const update = () => setStuck(el.getBoundingClientRect().top < 96);
-    update();
-    window.addEventListener('scroll', update, { passive: true });
-    window.addEventListener('resize', update);
-    return () => {
-      window.removeEventListener('scroll', update);
-      window.removeEventListener('resize', update);
-    };
-  }, [showTiles]);
-
-  // The strip is collapsed (pills) whenever the user has scrolled past it OR a
-  // browse filter is active — so selecting a category keeps it condensed with
-  // the active pill, and it never flickers back to tiles while browsing.
-  const stripStuck = stuck || !!(categoryId || designation || search);
-
-  // Keep the selected pill in view within the horizontal pill bar (block:nearest
-  // so it only pans the bar, never the page).
-  useEffect(() => {
-    if (!stripStuck) return;
-    document
-      .querySelector('section[aria-label="Shop by category"] :is([aria-pressed="true"], [aria-current="page"])')
-      ?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
-  }, [stripStuck, categoryId, designation]);
 
   const breadcrumb   = categoryId ? tree.ancestorsOf(categoryId) : [];
   const drillChildren = categoryId ? tree.childrenOf(categoryId) : [];
   const tagLabel = (slug: string) => slugKindLabel(PRODUCTS, slug) ?? slug;
-  const activeCount = (categoryId ? 1 : 0) + (designation ? 1 : 0) + origins.size + tagSlugs.size + (maxRupees !== null ? 1 : 0);
-  // "Shop all" is active only when the catalog is truly unfiltered (incl. origin/
-  // tag/price/search), and clicking it resets everything.
+  // What the filter panel holds: origins, tags and the price.
+  const panelCount = origins.size + tagSlugs.size + (maxRupees !== null ? 1 : 0);
+  const activeCount = (categoryId ? 1 : 0) + (designation ? 1 : 0) + panelCount;
+  // "All" is selected only when nothing at all is chosen (incl. origin, tag,
+  // price and search), and it resets everything.
   const noFilters = activeCount === 0 && !search;
 
   const crumbs = activeCategory ? categoryCrumbs(activeCategory, tree) : [{ name: 'Home', path: '/' }, { name: 'Shop', path: '/shop' }];
@@ -394,8 +353,35 @@ export const Shop = () => {
   const needsTree   = !!categorySlug || legacyLink || searchMiss;
   const gridLoading = (loading && PRODUCTS.length === 0) || (needsTree && treeLoading);
   const gridFailed  = !gridLoading && (productsFailed || (needsTree && treeFailed));
+  // With no products at all, or after a failed read, the page has no tabs,
+  // filters, sort or count (SA-18): they would do nothing.
+  const noControls = gridFailed || shopEmpty;
   // The filters go away with the grid: the phone sheet must not come back open.
-  useEffect(() => { if (gridFailed) setFiltersOpen(false); }, [gridFailed]);
+  useEffect(() => { if (noControls) setFiltersOpen(false); }, [noControls]);
+  const tabs = PRODUCTS.length === 0 || gridFailed ? [] : shopTabs({
+    roots: tree.roots, stocked: stockedCategories, designations: designationTiles,
+    rootId: breadcrumb[0]?.id ?? null, designation, nothingChosen: noFilters,
+  });
+  const tabAddress = (tab: (typeof tabs)[number]) => {
+    if (tab.kind === 'all') return allHref;
+    if (tab.kind === 'category') return hrefFor(tab.selected ? null : tab.id);
+    return tab.selected
+      ? shopHref(pathname, withShopFilters(searchParams, { designation: null }))
+      : designationAddress(searchParams, tab.id);
+  };
+  // The price filter is in whole rupees, whatever currency the cards show.
+  const priceLabel = `Up to ${formatMoney(priceVal * 100, { code: 'INR' })}`;
+  // A category page has its name for a title. Until the categories are in, a
+  // grey line of the same height holds its place.
+  const categoryTitle = !activeCategory && treeLoading ? (
+    <p aria-hidden="true" className="font-display text-3xl md:text-5xl leading-[1.05]">
+      <span className="skeleton inline-block w-56 max-w-full rounded">&nbsp;</span>
+    </p>
+  ) : (
+    <h1 className="font-display text-3xl md:text-5xl leading-[1.05] text-brand-forest">
+      {activeCategory ? activeCategory.name : 'Shop all ingredients'}
+    </h1>
+  );
   const searchState = {
     products: searchable,
     loading: (loading && PRODUCTS.length === 0) || treeLoading,
@@ -438,7 +424,7 @@ export const Shop = () => {
   return (
     <div className="pt-20 bg-brand-paper min-h-screen">
       {/* ── Page header — breadcrumb, the page's one H1, intro, search.
-          relative z-20: keeps the search dropdown above the strip below. ── */}
+          relative z-20: keeps the search dropdown above the page below. ── */}
       <section className="relative z-20 bg-brand-surface border-b border-brand-line">
         <div className="max-w-7xl mx-auto px-4 md:px-12 lg:px-20 pt-6 md:pt-8 pb-6 md:pb-8">
           <Breadcrumbs crumbs={crumbs} />
@@ -453,9 +439,7 @@ export const Shop = () => {
             </div>
           ) : introParas.length > 1 ? (
             <div className="mt-4">
-              <h1 className="font-display text-3xl md:text-5xl leading-[1.05] text-brand-forest">
-                {activeCategory ? activeCategory.name : 'Shop all ingredients'}
-              </h1>
+              {categoryTitle}
               <div className="mt-4 max-w-3xl space-y-3">
                 {introParas.map((p) => (
                   <p key={p} className="text-[16px] leading-relaxed text-brand-ink/80">{p}</p>
@@ -479,9 +463,7 @@ export const Shop = () => {
           ) : (
             <div className="mt-4 grid gap-5 md:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] md:items-end">
               <div className="min-w-0">
-                <h1 className="font-display text-3xl md:text-5xl leading-[1.05] text-brand-forest">
-                  {activeCategory ? activeCategory.name : 'Shop all ingredients'}
-                </h1>
+                {categoryTitle}
                 <p className="mt-3 text-[15px] text-brand-muted max-w-2xl leading-relaxed">{introParas[0]}</p>
                 {relatedGuides.length > 0 && (
                   <p className="mt-3 text-sm text-brand-muted">
@@ -501,260 +483,180 @@ export const Shop = () => {
         </div>
       </section>
 
-      {/* ── Browse strip — the category nav. Frozen (sticky) under the header so
-          it's reachable without scrolling up. "All" resets; active tile gets a
-          ring; clicking the active tile deselects (show-all). The subcategory
-          drill nav rides inside the same sticky unit. ── */}
-      {/* Sentinel above the strip — drives the tiles→pills collapse without flicker. */}
-      {showTiles && <div ref={stripSentinelRef} aria-hidden="true" className="h-px w-full" />}
-      {showTiles && (
-        <div className="sticky top-20 z-30 bg-brand-paper/95 backdrop-blur-md border-b border-brand-line">
-          <section aria-label="Shop by category" className="max-w-7xl mx-auto px-4 md:px-12 lg:px-20 py-2.5">
-            {/* Tiles ⇄ pill-bar collapse. INSTANT swap — no height-tween
-                animation. A framer `layout` tween here juddered/shook on
-                scroll (transform-based FLIP squishes the content); a crisp
-                swap is the reliable choice on real devices. */}
-            {stripStuck && (
-              <div className="flex gap-2 overflow-x-auto no-scrollbar">
-                <NavPill active={noFilters} to={allHref}><LayoutGrid size={12} strokeWidth={2.5} /> Shop all</NavPill>
-                {designationTiles.map((d) => {
-                  const Icon = tileIcon(d.slug);
-                  return (
-                    <NavPill key={d.slug} gold active={designation === d.slug} onClick={() => (designation === d.slug ? setFilters({ designation: null }) : selectDesignation(d.slug))}>
-                      <Icon size={12} strokeWidth={2.5} /> {d.label}
-                    </NavPill>
-                  );
-                })}
-                {pillCategories.map((c) => {
-                  const active = breadcrumb[0]?.id === c.id;
-                  return (
-                    <NavPill key={c.id} active={active} to={hrefFor(active ? null : c.id)} onClick={active ? undefined : linkToCatalog}>{c.name}</NavPill>
-                  );
-                })}
-              </div>
-            )}
-            {!stripStuck && (
-              <div className="flex gap-3 md:gap-4 items-center">
-                {/* Shop all / Bestsellers / New arrivals — vertical pill stack (equal width, centred) */}
-                <div className="flex flex-col items-stretch justify-center gap-2 shrink-0">
-                  <NavPill active={noFilters} to={allHref}><LayoutGrid size={12} strokeWidth={2.5} /> Shop all</NavPill>
-                  {designationTiles.map((d) => {
-                    const Icon = tileIcon(d.slug);
-                    return (
-                      <NavPill key={d.slug} gold active={designation === d.slug} onClick={() => (designation === d.slug ? setFilters({ designation: null }) : selectDesignation(d.slug))}>
-                        <Icon size={12} strokeWidth={2.5} /> {d.label}
-                      </NavPill>
-                    );
-                  })}
-                </div>
-                {/* Category image tiles — horizontal scroll. py-1.5/pl-1.5: interior room so the active ring-offset isn't clipped by overflow-x scroll */}
-                <div className="flex gap-3 overflow-x-auto no-scrollbar snap-x py-1.5 pl-1.5 min-w-0">
-                  {categoryTiles.map((c) => {
-                    const active = breadcrumb[0]?.id === c.id;
-                    return (
-                      <Link
-                        key={c.id}
-                        to={hrefFor(active ? null : c.id)}
-                        onClick={active ? undefined : linkToCatalog}
-                        aria-label={`Shop ${c.name}`}
-                        aria-current={active ? 'page' : undefined}
-                        className={`group relative shrink-0 w-40 md:w-44 aspect-[4/3] rounded-xl overflow-hidden text-left snap-start transition-shadow ${active ? 'ring-2 ring-brand-forest ring-offset-2 ring-offset-brand-paper' : 'border border-brand-line hover:ring-2 hover:ring-brand-forest/30 hover:ring-offset-2 hover:ring-offset-brand-paper'}`}
-                      >
-                        <img src={imageUrl(c.imageUrl!, 360)} srcSet={imageSrcSet(c.imageUrl!, [200, 360, 520])} sizes="(min-width: 768px) 176px, 160px" alt="" loading="lazy" className="absolute inset-0 w-full h-full object-cover transition-transform duration-200 ease-out group-hover:scale-[1.04]" />
-                        <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-brand-forest-deep/80 to-transparent pt-7 pb-2 px-2.5">
-                          <span className="font-display font-bold text-[12px] uppercase tracking-[0.06em] text-white leading-tight">{c.name}</span>
-                        </span>
-                      </Link>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-
-            {/* Subcategory drill nav — inside the frozen unit, shown only while
-                inside a category branch with depth or children. */}
-            {categoryId && (breadcrumb.length > 1 || drillChildren.length > 0) && (
-              <div className="mt-2.5 flex items-center gap-1.5 overflow-x-auto no-scrollbar text-[12px]">
-                {breadcrumb.map((c, i) => (
-                  <React.Fragment key={c.id}>
-                    {i > 0 && <ChevronRight size={12} className="text-brand-muted shrink-0" />}
-                    <Link
-                      to={hrefFor(c.id)}
-                      aria-current={c.id === categoryId ? 'page' : undefined}
-                      className={`shrink-0 ${c.id === categoryId ? 'text-brand-forest font-semibold' : 'text-brand-muted hover:text-brand-forest'}`}
-                    >
-                      {c.name}
-                    </Link>
-                  </React.Fragment>
-                ))}
-                {drillChildren.length > 0 && (
-                  <>
-                    <span className="text-brand-line px-1 shrink-0">|</span>
-                    {drillChildren.map((ch) => (
-                      <Link
-                        key={ch.id}
-                        to={hrefFor(ch.id)}
-                        className="shrink-0 px-2.5 py-1 rounded-full border border-brand-line text-brand-forest hover:border-brand-forest transition-colors"
-                      >
-                        {ch.name}
-                      </Link>
-                    ))}
-                  </>
-                )}
-              </div>
-            )}
-          </section>
-        </div>
-      )}
+      {/* ── Tabs — the category nav: "All", the designations, the top categories.
+          One row with its height from the first paint (SA-18). ── */}
+      <ShopTabRow selected={tabs.find((tab) => tab.selected)?.label ?? ''}>
+        {tabs.map((tab) => (
+          <ShopTab
+            key={`${tab.kind} ${tab.id}`}
+            to={tabAddress(tab)}
+            selected={tab.selected}
+            removable={tab.removable}
+            onClick={tab.kind === 'designation' ? designationClick(tab.id, tab.selected) : tab.kind === 'category' && !tab.selected ? linkToCatalog : undefined}
+          >
+            {tab.label}
+          </ShopTab>
+        ))}
+      </ShopTabRow>
 
       {/* ── Catalog ── */}
-      <section id="catalog" className="scroll-mt-36 px-4 md:px-12 lg:px-20 pt-5 pb-10 md:py-10">
-        <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-12">
-          {/* Filters */}
-          {!gridFailed && (
-          <aside className={`lg:col-span-3 ${filtersOpen ? 'fixed inset-0 z-50 bg-brand-paper overflow-y-auto px-5 pt-5 pb-28 lg:static lg:z-auto lg:bg-transparent lg:overflow-visible lg:p-0' : 'hidden lg:block'}`}>
-            <div className="lg:sticky lg:top-40 space-y-7">
-              <div className="flex justify-between items-center pb-2 border-b border-brand-forest">
-                <h3 className="font-display italic text-lg text-brand-forest">Filters</h3>
-                <div className="flex items-center gap-4">
-                  {activeCount > 0 && (
-                    <button onClick={clearAll} className="text-[13px] font-medium text-brand-leaf border-b border-brand-leaf/40">Clear all</button>
-                  )}
-                  <button onClick={() => setFiltersOpen(false)} className="lg:hidden text-brand-forest p-1 -mr-1" aria-label="Close filters">
-                    <X size={20} />
-                  </button>
-                </div>
-              </div>
-
-              {originFacets.length > 0 && (
-                <FacetGroup title="Origin">
-                  {originFacets.map(([o, n]) => (
-                    <FacetRow key={o} label={o} count={n} checked={origins.has(o)} onToggle={() => toggleOrigin(o)} />
-                  ))}
-                </FacetGroup>
-              )}
-
-              {tagGroups.map(({ kind, title, rows }) => (
-                <FacetGroup key={kind} title={title}>
-                  {rows.map(([slug, { label, count }]) => (
-                    <FacetRow key={slug} label={label} count={count} checked={tagSlugs.has(slug)} onToggle={() => toggleTag(slug)} />
-                  ))}
-                </FacetGroup>
-              ))}
-
-              <FacetGroup title="Max price">
-                <input type="range" aria-label="Max price" min={MIN_MAX_PRICE} max={priceCeil} step={MAX_PRICE_STEP} value={priceVal} onChange={(e) => setPriceDraft(Number(e.target.value))} className="w-full accent-[#4e7d24]" />
-                <div className="flex justify-between font-mono text-xs text-brand-muted mt-1">
-                  <span>₹{MIN_MAX_PRICE}</span>
-                  <span className="text-brand-forest">₹{priceVal.toLocaleString('en-IN')}+</span>
-                </div>
-              </FacetGroup>
-
-              <div className="p-5 border border-brand-leaf/20 bg-brand-surface rounded-lg">
-                <p className="eyebrow text-brand-leaf mb-2">For trade</p>
-                <p className="text-[13px] text-brand-muted leading-relaxed mb-3">Bulk pricing, custom blends and volume terms for verified kitchens &amp; brands.</p>
-                <a href="/trade" className="eyebrow text-brand-forest hover:text-brand-leaf transition-colors">Apply for trade →</a>
-              </div>
-            </div>
-
-            {/* Mobile-only sticky "show results" bar — closes the filter sheet + jumps to the grid */}
-            {filtersOpen && !gridLoading && (
-              <div className="fixed bottom-0 inset-x-0 z-50 bg-white border-t border-brand-line p-3 lg:hidden">
-                <button
-                  onClick={() => { setFiltersOpen(false); requestAnimationFrame(() => document.getElementById('catalog')?.scrollIntoView({ behavior: 'smooth', block: 'start' })); }}
-                  className="btn-primary w-full !py-3"
-                >
-                  Show {filtered.length} result{filtered.length === 1 ? '' : 's'}
-                </button>
-              </div>
-            )}
-          </aside>
+      <section id="catalog" className="scroll-mt-36 px-4 md:px-12 lg:px-20 pt-3 pb-10 md:pt-5">
+        <div className="max-w-7xl mx-auto">
+          {/* Sub-categories: a line of their own, only in a category that has some. */}
+          {!noControls && drillChildren.length > 0 && (
+            <nav aria-label="Sub-categories" className="mb-2">
+              <ul className="flex gap-x-6 overflow-x-auto no-scrollbar">
+                {drillChildren.map((ch) => (
+                  <li key={ch.id} className="shrink-0">
+                    <Link to={hrefFor(ch.id)} className="inline-flex h-11 items-center text-sm font-medium text-brand-forest underline decoration-brand-forest/30 underline-offset-4 hover:decoration-brand-forest focus-visible:!outline-offset-[-2px]">
+                      {ch.name}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </nav>
           )}
 
-          {/* Listing */}
-          <div className={gridFailed ? 'lg:col-span-12' : 'lg:col-span-9'}>
-            {!gridFailed && (
-            <div className="flex justify-between items-center gap-4 mb-4 md:mb-6 flex-wrap min-h-9">
-              <div className="flex gap-2 flex-wrap items-center">
-                <button onClick={() => setFiltersOpen(!filtersOpen)} className="lg:hidden flex items-center gap-2 px-3 py-1.5 border border-brand-line rounded-full text-[12px] font-medium">
-                  <Filter size={12} /> Filters {activeCount > 0 && `(${activeCount})`}
-                </button>
-                {search && <Chip label={`"${search}"`} onRemove={clearSearch} />}
-                {activeCategory && <Chip label={activeCategory.name} onRemove={() => navigate(hrefFor(null))} />}
-                {activeDesignation && <Chip label={activeDesignation.label} onRemove={() => setFilters({ designation: null })} />}
-                {[...origins].map((o) => <Chip key={o} label={o} onRemove={() => toggleOrigin(o)} />)}
-                {[...tagSlugs].map((s) => <Chip key={s} label={tagLabel(s)} onRemove={() => toggleTag(s)} />)}
-              </div>
-              <div className="flex items-center gap-4 flex-shrink-0">
-                {!gridLoading && <span className="eyebrow whitespace-nowrap">{filtered.length} of {PRODUCTS.length}</span>}
-                <div className="relative">
-                  <button onClick={() => setSortOpen(!sortOpen)} aria-expanded={sortOpen} className="flex items-center gap-2 px-4 py-2 border border-brand-line rounded-full text-[13px] font-medium hover:border-brand-forest transition-all">
-                    Sort · {SORT_LABELS[sortKey]} <ChevronDown size={13} className={sortOpen ? 'rotate-180' : ''} />
-                  </button>
-                  {sortOpen && (
-                    <div className="absolute right-0 top-full mt-2 w-52 bg-white border border-brand-line rounded-xl shadow-[0_8px_24px_rgba(0,0,0,0.13)] z-30 overflow-hidden">
-                      {SORT_KEYS.map((k) => (
-                        <button key={k} onClick={() => { setFilters({ sort: k }); setSortOpen(false); }} aria-pressed={sortKey === k} className={`w-full text-left px-4 py-2.5 text-[13px] hover:bg-brand-surface transition-colors ${sortKey === k ? 'text-brand-leaf font-semibold' : 'text-brand-forest'}`}>
-                          {SORT_LABELS[k]}
-                        </button>
-                      ))}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-12">
+            {/* Filters. While the list loads, its column is kept and stays empty. */}
+            {!noControls && gridLoading && <div aria-hidden="true" className="hidden lg:block lg:col-span-3" />}
+            {!noControls && !gridLoading && (
+              <aside className={`lg:col-span-3 ${filtersOpen ? 'fixed inset-0 z-50 bg-brand-paper overflow-y-auto px-5 pt-5 pb-28 lg:static lg:z-auto lg:bg-transparent lg:overflow-visible lg:p-0' : 'hidden lg:block'}`}>
+                <div className="lg:sticky lg:top-36 space-y-7">
+                  <div className="flex justify-between items-center border-b border-brand-forest">
+                    <h2 className="font-display italic text-lg text-brand-forest py-2">Filters</h2>
+                    <div className="flex items-center gap-2">
+                      {activeCount > 0 && (
+                        <button type="button" onClick={clearAll} className="inline-flex min-h-11 items-center text-[13px] font-medium text-brand-leaf underline decoration-brand-leaf/40 underline-offset-4">Clear all</button>
+                      )}
+                      <button type="button" onClick={() => setFiltersOpen(false)} className="lg:hidden inline-flex size-11 -mr-3 items-center justify-center text-brand-forest" aria-label="Close filters">
+                        <X size={20} aria-hidden="true" />
+                      </button>
                     </div>
+                  </div>
+
+                  {originFacets.length > 0 && (
+                    <FacetGroup title="Origin">
+                      {originFacets.map(([o, n]) => (
+                        <FacetRow key={o} label={o} count={n} checked={origins.has(o)} onToggle={() => toggleOrigin(o)} />
+                      ))}
+                    </FacetGroup>
                   )}
+
+                  {tagGroups.map(({ kind, title, rows }) => (
+                    <FacetGroup key={kind} title={title}>
+                      {rows.map(([slug, { label, count }]) => (
+                        <FacetRow key={slug} label={label} count={count} checked={tagSlugs.has(slug)} onToggle={() => toggleTag(slug)} />
+                      ))}
+                    </FacetGroup>
+                  ))}
+
+                  <FacetGroup title="Max price">
+                    <input type="range" aria-label="Maximum price" aria-valuetext={priceLabel} min={MIN_MAX_PRICE} max={priceCeil} step={MAX_PRICE_STEP} value={priceVal} onChange={(e) => setPriceDraft(Number(e.target.value))} className="w-full accent-brand-leaf max-lg:h-11 pointer-coarse:h-11" />
+                    <div className="flex justify-between font-mono text-xs text-brand-muted mt-1">
+                      <span>₹{MIN_MAX_PRICE}</span>
+                      <span className="text-brand-forest">{priceLabel}</span>
+                    </div>
+                  </FacetGroup>
+
+                  <div className="p-5 border border-brand-leaf/20 bg-brand-surface rounded-lg">
+                    <p className="eyebrow text-brand-leaf mb-3">For professional kitchens &amp; brands</p>
+                    <Link to="/trade" className="btn-ghost min-h-11 !py-2.5 text-sm">Request bulk pricing</Link>
+                  </div>
                 </div>
-              </div>
-            </div>
+
+                {/* Mobile-only sticky "show results" bar — closes the filter sheet + jumps to the grid */}
+                {filtersOpen && (
+                  <div className="fixed bottom-0 inset-x-0 z-50 bg-white border-t border-brand-line p-3 lg:hidden">
+                    <button
+                      onClick={() => { setFiltersOpen(false); requestAnimationFrame(() => document.getElementById('catalog')?.scrollIntoView({ behavior: 'smooth', block: 'start' })); }}
+                      className="btn-primary w-full !py-3"
+                    >
+                      Show {filtered.length} result{filtered.length === 1 ? '' : 's'}
+                    </button>
+                  </div>
+                )}
+              </aside>
             )}
 
-            {gridLoading ? (
-              <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-6">
-                {Array.from({ length: 6 }).map((_, i) => (
-                  <div key={i} className="card">
-                    <div className="aspect-[4/3] skeleton" />
-                    <div className="p-5 space-y-3"><div className="h-3 w-2/3 skeleton rounded" /><div className="h-5 w-1/2 skeleton rounded" /><div className="h-4 w-1/3 skeleton rounded mt-6" /></div>
+            {/* Listing */}
+            <div className={noControls ? 'lg:col-span-12' : 'lg:col-span-9'}>
+              {!noControls && (
+                <>
+                  {/* Filters and Sort. Their row is there while the list loads, so the cards do not move. */}
+                  <div className={`flex items-center justify-between gap-3 ${gridLoading ? 'invisible' : ''}`}>
+                    <button type="button" onClick={() => setFiltersOpen(true)} className="lg:hidden inline-flex h-11 items-center gap-2 rounded-full border border-brand-ink/50 px-4 text-sm font-medium text-brand-forest">
+                      <Filter size={14} aria-hidden="true" /> Filters{panelCount > 0 && ` (${panelCount})`}
+                    </button>
+                    <label className="ml-auto flex items-center gap-2.5 text-sm font-medium text-brand-forest">
+                      Sort
+                      <select value={sortKey} onChange={(e) => setFilters({ sort: e.target.value as SortKey })} className="h-11 max-w-[60vw] rounded-lg border border-brand-ink/50 bg-white px-3 text-base font-normal text-brand-ink">
+                        {SORT_KEYS.map((k) => <option key={k} value={k}>{SORT_LABELS[k]}</option>)}
+                      </select>
+                    </label>
                   </div>
-                ))}
-              </div>
-            ) : gridFailed ? (
-              <LoadFailed onRetry={retryFailed} />
-            ) : shopEmpty ? (
-              <ShopNotOpen />
-            ) : emptyCategory ? (
-              <div className="py-20 px-6 text-center border border-dashed border-brand-line rounded-xl bg-brand-surface">
-                <p className="font-display italic text-2xl text-brand-leaf mb-2">Nothing from {activeCategory!.name} right now</p>
-                <p className="text-brand-muted text-sm mb-6 max-w-md mx-auto">This category is between lots. Browse what is in stock, or read up on these ingredients in the meantime.</p>
-                <div className="flex flex-wrap gap-3 justify-center">
-                  <Link to="/shop" className="btn-primary text-sm">Shop all ingredients</Link>
-                  {relatedGuides.map((g) => <Link key={g.slug} to={guidePath(g)} className="btn-ghost text-sm">{g.name} guide</Link>)}
-                </div>
-              </div>
-            ) : filtered.length === 0 ? (
-              search ? (
-                <RequestProduct query={search} onClear={clearAll}>
-                  {stockedCategories.length > 0 && (
-                    <div className="mb-6">
-                      <p id="try-a-category" className="text-sm text-brand-muted mb-3">{TRY_A_CATEGORY}</p>
-                      <ul aria-labelledby="try-a-category" className="flex flex-wrap justify-center gap-2">
-                        {stockedCategories.map((c) => (
-                          <li key={c.id}>
-                            <Link to={categoryPath(c)} onClick={linkToCatalog} className="inline-flex min-h-11 items-center rounded-full border border-brand-line bg-white px-4 text-[13px] font-medium text-brand-forest hover:border-brand-forest transition-colors">{c.name}</Link>
-                          </li>
-                        ))}
-                      </ul>
+                  {/* The count is in a status region that is on the page before its words, so a change is read out. */}
+                  <div className="mt-3 mb-4 flex min-h-8 flex-wrap items-center gap-x-3 gap-y-2">
+                    <p role="status" className="eyebrow whitespace-nowrap">{gridLoading ? '' : productCount(filtered.length, PRODUCTS.length, !noFilters)}</p>
+                    {search && <Chip label={`"${search}"`} onRemove={clearSearch} />}
+                    {[...origins].map((o) => <Chip key={o} label={o} onRemove={() => toggleOrigin(o)} />)}
+                    {[...tagSlugs].map((s) => <Chip key={s} label={tagLabel(s)} onRemove={() => toggleTag(s)} />)}
+                    {maxRupees !== null && <Chip label={priceLabel} onRemove={() => setFilters({ maxRupees: null })} />}
+                  </div>
+                  <h2 className="sr-only">Products</h2>
+                </>
+              )}
+
+              {gridLoading ? (
+                <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-6">
+                  {Array.from({ length: 6 }).map((_, i) => (
+                    <div key={i} className="card">
+                      <div className="aspect-[4/3] skeleton" />
+                      <div className="p-5 space-y-3"><div className="h-3 w-2/3 skeleton rounded" /><div className="h-5 w-1/2 skeleton rounded" /><div className="h-4 w-1/3 skeleton rounded mt-6" /></div>
                     </div>
-                  )}
-                </RequestProduct>
-              ) : (
-                <div className="py-28 text-center border border-dashed border-brand-line rounded-xl bg-brand-surface">
-                  <p className="font-display italic text-2xl text-brand-leaf mb-2">Nothing matches yet</p>
-                  <p className="text-brand-muted text-sm mb-6">Try loosening a filter or two.</p>
-                  <button onClick={clearAll} className="btn-primary text-sm">Clear all filters</button>
+                  ))}
                 </div>
-              )
-            ) : (
-              <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-6">
-                {filtered.map((p, i) => <ProductCard key={p.id} product={p} index={i} />)}
-              </div>
-            )}
+              ) : gridFailed ? (
+                <LoadFailed onRetry={retryFailed} />
+              ) : shopEmpty ? (
+                <ShopNotOpen />
+              ) : emptyCategory ? (
+                <div className="py-20 px-6 text-center border border-dashed border-brand-line rounded-xl bg-brand-surface">
+                  <p className="font-display italic text-2xl text-brand-leaf mb-6">Nothing from {activeCategory!.name} right now</p>
+                  <div className="flex flex-wrap gap-3 justify-center">
+                    <Link to="/shop" className="btn-primary text-sm">Shop all ingredients</Link>
+                    {relatedGuides.map((g) => <Link key={g.slug} to={guidePath(g)} className="btn-ghost text-sm">{g.name} guide</Link>)}
+                  </div>
+                </div>
+              ) : filtered.length === 0 ? (
+                search ? (
+                  <RequestProduct query={search} onClear={clearAll}>
+                    {stockedCategories.length > 0 && (
+                      <div className="mb-6">
+                        <p id="try-a-category" className="text-sm text-brand-muted mb-3">{TRY_A_CATEGORY}</p>
+                        <ul aria-labelledby="try-a-category" className="flex flex-wrap justify-center gap-2">
+                          {stockedCategories.map((c) => (
+                            <li key={c.id}>
+                              <Link to={categoryPath(c)} onClick={linkToCatalog} className="inline-flex min-h-11 items-center rounded-full border border-brand-line bg-white px-4 text-[13px] font-medium text-brand-forest hover:border-brand-forest transition-colors">{c.name}</Link>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                  </RequestProduct>
+                ) : (
+                  <div className="py-28 text-center border border-dashed border-brand-line rounded-xl bg-brand-surface">
+                    <p className="font-display italic text-2xl text-brand-leaf mb-2">Nothing matches yet</p>
+                    <p className="text-brand-muted text-sm mb-6">Try loosening a filter or two.</p>
+                    <button onClick={clearAll} className="btn-primary text-sm">Clear all filters</button>
+                  </div>
+                )
+              ) : (
+                <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-6">
+                  {filtered.map((p, i) => <ProductCard key={p.id} product={p} index={i} />)}
+                </div>
+              )}
+            </div>
           </div>
         </div>
       </section>
@@ -785,7 +687,6 @@ export const Shop = () => {
         </section>
       )}
 
-      <ValueProps cfg={cfg} />
     </div>
   );
 };
@@ -797,35 +698,24 @@ function slugKindLabel(products: { tags?: { slug: string; label: string }[] }[],
   return undefined;
 }
 
-/** Compact nav pill — the condensed (frozen-strip) form of a browse tile.
- *  With `to` it is a real link (categories, "Shop all"); without, a toggle
- *  button (designation filters). */
-const NavPill: React.FC<{ active: boolean; gold?: boolean; onClick?: () => void; to?: string; children: React.ReactNode }> = ({ active, gold, onClick, to, children }) => {
-  const className = `flex-shrink-0 inline-flex items-center justify-start gap-2 px-3.5 py-1.5 rounded-full text-[12px] md:text-[13px] font-semibold border whitespace-nowrap transition-colors ${
-    active
-      ? (gold ? 'bg-brand-gold text-brand-ink border-brand-gold' : 'bg-brand-forest text-white border-brand-forest')
-      : 'bg-brand-surface text-brand-forest border-brand-line hover:border-brand-forest'
-  }`;
-  return to
-    ? <Link to={to} onClick={onClick} aria-current={active ? 'page' : undefined} className={className}>{children}</Link>
-    : <button onClick={onClick} aria-pressed={active} className={className}>{children}</button>;
-};
-
+/** One group of filters: a fieldset whose legend is its heading. */
 const FacetGroup: React.FC<{ title: string; children: React.ReactNode }> = ({ title, children }) => (
-  <div className="pb-6 border-b border-brand-line">
-    <h4 className="eyebrow mb-3.5" dangerouslySetInnerHTML={{ __html: title }} />
-    <div className="space-y-1.5">{children}</div>
-  </div>
+  <fieldset className="min-w-0 pb-6 border-b border-brand-line">
+    <legend><h3 className="eyebrow">{title}</h3></legend>
+    <div className="mt-3.5 space-y-1.5">{children}</div>
+  </fieldset>
 );
 
+/** One filter: a checkbox, read out with its name, its number and checked or not. */
 const FacetRow: React.FC<{ label: string; count: number; checked: boolean; onToggle: () => void }> = ({ label, count, checked, onToggle }) => (
-  <button onClick={onToggle} aria-pressed={checked} className="w-full flex items-center gap-2.5 py-1 max-lg:min-h-11 pointer-coarse:min-h-11 text-left group">
-    <span className={`size-4 rounded flex items-center justify-center flex-shrink-0 transition-colors ${checked ? 'bg-brand-forest' : 'border-[1.5px] border-brand-line'}`}>
-      {checked && (<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5" /></svg>)}
+  <label className="flex items-center gap-2.5 py-1 max-lg:min-h-11 pointer-coarse:min-h-11 cursor-pointer group">
+    <span className="relative grid size-4 flex-shrink-0 place-items-center">
+      <input type="checkbox" checked={checked} onChange={onToggle} className="peer size-4 appearance-none rounded border-[1.5px] border-brand-muted bg-white transition-colors checked:border-brand-forest checked:bg-brand-forest forced-colors:appearance-auto" />
+      <svg aria-hidden="true" className="pointer-events-none absolute hidden peer-checked:block forced-colors:!hidden" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5" /></svg>
     </span>
     <span className={`text-sm flex-1 ${checked ? 'text-brand-forest font-medium' : 'text-brand-forest/80'} group-hover:text-brand-leaf transition-colors`}>{label}</span>
     <span className="font-mono text-xs text-brand-muted tabular-nums">{count}</span>
-  </button>
+  </label>
 );
 
 const Chip: React.FC<{ label: string; onRemove: () => void }> = ({ label, onRemove }) => (

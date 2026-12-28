@@ -4,6 +4,7 @@ import { ArrowRight } from 'lucide-react';
 import { Breadcrumbs } from '../components/Breadcrumbs';
 import { ProductCard } from '../components/ProductCard';
 import { LoadFailed } from '../components/LoadFailed';
+import { ShopNotOpen } from '../components/ShopNotOpen';
 import { useProducts } from '../hooks/useProducts';
 import { useCategories } from '../hooks/useCategories';
 import { useStoreConfig } from '../lib/storeConfig';
@@ -90,6 +91,9 @@ export const Guide = () => {
             <p role="status" className="text-sm text-brand-muted">Loading…</p>
           ) : failed ? (
             <LoadFailed onRetry={retryFailed} />
+          ) : products.length === 0 ? (
+            // No product at all: the shop is not open yet, as /shop says (SA-18).
+            <ShopNotOpen className="py-10 bg-brand-paper" />
           ) : (
             <div className="rounded-xl border border-dashed border-brand-line bg-brand-paper px-6 py-10 text-center">
               <p className="font-display italic text-xl text-brand-leaf mb-1">Nothing from this family is in the shop right now</p>

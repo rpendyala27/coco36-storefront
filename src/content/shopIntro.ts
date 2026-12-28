@@ -7,7 +7,7 @@ import { DEFAULT_POLICY, dispatchWindow, type StorePolicy } from '../seo/site.js
  * policy labels, not from text typed here.
  */
 export const SHOP_LEDE =
-  'Specialty baking and pastry ingredients from select origins, bought direct from the maker, for bakers and pastry chefs across India';
+  'Specialty baking and pastry ingredients from select origins, bought direct from the maker, for bakers and pastry chefs across India.';
 
 export function shopPromises(policy: StorePolicy = DEFAULT_POLICY) {
   return [
