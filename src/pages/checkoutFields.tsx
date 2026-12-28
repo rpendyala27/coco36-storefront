@@ -41,7 +41,7 @@ export const AddressPickCard: React.FC<{
           <label
             id={cardId}
             htmlFor={id}
-            className={`flex flex-1 min-w-0 cursor-pointer items-start gap-3 border p-3.5 rounded-xl transition-colors ${FOCUS_RING} ${selected ? 'border-brand-leaf bg-brand-leaf/5' : 'border-brand-line hover:border-brand-forest'}`}
+            className={`flex flex-1 min-w-0 cursor-pointer select-none items-start gap-3 border p-3.5 rounded-xl transition-colors ${FOCUS_RING} ${selected ? 'border-brand-leaf bg-brand-leaf/5' : 'border-brand-line hover:border-brand-forest'}`}
           >
             <span className="block flex-1 min-w-0">
               <span className="flex items-center gap-2 mb-1 flex-wrap">
@@ -120,7 +120,7 @@ export function PaymentOption({ selected, onSelect, title, hint, icon, testId, n
       <label
         htmlFor={id}
         data-testid={testId}
-        className={`w-full flex items-center gap-4 px-5 py-4 border-2 rounded-xl transition-colors cursor-pointer ${FOCUS_RING} ${
+        className={`w-full flex items-center gap-4 px-5 py-4 border-2 rounded-xl transition-colors cursor-pointer select-none ${FOCUS_RING} ${
           selected
             ? 'border-brand-leaf bg-brand-leaf/5'
             : 'border-brand-ink/15 hover:border-brand-ink/40'
