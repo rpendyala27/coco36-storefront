@@ -885,9 +885,9 @@ export const Checkout = () => {
   }
 
   const defaultName = form.name || profile?.name || '';
-  /** Edit and its message, for a card in one of the two lists. Edit goes while another address is open in the form. */
+  /** Edit and its message, for a card in one of the two lists. Edit goes while another address is open in the form, or one is still being saved. */
   const cardEdit = (a: BookAddress, from: 'ship' | 'bill') => ({
-    onEdit: editing ? undefined : () => { setEditing({ a, from }); setAddressError(null); setNotRemoved(null); },
+    onEdit: editing || busyAddr ? undefined : () => { setEditing({ a, from }); setAddressError(null); setNotRemoved(null); },
     error: notRemoved?.id === a.id && notRemoved.from === from ? ADDRESS_REMOVE_FAILED_MESSAGE : null,
   });
   const editForm = editing && (
@@ -1190,7 +1190,8 @@ export const Checkout = () => {
                 onClick={() => handleSubmit()}
                 // aria-disabled while submitting: a disabled button loses the focus the pop-up gives back. submitLock stops a second tap.
                 aria-disabled={submitting}
-                disabled={Boolean(deliveryBlock)}
+                // Also while an address is being saved: the order would go to the one it replaces.
+                disabled={Boolean(deliveryBlock) || busyAddr}
                 className="btn-primary w-full !py-5 disabled:opacity-50 aria-disabled:opacity-50"
               >
                 <Lock size={14} /> {submitting ? 'Processing…' : `${paymentMethod === 'cod' ? 'Place order' : retryLabel ?? 'Pay'} — ${formatMoney(totals.total_paise)}`}

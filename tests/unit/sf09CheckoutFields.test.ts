@@ -833,6 +833,24 @@ describe('editing a saved address at checkout (SA-08, F7)', () => {
     expect(cards(tree, 'shipping')['addr-1'].onEdit).toBeTypeOf('function');
   });
 
+  it('while an edit is being saved: Pay waits, and no Edit comes back, not even after Cancel', async () => {
+    const payButton = (tree: ReactElement | null) => props(elements(tree).find((e) => e.type === 'button' && /^Pay — /.test(text(e).trim()))!);
+    cards(await settle(), 'shipping')['addr-1'].onEdit!();
+    let saved = (_row: unknown) => {};
+    Object.assign(book, { added: new Promise((r) => { saved = r; }), list: async () => [EDITED, OTHER] });
+    const form = props(openForm(await settle())!);
+    expect(payButton(render()).disabled).toBe(false);
+    const saving = (form.onSubmit as (v: unknown) => Promise<void>)({ pincode: '560034' });
+    expect(payButton(render()).disabled).toBe(true);
+    (form.onCancel as () => void)();
+    expect(Object.values(cards(render(), 'shipping')).map((c) => c.onEdit)).toEqual([undefined, undefined]);
+    saved(EDITED);
+    await saving;
+    const tree = await settle();
+    expect(payButton(tree).disabled).toBe(false);
+    expect(cards(tree, 'shipping')['addr-3']).toMatchObject({ selected: true, onEdit: expect.any(Function) });
+  });
+
   it('Edit is its own 44px button beside the card, not inside it, and is described by the card', async () => {
     const markup = html(await settle());
     const [, id, inside, attrs] = markup.match(/<button type="button" id="([^"]*)"[^>]*>((?:(?!<\/button>)[\s\S])*1 Test Lane(?:(?!<\/button>)[\s\S])*)<\/button><button ([^>]*)>/)!;
