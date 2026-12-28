@@ -1,4 +1,5 @@
 import { API_URL } from './supabase';
+import { ANSWER_LIMIT_MS, fetchJson, READ_LIMIT_MS, withTimeLimit } from './timeLimit';
 import { PIN_STORAGE_KEY } from './userStorage';
 
 /**
@@ -74,27 +75,28 @@ export function showsWaitlist(result: Pick<DeliveryCheck, 'deliverable' | 'reaso
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+/** The server's sentence, else `ours`. */
+const sentence = (body: any, ours: string) => (typeof body?.error === 'string' && body.error ? body.error : ours);
+
+/** Rejects with a sentence for the shopper. */
 export async function checkDelivery(pin: string, opts: { variantIds?: string[]; cod?: boolean } = {}): Promise<DeliveryCheck> {
   const qs = new URLSearchParams({ country: 'IN', pin });
   const ids = (opts.variantIds ?? []).filter((id) => UUID_RE.test(id)).slice(0, 50);
   if (ids.length) qs.set('variants', ids.join(','));
   if (opts.cod) qs.set('cod', '1');
-  const res = await fetch(`${API_URL}/api/serviceability?${qs}`);
-  const body = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(body.error ?? "We couldn't check delivery right now. Please try again.");
-  return body as DeliveryCheck;
+  const res = await withTimeLimit(READ_LIMIT_MS, (signal) => fetchJson(`${API_URL}/api/serviceability?${qs}`, { signal })).catch(() => null);
+  if (!res?.ok || !res.body) throw new Error(sentence(res?.body, "We couldn't check delivery right now. Please try again."));
+  return res.body as DeliveryCheck;
 }
 
 export async function joinWaitlist(email: string, pin: string): Promise<void> {
-  const res = await fetch(`${API_URL}/api/delivery/waitlist`, {
+  const res = await withTimeLimit(ANSWER_LIMIT_MS, (signal) => fetchJson(`${API_URL}/api/delivery/waitlist`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ email, country: 'IN', pin }),
-  });
-  if (!res.ok) {
-    const body = await res.json().catch(() => ({}));
-    throw new Error(body.error ?? "We couldn't save that. Please try again.");
-  }
+    signal,
+  })).catch(() => null);
+  if (!res?.ok) throw new Error(sentence(res?.body, "We couldn't save that. Please try again."));
 }
 
 /** "Delivers in 3–7 days" / "Delivers in 2 days" / null when unknown. */

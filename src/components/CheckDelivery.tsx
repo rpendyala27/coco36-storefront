@@ -1,5 +1,5 @@
 import type React from 'react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { MapPin, Check, X, Loader2 } from 'lucide-react';
 import { formatMoney } from '../lib/currency';
 import {
@@ -14,27 +14,34 @@ import {
  */
 export function CheckDelivery({ variantIds = [], compact = false }: { variantIds?: string[]; compact?: boolean }) {
   const [pin, setPin] = useState('');
-  const [result, setResult] = useState<DeliveryCheck | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  /** With the PIN it is about: shown only while that PIN is in the box. */
+  const [answer, setAnswer] = useState<{ pin: string; result?: DeliveryCheck; error?: string } | null>(null);
+  const [checking, setChecking] = useState<string | null>(null);
+  /** Only the newest question may answer. */
+  const newest = useRef(0);
   const idsKey = variantIds.join(',');
 
   const run = async (p: string) => {
+    const question = ++newest.current;
     const problem = pinProblem(p);
-    if (problem) { setError(problem); setResult(null); return; }
-    setBusy(true); setError(null);
+    if (problem) { setAnswer({ pin: p, error: problem }); setChecking(null); return; }
+    setChecking(p);
     try {
       const r = await checkDelivery(p, { variantIds });
-      setResult(r);
+      if (question !== newest.current) return;
+      setAnswer({ pin: p, result: r });
       // Only a PIN we deliver to is remembered and pre-filled next time (F45).
       if (r.deliverable) rememberPincode(p);
-      else forgetPincode();
+      // Not after a courier error or a restricted item: that says nothing about the PIN.
+      else if (showsWaitlist(r)) forgetPincode();
     } catch (e) {
-      setError((e as Error).message); setResult(null);
+      if (question === newest.current) setAnswer({ pin: p, error: (e as Error).message });
     } finally {
-      setBusy(false);
+      if (question === newest.current) setChecking(null);
     }
   };
+  const busy = checking !== null && checking === pin;
+  const shown = answer?.pin === pin ? answer : null;
 
   // A remembered PIN is checked straight away (and again when the items change).
   useEffect(() => {
@@ -63,8 +70,8 @@ export function CheckDelivery({ variantIds = [], compact = false }: { variantIds
           {busy ? <Loader2 size={14} className="animate-spin" /> : 'Check'}
         </button>
       </form>
-      {error && <p role="alert" className="mt-2 text-red-700">{error}</p>}
-      {result && <DeliveryAnswer pin={pin} result={result} tall />}
+      {shown?.error && <p role="alert" className="mt-2 text-red-700">{shown.error}</p>}
+      {shown?.result && <DeliveryAnswer pin={shown.pin} result={shown.result} tall />}
     </div>
   );
 }
@@ -81,7 +88,7 @@ export function DeliveryAnswer({ pin, result, tall = false }: { pin: string; res
         <span>
           {eta ?? 'We deliver here'}
           {fee != null && <> · {fee === 0 ? 'free delivery' : `${formatMoney(fee)} delivery`}{free != null && fee > 0 ? `, free over ${formatMoney(free)}` : ''}</>}
-          {!result.codAllowed && <> · prepaid only</>}
+          {!result.codAllowed && <> · pay online only</>}
         </span>
       </p>
     );
@@ -92,12 +99,12 @@ export function DeliveryAnswer({ pin, result, tall = false }: { pin: string; res
         <X size={15} className="mt-0.5 shrink-0" aria-hidden />
         <span>{result.message ?? `Not available at ${pin} yet.`}</span>
       </p>
-      {showsWaitlist(result) && <NotifyMe pin={pin} tall={tall} />}
+      {showsWaitlist(result) && <NotifyMe key={pin} pin={pin} tall={tall} />}
     </div>
   );
 }
 
-function NotifyMe({ pin, tall }: { pin: string; tall: boolean }) {
+const NotifyMe: React.FC<{ pin: string; tall: boolean }> = ({ pin, tall }) => {
   const [email, setEmail] = useState('');
   const [state, setState] = useState<'idle' | 'busy' | 'done' | string>('idle');
   const submit = async (e: React.FormEvent) => {
@@ -116,4 +123,4 @@ function NotifyMe({ pin, tall }: { pin: string; tall: boolean }) {
       {state !== 'idle' && state !== 'busy' && <span role="alert" className="text-red-700 text-xs">{state}</span>}
     </form>
   );
-}
+};

@@ -23,6 +23,7 @@ import { currentInvoice, invoiceRows } from '../lib/invoices';
 import { loadOwnInvoicePayments } from '../lib/accountInvoicePayment';
 import { invoicePaymentLabel, type InvoicePayment } from '../lib/invoicePaymentLabel';
 import { isOwnReference, liveShipment } from '../lib/shipments';
+import { ANSWER_LIMIT_MS, fetchJson, withTimeLimit } from '../lib/timeLimit';
 
 interface OrderDetail {
   id:             string;
@@ -52,6 +53,8 @@ interface OrderDetail {
   /** An issued invoice row (RLS: own orders only). */
   has_invoice: boolean;
 }
+
+const RETURN_NOT_SENT = "We couldn't send your request. Check your connection and try again.";
 
 const NO_SETTLEMENT: SettlementCopy = { reason: null, refunds: [] };
 
@@ -109,23 +112,25 @@ export const AccountOrderDetail = () => {
     setReturnSubmitting(order.id);
     setReturnError(null);
     try {
-      // The API identifies the shopper from this token (never from the body).
-      const auth = await authHeader();
-      if (!auth) throw new Error('Your session has expired. Please sign in again.');
-      const res = await fetch(`${API_URL}/api/returns/create`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...auth },
-        body: JSON.stringify({
-          orderId:      order.id,
-          reasonCode:   returnReason,
-          customerNote: returnNote || undefined,
-        }),
-      });
-      const body = await res.json();
-      if (!res.ok) throw new Error(body.error ?? 'Could not submit return');
-      setReturnSubmitted(order.id);
-    } catch (err: any) {
-      setReturnError({ orderId: order.id, message: err.message });
+      const problem = await withTimeLimit(ANSWER_LIMIT_MS, async (signal) => {
+        // The API identifies the shopper from this token (never from the body).
+        const auth = await authHeader();
+        if (!auth) return 'Your session has expired. Please sign in again.';
+        const { ok, status, body } = await fetchJson(`${API_URL}/api/returns/create`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', ...auth },
+          body: JSON.stringify({
+            orderId:      order.id,
+            reasonCode:   returnReason,
+            customerNote: returnNote || undefined,
+          }),
+          signal,
+        });
+        if (!body || status >= 500) return RETURN_NOT_SENT;
+        return ok ? null : body.error ?? 'Could not submit return';
+      }).catch(() => RETURN_NOT_SENT);
+      if (problem === null) setReturnSubmitted(order.id);
+      else setReturnError({ orderId: order.id, message: problem });
     } finally {
       setReturnSubmitting((sending) => (sending === order.id ? null : sending));
     }

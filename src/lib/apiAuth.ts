@@ -1,3 +1,4 @@
+import { isAuthRetryableFetchError } from '@supabase/supabase-js';
 import { API_URL, supabase } from './supabase';
 
 /**
@@ -7,10 +8,11 @@ import { API_URL, supabase } from './supabase';
  * from the request body.
  */
 
-/** `{ Authorization: 'Bearer …' }` for the current session, or null when signed out. */
+/** `{ Authorization: 'Bearer …' }` for the current session, or null when signed out. Throws when the token could not be refreshed: the shopper is still signed in. */
 export async function authHeader(): Promise<Record<string, string> | null> {
-  const { data } = await supabase.auth.getSession();
+  const { data, error } = await supabase.auth.getSession();
   const token = data.session?.access_token;
+  if (!token && isAuthRetryableFetchError(error)) throw error;
   return token ? { Authorization: `Bearer ${token}` } : null;
 }
 

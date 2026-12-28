@@ -256,7 +256,7 @@ describe('PIN check (F45)', () => {
     it('the checker and checkout remember a PIN only when it is served', () => {
       const box = read('src/components/CheckDelivery.tsx');
       expect(box).toContain('if (r.deliverable) rememberPincode(p);');
-      expect(box).toContain('else forgetPincode();');
+      expect(box).toContain('else if (showsWaitlist(r)) forgetPincode();');
       expect(box).not.toMatch(/value=\{?['"]\d{6}/);
       const checkout = read('src/pages/Checkout.tsx');
       expect(checkout).toContain('if (r.deliverable) rememberPincode(shipAddr.pincode);');

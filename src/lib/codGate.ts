@@ -1,3 +1,5 @@
+import { READ_LIMIT_MS, withTimeLimit } from './timeLimit.js';
+
 /**
  * Global cash-on-delivery gate (`settings` key `cod.enabled`, P11).
  *
@@ -39,13 +41,14 @@ export function codEnabledFromConfig(payload: unknown): boolean {
 
 /**
  * The checkout's order-time read of this app's /api/public/config.
- * A non-200, a bad body, or a network error is off.
+ * A non-200, a bad body, a network error, or no answer in time is off.
  */
 export async function fetchCodEnabled(fetchImpl: typeof fetch = fetch): Promise<boolean> {
   try {
-    const res = await fetchImpl('/api/public/config');
-    if (!res.ok) return false;
-    return codEnabledFromConfig(await res.json());
+    return await withTimeLimit(READ_LIMIT_MS, async (signal) => {
+      const res = await fetchImpl('/api/public/config', { signal });
+      return res.ok && codEnabledFromConfig(await res.json());
+    });
   } catch {
     return false;
   }

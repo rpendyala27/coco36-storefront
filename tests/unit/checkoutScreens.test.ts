@@ -101,7 +101,7 @@ describe('checkout page wiring', () => {
   it('cash on delivery still creates the order at once, after checking the last online payment', () => {
     const create = submit.indexOf('/api/orders/create');
     expect(submit.slice(0, create)).toContain('if (!(await lastCheckoutClear(last))) return;');
-    expect(submit.slice(create)).toContain("setConfirmedOrder({ orderNumber, total_paise: amount, phase: 'confirmed' });");
+    expect(submit.slice(create)).toContain("setConfirmedOrder({ orderId, orderNumber, total_paise: amount, phase: 'confirmed' });");
   });
 
   it('an online checkout leaves the cart only when the server says confirmed', () => {

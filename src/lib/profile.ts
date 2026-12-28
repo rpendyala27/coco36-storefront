@@ -49,7 +49,12 @@ export async function updateOwnProfile(input: { name: string; phone: string }): 
   const phone = normaliseIndianMobile(input.phone);
   if (!phone) return { ok: false, error: PHONE_INVALID_MESSAGE };
 
-  const auth = await authHeader();
+  let auth: Record<string, string> | null;
+  try {
+    auth = await authHeader();
+  } catch {
+    return { ok: false, error: PROFILE_SAVE_FAILED_MESSAGE };
+  }
   if (!auth) return { ok: false, error: PROFILE_SIGN_IN_MESSAGE };
 
   let res: Response;

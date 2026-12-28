@@ -448,7 +448,7 @@ describe('Trade: what is wrong is said under the field', () => {
     expect(posted()).toHaveLength(1);
     const [alert, ...more] = alerts(tree);
     expect(more).toEqual([]);
-    expect(text(alert)).toBe('Refused by the test.');
+    expect(text(alert)).toBe("We couldn't send this. Please try again in a minute.");
     const cls = String(props(alert).className).split(/\s+/);
     expect(cls).toContain('text-red-300');
     expect(cls.filter((c) => /leaf|green/.test(c))).toEqual([]);
@@ -489,7 +489,7 @@ describe('Partnerships: what is wrong is said under the field', () => {
     expect(posted()).toHaveLength(1);
     const [alert, ...more] = alerts(tree);
     expect(more).toEqual([]);
-    expect(text(alert)).toBe('Refused by the test.');
+    expect(text(alert)).toBe("We couldn't send this. Please try again in a minute.");
     const cls = String(props(alert).className).split(/\s+/);
     expect(cls).toContain('text-red-300');
     expect(cls.filter((c) => /leaf|green/.test(c))).toEqual([]);
@@ -520,7 +520,7 @@ describe('Request a product: what is wrong is said under the field', () => {
   it('a refusal from the server is shown as an alert', async () => {
     const tree = await request({ name: 'Asha Rao', email: 'asha@example.test' });
     expect(posted()).toHaveLength(1);
-    expect(alerts(tree).map(text)).toEqual(['Refused by the test.']);
+    expect(alerts(tree).map(text)).toEqual(["We couldn't send this. Please try again in a minute."]);
   });
 });
 

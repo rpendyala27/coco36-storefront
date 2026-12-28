@@ -32,7 +32,7 @@ export async function fetchInvoicePayments(
 
 /** For the signed-in shopper's current session. */
 export async function loadOwnInvoicePayments(orderId: string): Promise<InvoicePayment[] | null> {
-  const auth = await authHeader();
+  const auth = await authHeader().catch(() => null);
   const token = auth?.Authorization.startsWith('Bearer ') ? auth.Authorization.slice('Bearer '.length) : '';
   return fetchInvoicePayments(orderId, token);
 }

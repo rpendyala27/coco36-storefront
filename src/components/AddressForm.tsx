@@ -3,6 +3,7 @@ import type { AddressInput } from '../lib/addresses';
 import { pinProblem } from '../lib/delivery';
 import { cleanGstin, gstinProblem } from '../lib/gstin';
 import { listedState, STATE_NAMES } from '../lib/stateList';
+import { fetchJson, READ_LIMIT_MS, withTimeLimit } from '../lib/timeLimit';
 import { FormSelect } from './FormControls';
 import { FormField } from './FormField';
 
@@ -73,13 +74,12 @@ export function AddressForm({
   const lookupPincode = async (pin: string) => {
     if (!/^\d{6}$/.test(pin)) { pinReq.current += 1; setPinHint(null); return; }
     const req = ++pinReq.current;
-    const slow = window.setTimeout(() => {
+    const slow = setTimeout(() => {
       if (pinReq.current === req) setPinHint(PIN_LOOKUP_SLOW);
     }, PIN_LOOKUP_SLOW_MS);
     try {
-      const res = await fetch(`https://api.postalpincode.in/pincode/${pin}`);
-      if (!res.ok) throw new Error('lookup failed');
-      const po = (await res.json())?.[0]?.PostOffice?.[0];
+      const res = await withTimeLimit(READ_LIMIT_MS, (signal) => fetchJson(`https://api.postalpincode.in/pincode/${pin}`, { signal }));
+      const po = res.ok ? res.body?.[0]?.PostOffice?.[0] : null;
       if (pinReq.current !== req) return;
       if (po) {
         const state = listedState(po.State);
@@ -96,7 +96,7 @@ export function AddressForm({
     } catch {
       if (pinReq.current === req) setPinHint(PIN_LOOKUP_FAILED);
     } finally {
-      window.clearTimeout(slow);
+      clearTimeout(slow);
     }
   };
 

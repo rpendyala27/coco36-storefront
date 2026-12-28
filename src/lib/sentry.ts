@@ -66,4 +66,13 @@ export function initSentry(): void {
   });
 }
 
+/** A payment that could not start. The status and our own code only: nothing about the shopper, the cart or the token. */
+export function reportCheckoutProblem(problem: 'payment window did not open' | 'checkout/start failed', answer?: { status: number; code?: unknown }): void {
+  const code = typeof answer?.code === 'string' && /^[a-z_]{1,40}$/.test(answer.code) ? answer.code : undefined;
+  Sentry.captureMessage(`Checkout: ${problem}`, {
+    level: 'error',
+    tags: { ...(answer && { checkout_status: answer.status }), ...(code && { checkout_code: code }) },
+  });
+}
+
 export { Sentry };

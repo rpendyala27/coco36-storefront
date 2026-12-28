@@ -4,6 +4,11 @@ import {
   classifyPaymentFailure, outcomeOnDismiss, paymentMessage, pollUntil, PAYMENT_WINDOW_MARGIN_SECONDS,
   type PollOptions, type RazorpayFailure,
 } from './checkout';
+import { reportCheckoutProblem } from './sentry';
+import { PAYMENT_START_FAILED_MESSAGE, shopperError, SIGN_IN_AGAIN_MESSAGE } from './shopperErrors';
+import { ANSWER_LIMIT_MS, fetchJson, withTimeLimit } from './timeLimit';
+
+export { PAYMENT_START_FAILED_MESSAGE, SIGN_IN_AGAIN_MESSAGE };
 
 /**
  * Checkout before payment (coco36-next #178 and #181), online payments only.
@@ -17,17 +22,19 @@ import {
  */
 
 export interface CheckoutLine { variantId: string; qty: number }
+/** With the price the shopper agreed to, when it is known. Never posted. */
+export interface PaidLine extends CheckoutLine { unitPricePaise?: number }
 
 /**
  * A checkout this shopper started, kept in localStorage until it is settled,
  * so a second payment never starts before we know what became of the first.
  * Several can be waiting: a changed cart starts a new one, and the one before
- * it can still be paid. Ids and quantities only.
+ * it can still be paid. Ids, quantities and prices only.
  */
 export interface PendingCheckout {
   checkoutId: string;
   /** What is being paid for: this leaves the cart once the order is confirmed. */
-  lines: CheckoutLine[];
+  lines: PaidLine[];
   /** open: the Razorpay window is up, or the tab died with it up. closed: the shopper came back from it. paid: Razorpay said success. */
   stage: 'open' | 'closed' | 'paid';
   startedAt: number;
@@ -64,11 +71,9 @@ export type StartResult =
   | { ok: true; checkoutId: string; razorpayOrderId: string; amount: number; holdExpiresAt: string }
   | { ok: false; event: PayEvent };
 
-export const SIGN_IN_AGAIN_MESSAGE = 'Your session has expired. Please sign in again to place the order.';
 export const LAST_PAYMENT_UNKNOWN_MESSAGE =
   "We couldn't check your last payment, so we haven't started a new one. Please try again.";
 export const PAY_TIME_OVER_MESSAGE = 'The time to pay ran out. Nothing was charged. Please try again in a minute or two.';
-export const PAYMENT_START_FAILED_MESSAGE = "We couldn't start the payment. Nothing was charged. Please try again.";
 
 /**
  * How long "Razorpay said success" blocks another payment when the order never
@@ -143,20 +148,23 @@ export async function startCheckout(body: {
 }): Promise<StartResult> {
   const refuse = (event: PayEvent): StartResult => ({ ok: false, event });
   try {
-    const auth = await authHeader();
-    if (!auth) return refuse({ type: 'error', message: SIGN_IN_AGAIN_MESSAGE });
-    const res = await fetch(`${API_URL}/api/checkout/start`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...auth },
-      body: JSON.stringify(body),
+    const res = await withTimeLimit(ANSWER_LIMIT_MS, async (signal) => {
+      const auth = await authHeader();
+      return auth && fetchJson(`${API_URL}/api/checkout/start`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...auth },
+        body: JSON.stringify(body),
+        signal,
+      });
     });
-    const d = await res.json();
+    if (!res) return refuse({ type: 'error', message: SIGN_IN_AGAIN_MESSAGE });
+    const d = res.body ?? {};
     if (res.ok && d.checkoutId && d.razorpayOrderId && Number.isInteger(d.amount) && d.holdExpiresAt) {
       return { ok: true, checkoutId: d.checkoutId, razorpayOrderId: d.razorpayOrderId, amount: d.amount, holdExpiresAt: d.holdExpiresAt };
     }
-    if (res.status === 401) return refuse({ type: 'error', message: SIGN_IN_AGAIN_MESSAGE });
     if (d.code === 'ordering_closed') return refuse({ type: 'shop_closed' });
-    const message = !res.ok && d.error ? d.error : PAYMENT_START_FAILED_MESSAGE;
+    if (res.ok || res.status >= 500 || !res.body) reportCheckoutProblem('checkout/start failed', { status: res.status, code: d.code });
+    const message = shopperError(res, PAYMENT_START_FAILED_MESSAGE);
     const lines: RefusedLine[] = (Array.isArray(d.items) ? d.items : []).flatMap((i: { variantId?: string; available?: number; maxQty?: number }) => {
       const qty = d.code === 'max_qty_per_item' ? i.maxQty : i.available;
       return i.variantId && typeof qty === 'number'
@@ -230,7 +238,9 @@ export function afterSettled(last: PendingCheckout, state: SettledState, now: nu
 }
 
 export interface PayDeps {
-  lines: CheckoutLine[];
+  lines: PaidLine[];
+  /** The total those prices add up to. Another total from the server means other prices: they are not kept. */
+  linesTotal?: number;
   /** Every checkout not settled yet, oldest first. */
   load(): PendingCheckout[];
   /** Add or update one. Never undoes "paid": another tab may have said so. */
@@ -317,7 +327,8 @@ export async function payPrepaid(deps: PayDeps): Promise<void> {
   const timeout = checkoutWindowSeconds(c.holdExpiresAt, openedAt + offset);
   if (timeout === null) { d.emit({ type: 'error', message: PAY_TIME_OVER_MESSAGE, retry: 'Pay again' }); return; }
 
-  const pending: PendingCheckout = { checkoutId: c.checkoutId, lines: d.lines, stage: 'open', startedAt: openedAt };
+  const lines = c.amount === d.linesTotal ? d.lines : d.lines.map(({ variantId, qty }) => ({ variantId, qty }));
+  const pending: PendingCheckout = { checkoutId: c.checkoutId, lines, stage: 'open', startedAt: openedAt };
   d.save(pending);
   let paid = false;
   /** Settled by the status reads: anything Razorpay says after that is old news. */
@@ -391,8 +402,7 @@ export async function payPrepaid(deps: PayDeps): Promise<void> {
       ...options, intervalMs: WINDOW_CHECK_MS, timeoutMs: timeout * 1000 + WINDOW_GRACE_MS,
     });
     // The read that ran into the end may be from before the phone slept, so
-    // ask again until there is an answer. An expired token that can't be
-    // renewed offline reads as signed out; a real sign-out aborts the wait.
+    // ask again until there is an answer. A real sign-out aborts the wait.
     if (found === 'pending') {
       found = await pollUntil(async () => {
         const r = await read();

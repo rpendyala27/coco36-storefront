@@ -1,11 +1,10 @@
 import React, { useState } from 'react';
 import { Check, Send } from 'lucide-react';
-import { API_URL } from '../lib/supabase';
-import { SUPPORT_AUTO_REPLY, type EnquirySource } from '../content/enquiryCopy';
+import { SUPPORT_AUTO_REPLY } from '../content/enquiryCopy';
 import { FormField } from './FormField';
 import { EnquiryPrivacyLine } from './EnquiryPrivacyLine';
 import { EnquirySent } from './EnquirySent';
-import { LINE_LIMIT, emailProblem, missing, problems, useFirstInvalidFocus } from '../lib/enquiryForm';
+import { LINE_LIMIT, emailProblem, missing, problems, sendEnquiry, useFirstInvalidFocus } from '../lib/enquiryForm';
 
 /**
  * "Request this product" — shown when a search yields no catalogue match.
@@ -51,23 +50,14 @@ export function RequestProduct({
     if (Object.keys(wrong).length) { focusFirstInvalid(); return; }
     setSending(true);
     try {
-      const res = await fetch(`${API_URL}/api/enquiry`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          source: 'product_request' satisfies EnquirySource,
-          name: name.trim(),
-          email: email.trim(),
-          message: `Product request via storefront search: "${query}". Customer would like us to stock / notify them about this.`,
-        }),
+      const problem = await sendEnquiry({
+        source: 'product_request',
+        name: name.trim(),
+        email: email.trim(),
+        message: `Product request via storefront search: "${query}". Customer would like us to stock / notify them about this.`,
       });
-      if (!res.ok) {
-        const p = await res.json().catch(() => ({}));
-        throw new Error(p.error ?? 'Could not send your request.');
-      }
-      setSent(true);
-    } catch (err: any) {
-      setError(err?.message ?? 'Something went wrong. Please try again.');
+      setError(problem);
+      setSent(problem === null);
     } finally {
       setSending(false);
     }
