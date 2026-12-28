@@ -583,7 +583,9 @@ export const Shop = () => {
             )}
 
             {/* Listing */}
-            <div className={noControls ? 'lg:col-span-12' : 'lg:col-span-9'}>
+            {/* Keyed apart: the lone card is a new block across the page, not the
+                listing's nine columns sliding left under the reader. */}
+            <div key={noControls ? 'alone' : 'listing'} className={noControls ? 'lg:col-span-12' : 'lg:col-span-9'}>
               {!noControls && (
                 <>
                   {/* Filters and Sort. Their row is there while the list loads, so the cards do not move. */}
