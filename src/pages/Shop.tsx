@@ -393,8 +393,10 @@ export const Shop = () => {
     : listingIntro(activeCategory, inCategory.length);
   const editorial = categorySlug ? categoryPage(categorySlug) : undefined;
   const introParas = categorySlug ? (editorial?.intro ?? [shortIntro]) : [];
-  const relatedGuides = activeCategory
-    ? GUIDE_LINKS.filter((g) => g.shopCategorySlug === activeCategory.slug || g.match.categorySlugs.includes(activeCategory.slug))
+  // By the address, not the category: the line is there before the categories
+  // are in, so the search box below it does not move when they land.
+  const relatedGuides = categorySlug
+    ? GUIDE_LINKS.filter((g) => g.shopCategorySlug === categorySlug || g.match.categorySlugs.includes(categorySlug))
     : [];
 
   if (categoryAlias) return <Navigate to={categoryAlias} replace />;
@@ -505,7 +507,7 @@ export const Shop = () => {
           {/* Sub-categories: a line of their own, only in a category that has some. */}
           {!noControls && drillChildren.length > 0 && (
             <nav aria-label="Sub-categories" className="mb-2">
-              <ul className="flex gap-x-6 overflow-x-auto no-scrollbar">
+              <ul className="flex gap-x-6 overflow-x-auto overscroll-x-contain no-scrollbar">
                 {drillChildren.map((ch) => (
                   <li key={ch.id} className="shrink-0">
                     <Link to={hrefFor(ch.id)} className="inline-flex h-11 items-center text-sm font-medium text-brand-forest underline decoration-brand-forest/30 underline-offset-4 hover:decoration-brand-forest focus-visible:!outline-offset-[-2px]">
@@ -585,7 +587,7 @@ export const Shop = () => {
                 <>
                   {/* Filters and Sort. Their row is there while the list loads, so the cards do not move. */}
                   <div className={`flex items-center justify-between gap-3 ${gridLoading ? 'invisible' : ''}`}>
-                    <button type="button" onClick={() => setFiltersOpen(true)} className="lg:hidden inline-flex h-11 items-center gap-2 rounded-full border border-brand-ink/50 px-4 text-sm font-medium text-brand-forest">
+                    <button type="button" onClick={() => setFiltersOpen(true)} className="lg:hidden inline-flex h-11 items-center gap-2 rounded-full border border-brand-ink/50 px-4 text-sm font-medium text-brand-forest touch-manipulation active:bg-brand-band">
                       <Filter size={14} aria-hidden="true" /> Filters{panelCount > 0 && ` (${panelCount})`}
                     </button>
                     <label className="ml-auto flex items-center gap-2.5 text-sm font-medium text-brand-forest">
@@ -619,7 +621,8 @@ export const Shop = () => {
               ) : gridFailed ? (
                 <LoadFailed onRetry={retryFailed} />
               ) : shopEmpty ? (
-                <ShopNotOpen />
+                // Half a screen high, so what follows it stays below the fold as it was under the grey cards.
+                <ShopNotOpen className="flex min-h-[50svh] flex-col justify-center py-20 bg-brand-surface" />
               ) : emptyCategory ? (
                 <div className="py-20 px-6 text-center border border-dashed border-brand-line rounded-xl bg-brand-surface">
                   <p className="font-display italic text-2xl text-brand-leaf mb-6">Nothing from {activeCategory!.name} right now</p>

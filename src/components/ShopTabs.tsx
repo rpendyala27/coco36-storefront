@@ -30,7 +30,7 @@ export function ShopTabRow({ selected, children }: { selected: string; children?
   return (
     <div className="sticky top-20 z-30 border-b border-brand-line bg-brand-paper [@media(max-height:499px)]:static">
       <nav aria-label="Shop by category" className="max-w-7xl mx-auto px-3 md:px-11 lg:px-19">
-        <ul ref={row} className="relative flex h-11 overflow-x-auto no-scrollbar">{children}</ul>
+        <ul ref={row} className="relative flex h-11 overflow-x-auto overscroll-x-contain no-scrollbar">{children}</ul>
       </nav>
     </div>
   );
@@ -56,12 +56,12 @@ export const ShopTab: FC<{
         aria-label={remove ? `Remove ${children}` : undefined}
         aria-current={selected && !removable ? 'page' : undefined}
         data-selected={selected ? '' : undefined}
-        className="group flex h-11 items-center px-1 focus-visible:!outline-offset-[-2px]"
+        className="group flex h-11 items-center px-1 touch-manipulation focus-visible:!outline-offset-[-2px]"
       >
         <span className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-3.5 text-sm font-semibold whitespace-nowrap transition-colors ${
           selected
             ? 'border-brand-forest bg-brand-forest text-white'
-            : 'border-brand-line bg-brand-surface text-brand-forest group-hover:border-brand-forest'
+            : 'border-brand-line bg-brand-surface text-brand-forest group-hover:border-brand-forest group-active:bg-brand-band'
         }`}>
           {children}
           {remove && <X size={14} strokeWidth={2.5} aria-hidden="true" />}
