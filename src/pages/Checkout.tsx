@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Lock, Truck, Check, ArrowLeft, IndianRupee, Wallet, RotateCcw, MapPin } from 'lucide-react';
+import { Lock, Truck, Check, ArrowLeft, IndianRupee, Wallet, MapPin } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { AuthPending, useAuth } from '../context/AuthContext';
 import { formatMoney } from '../lib/currency';
@@ -9,7 +9,7 @@ import { authHeader } from '../lib/apiAuth';
 import { newIdempotencyKey } from '../lib/checkout';
 import { refreshStoreConfig, useStoreConfig, ORDERING_CLOSED_MESSAGE } from '../lib/storeConfig';
 import { reportIssuesLabel } from '../content/policyLabels';
-import { availableFor, lineNote, sellableQty, soldOutItems } from '../lib/stock';
+import { sellableQty, soldOutItems } from '../lib/stock';
 import { trackBeginCheckout, trackPurchase } from '../lib/analytics';
 import { listAddresses, addAddress, replaceAddress, withSavedAddress, ADDRESS_REMOVE_FAILED_MESSAGE, ADDRESS_SAVE_FAILED_MESSAGE, type BookAddress, type AddressInput } from '../lib/addresses';
 import { AddressForm } from '../components/AddressForm';
@@ -48,7 +48,8 @@ import {
 } from '../lib/userStorage';
 import { useCheckoutResume } from './useCheckoutResume';
 import { usePrepaidCheckout } from './usePrepaidCheckout';
-import { AddNewCard, AddressPickCard, PaymentOption } from './checkoutFields';
+import { AddNewCard, AddressPickCard, LoadingCards, PaymentOption } from './checkoutFields';
+import { refusalTarget } from './checkoutFocus';
 
 
 declare global {
@@ -60,12 +61,14 @@ declare global {
 type PaymentMethod = 'prepaid' | 'cod';
 /** The part of the page a refusal is about. */
 type CheckoutPart = 'name' | 'phone' | 'cart' | 'shipping' | 'delivery' | 'billing';
+/** The parts whose message shows at the part itself. Any other refusal shows above Pay. */
+const FORM_PARTS: readonly (CheckoutPart | undefined)[] = ['name', 'phone', 'shipping', 'billing'];
 
 /** The cash re-check goes on with the settings it has after this long. */
 const SETTINGS_LIMIT_MS = 8_000;
 
 export const Checkout = () => {
-  const { items, clear, changeItems, subtotal, stock, setMaxQty, refreshStock, removedLines, dismissRemovedLines } = useCart();
+  const { items, clear, changeItems, subtotal, stock, maxQty, setMaxQty, refreshStock, removedLines, dismissRemovedLines } = useCart();
   const { user, profile, loading: authLoading } = useAuth();
   const navigate = useNavigate();
   const cfg = useStoreConfig();
@@ -134,7 +137,31 @@ export const Checkout = () => {
   const [submitting, setSubmitting] = useState(false);
   const [problem, setProblem] = useState<{ message: string; part?: CheckoutPart } | null>(null);
   const error = problem?.message ?? null;
-  const setError = (message: string | null, part?: CheckoutPart) => setProblem(message ? { message, part } : null);
+  /** Refusals about a part of the form so far. Each one moves focus to that part, also a second for the same mistake. */
+  const [refusals, setRefusals] = useState(0);
+  const setError = (message: string | null, part?: CheckoutPart) => {
+    setProblem(message ? { message, part } : null);
+    if (message && FORM_PARTS.includes(part)) setRefusals((n) => n + 1);
+  };
+  /** A message goes when its cause does: typing in the field, choosing or saving an address. */
+  const clearProblem = (...parts: CheckoutPart[]) => setProblem((p) => (p?.part && parts.includes(p.part) ? null : p));
+  const partError = (part: CheckoutPart) => (problem?.part === part ? problem.message : null);
+  const payError = problem && !FORM_PARTS.includes(problem.part) ? problem.message : null;
+  const contactArea = useRef<HTMLElement>(null);
+  const shippingArea = useRef<HTMLDivElement>(null);
+  const shippingHeading = useRef<HTMLHeadingElement>(null);
+  const billingSame = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (!refusals) return;
+    const target = refusalTarget(problem?.part, {
+      contact: contactArea.current, shipping: shippingArea.current, shippingHeading: shippingHeading.current, billingSame: billingSame.current,
+    });
+    if (!target) return;
+    target.focus({ preventScroll: true });
+    // The middle of the screen: never under the fixed header.
+    target.scrollIntoView({ block: 'center' });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per refusal, not when its message goes
+  }, [refusals]);
   /** What the pay button says after a payment that didn't complete. */
   const [retryLabel, setRetryLabel] = useState<'Pay again' | 'Try again'>();
   /** Lines the shopper must agree to change before they can pay. */
@@ -378,8 +405,9 @@ export const Checkout = () => {
   // Same summary as the drawer and /cart (F17): sellable units only; no
   // shipping or threshold line when nothing is sellable (F19).
   const summary = useMemo(
-    () => summarizeCart(items, stock, cfg, { codFeePaise: paymentMethod === 'cod' ? cfg.codSurchargePaise : 0 }),
-    [items, stock, paymentMethod, cfg],
+    // maxQty only adds "You can order at most N" to a line: it changes no total.
+    () => summarizeCart(items, stock, cfg, { codFeePaise: paymentMethod === 'cod' ? cfg.codSurchargePaise : 0, maxQty }),
+    [items, stock, paymentMethod, cfg, maxQty],
   );
   const totals = {
     subtotal_paise: summary.subtotal,
@@ -421,6 +449,7 @@ export const Checkout = () => {
     if (!created) return;
     setShipId(created.id);
     setAddingShip(false);
+    clearProblem('shipping');
   };
 
   const addBillAddress = async (input: AddressInput) => {
@@ -428,6 +457,7 @@ export const Checkout = () => {
     if (!created) return;
     setBillId(created.id);
     setAddingBill(false);
+    clearProblem('billing');
   };
 
   /** Whatever pointed at the old row, shipping or billing, points at the new one. */
@@ -439,6 +469,7 @@ export const Checkout = () => {
     setShipId(moved);
     setBillId(moved);
     setEditing(null);
+    clearProblem('shipping', 'billing');
   };
 
   // ── Online payment (no order until it succeeds) ─────────────────────────────
@@ -918,6 +949,7 @@ export const Checkout = () => {
     return (
       <PaymentResult
         phase={confirmedOrder.phase}
+        orderId={confirmedOrder.orderId}
         orderNumber={confirmedOrder.orderNumber}
         totalPaise={confirmedOrder.total_paise}
         cancelReason={confirmedOrder.cancelReason}
@@ -968,34 +1000,43 @@ export const Checkout = () => {
   );
 
   // ── Checkout form ───────────────────────────────────────────────────────────
+  /** The address list has not answered and none is on screen: nothing to choose from yet, and no form. */
+  const bookPending = book === 'loading' && addresses.length === 0;
+  /** Why Pay is off, right above it. Not a second time when a tap already put that sentence there. */
+  const payReason = deliveryBlock && deliveryBlock !== payError ? deliveryBlock : null;
   return (
     <div className="min-h-screen pt-28 pb-20 px-6 md:px-10 lg:px-16 bg-brand-paper">
       <div className="max-w-7xl mx-auto">
         <Link
-          to="/shop"
-          className="inline-flex items-center gap-2 text-[10px] uppercase tracking-widest font-bold text-brand-muted hover:text-brand-ink transition-colors mb-8 group"
+          to="/cart"
+          className="inline-flex min-h-11 items-center gap-2 text-xs uppercase tracking-widest font-bold text-brand-muted hover:text-brand-ink transition-colors mb-4 group"
         >
-          <ArrowLeft size={14} className="group-hover:-translate-x-1 transition-transform" />
-          Continue Shopping
+          <ArrowLeft size={14} aria-hidden className="group-hover:-translate-x-1 transition-transform" />
+          Back to cart
         </Link>
 
         <header className="mb-8 border-b border-brand-line pb-8">
           <span className="eyebrow text-brand-leaf mb-3 block">Secure Checkout</span>
           <h1 className="text-5xl md:text-6xl">Place your order.</h1>
           {/* Endowed progress — the cart step is already done, so this feels almost finished */}
-          <div className="flex items-center gap-3 mt-6 max-w-md">
-            {['Cart', 'Details', 'Payment'].map((s, i) => (
-              <React.Fragment key={s}>
-                <div className="flex items-center gap-2">
-                  <span className={`size-6 rounded-full flex items-center justify-center text-[11px] font-bold ${i === 0 ? 'bg-brand-leaf text-white' : i === 1 ? 'bg-brand-forest text-white' : 'bg-brand-band text-brand-muted'}`}>
-                    {i === 0 ? <Check size={12} strokeWidth={3} /> : i + 1}
-                  </span>
-                  <span className={`text-[12px] font-medium ${i < 2 ? 'text-brand-forest' : 'text-brand-muted'}`}>{s}</span>
-                </div>
-                {i < 2 && <div className={`flex-1 h-px ${i === 0 ? 'bg-brand-forest' : 'bg-brand-line'}`} />}
-              </React.Fragment>
-            ))}
-          </div>
+          <ol aria-label="Checkout steps" className="flex items-center gap-3 mt-6 max-w-md">
+            <li className="flex items-center gap-2">
+              <span className="size-6 rounded-full bg-brand-leaf text-white flex items-center justify-center">
+                <Check size={12} strokeWidth={3} aria-hidden />
+              </span>
+              <span className="text-xs font-medium text-brand-forest">Cart<span className="sr-only"> (done)</span></span>
+            </li>
+            <li aria-current="step" className="flex flex-1 items-center gap-2 before:h-px before:flex-1 before:mr-1 before:bg-brand-forest before:content-['']">
+              <span className="size-6 rounded-full bg-brand-forest flex items-center justify-center">
+                <span className="size-2 rounded-full bg-white" />
+              </span>
+              <span className="text-xs font-bold text-brand-forest">Details</span>
+            </li>
+            <li className="flex flex-1 items-center gap-2 before:h-px before:flex-1 before:mr-1 before:bg-brand-line before:content-['']">
+              <span className="size-6 rounded-full border border-brand-muted" />
+              <span className="text-xs font-medium text-brand-muted">Payment</span>
+            </li>
+          </ol>
         </header>
 
         {resume.notice ? (
@@ -1011,7 +1052,7 @@ export const Checkout = () => {
           {/* Forms */}
           <div className="lg:col-span-7 space-y-12">
             {/* Contact */}
-            <section>
+            <section ref={contactArea}>
               <h2 className="text-2xl mb-2 flex items-center gap-3">
                 <span className="w-7 h-7 rounded-full bg-brand-forest text-white text-xs flex items-center justify-center font-sans not-italic">1</span>
                 Contact
@@ -1020,95 +1061,114 @@ export const Checkout = () => {
                 Signed in as <span className="font-medium text-brand-forest">{accountEmail}</span>.
               </p>
               <div className="grid grid-cols-1 gap-5 mt-4">
-                <FormField label="Full Name" name="name" value={form.name} onChange={(v) => setForm({ ...form, name: v })} required autoComplete="name" />
+                <FormField label="Full Name" name="name" value={form.name} onChange={(v) => { setForm({ ...form, name: v }); clearProblem('name'); }} required autoComplete="name" error={partError('name')} />
                 <FormField label="Email" name="email" type="email" value={accountEmail} onChange={() => {}} required readOnly autoComplete="email" />
-                <FormField label="Phone" name="phone" type="tel" prefix="+91" inputMode="numeric" value={mobileDigits(form.phone)} onChange={(v) => setForm({ ...form, phone: mobileFieldEdit(v, mobileDigits(form.phone)) })} required autoComplete="tel" />
+                <FormField label="Phone" name="phone" type="tel" prefix="+91" inputMode="numeric" value={mobileDigits(form.phone)} onChange={(v) => { setForm({ ...form, phone: mobileFieldEdit(v, mobileDigits(form.phone)) }); clearProblem('phone'); }} required autoComplete="tel" error={partError('phone')} />
               </div>
             </section>
 
             {/* Shipping */}
             <section>
-              <h2 className="text-2xl mb-6 flex items-center gap-3">
+              <h2 ref={shippingHeading} tabIndex={-1} className="text-2xl mb-6 flex items-center gap-3">
                 <span className="w-7 h-7 rounded-full bg-brand-forest text-white text-xs flex items-center justify-center font-sans not-italic">2</span>
-                <Truck size={18} strokeWidth={1.5} className="text-brand-muted" />
-                Shipping Address
+                <Truck size={18} strokeWidth={1.5} aria-hidden className="text-brand-muted" />
+                <span id="checkout-shipping-heading">Shipping Address</span>
               </h2>
 
-              {book === 'failed' && (
-                <div className="mb-3">
-                  <LoadFailed onRetry={() => { setBook('loading'); setBookAttempt((n) => n + 1); }} />
-                </div>
-              )}
-              {book === 'loading' && <p className="mb-3 text-sm text-brand-muted">Loading…</p>}
+              <div ref={shippingArea}>
+                {book === 'failed' && (
+                  <div className="mb-3">
+                    <LoadFailed onRetry={() => { setBook('loading'); setBookAttempt((n) => n + 1); }} />
+                  </div>
+                )}
+                {book === 'loading' && <p role="status" className="mb-3 text-sm text-brand-muted">Loading addresses…</p>}
+                {bookPending && <LoadingCards />}
 
-              {!noAddresses && !addingShip && editing?.from !== 'ship' && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
-                  {addresses.map((a) => (
-                    <AddressPickCard key={a.id} a={a} selected={selectedShipId === a.id} onSelect={() => setShipId(a.id)} {...cardEdit(a, 'ship')} />
-                  ))}
-                  <AddNewCard onClick={() => setAddingShip(true)} />
-                </div>
-              )}
+                {!bookPending && !noAddresses && !addingShip && editing?.from !== 'ship' && (
+                  <fieldset aria-labelledby="checkout-shipping-heading" className="min-w-0 mb-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      {addresses.map((a) => (
+                        <AddressPickCard key={a.id} name="checkout-shipping" a={a} selected={selectedShipId === a.id} onSelect={() => { setShipId(a.id); clearProblem('shipping'); }} {...cardEdit(a, 'ship')} />
+                      ))}
+                      <AddNewCard onClick={() => setAddingShip(true)} />
+                    </div>
+                  </fieldset>
+                )}
 
-              {editing?.from === 'ship' && editForm}
+                {editing?.from === 'ship' && editForm}
 
-              {shipAddr && !addingShip && editing?.from !== 'ship' && (
-                <div className="mb-3 text-sm" data-testid="checkout-delivery">
-                  {!answered && <p role="status" className="text-brand-muted">Checking delivery…</p>}
-                  {delivery && <DeliveryAnswer pin={shipAddr.pincode} result={delivery} />}
-                  {deliveryError && <p className="text-brand-muted">{deliveryError}</p>}
-                  {delivery?.deliverable && paymentMethod === 'cod' && !delivery.codAllowed && (
-                    <p role="alert" className="mt-1 text-red-700">Cash on delivery isn&apos;t available for this PIN code. Please pay online.</p>
-                  )}
-                </div>
-              )}
+                {shipAddr && !addingShip && editing?.from !== 'ship' && (
+                  <div className="mb-3 text-sm" data-testid="checkout-delivery">
+                    {!answered && <p role="status" className="mt-2 text-brand-muted">Checking delivery…</p>}
+                    {/* The total already says shipping is free: no fee here that could disagree with it. */}
+                    {delivery && <DeliveryAnswer pin={shipAddr.pincode} result={delivery} noFee={totals.shipping_paise === 0} />}
+                    {deliveryError && <p className="mt-2 text-brand-muted">{deliveryError}</p>}
+                    {delivery?.deliverable && paymentMethod === 'cod' && !delivery.codAllowed && (
+                      <p role="alert" className="mt-1 text-red-700">Cash on delivery isn&apos;t available for this PIN code. Please pay online.</p>
+                    )}
+                  </div>
+                )}
 
-              {(addingShip || noAddresses) && (
-                <div className="border border-brand-line rounded-xl p-5 bg-brand-surface">
-                  <h3 className="text-sm font-bold mb-4">{noAddresses ? 'Add a shipping address' : 'New address'}</h3>
-                  <AddressForm
-                    defaultName={defaultName}
-                    busy={busyAddr}
-                    submitLabel="Save & use this address"
-                    showDefaultToggle={!noAddresses}
-                    onSubmit={addShipAddress}
-                    onCancel={!noAddresses ? () => { setAddingShip(false); setAddressError(null); } : undefined}
-                  />
-                  <AddressSaveAlert message={addressError} />
-                </div>
-              )}
+                {(addingShip || noAddresses) && (
+                  <div className="border border-brand-line rounded-xl p-5 bg-brand-surface">
+                    <h3 className="text-sm font-bold mb-4">{noAddresses ? 'Add a shipping address' : 'New address'}</h3>
+                    <AddressForm
+                      defaultName={defaultName}
+                      busy={busyAddr}
+                      submitLabel="Save & use this address"
+                      showDefaultToggle={!noAddresses}
+                      onSubmit={addShipAddress}
+                      onCancel={!noAddresses ? () => { setAddingShip(false); setAddressError(null); } : undefined}
+                    />
+                    <AddressSaveAlert message={addressError} />
+                  </div>
+                )}
+
+                {partError('shipping') && (
+                  <p role="alert" data-part="shipping" className="mt-3 text-sm font-medium text-red-700">{partError('shipping')}</p>
+                )}
+              </div>
 
               {/* Billing */}
               <div className="mt-8 pt-6 border-t border-brand-line">
-                <h3 className="text-sm font-bold mb-3 flex items-center gap-2">
-                  <MapPin size={14} className="text-brand-muted" /> Billing Address
+                <h3 className="text-sm font-bold mb-1 flex items-center gap-2">
+                  <MapPin size={14} aria-hidden className="text-brand-muted" />
+                  <span id="checkout-billing-heading">Billing Address</span>
                 </h3>
-                <label className="flex items-center gap-2 text-sm text-brand-ink cursor-pointer select-none mb-3">
+                <label className="flex min-h-11 items-center gap-2 text-sm text-brand-ink cursor-pointer select-none mb-1">
                   <input
+                    ref={billingSame}
                     type="checkbox"
                     checked={billSameAsShip}
                     onChange={(e) => {
                       setBillSame(e.target.checked);
+                      clearProblem('billing');
                       // The billing form goes with its list.
                       if (e.target.checked && editing?.from === 'bill') setEditing(null);
                       if (!e.target.checked && !selectedBillId) {
                         setBillId(addresses.find((a) => a.is_default)?.id ?? selectedShipId);
                       }
                     }}
+                    aria-describedby={partError('billing') ? 'checkout-billing-error' : undefined}
                     className="accent-brand-leaf size-4"
                   />
                   Same as shipping address
                 </label>
+                {partError('billing') && (
+                  <p id="checkout-billing-error" role="alert" data-part="billing" className="mb-3 text-sm font-medium text-red-700">{partError('billing')}</p>
+                )}
 
                 {!billSameAsShip && (
                   <>
-                    {!noAddresses && !addingBill && editing?.from !== 'bill' && (
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
-                        {addresses.map((a) => (
-                          <AddressPickCard key={a.id} a={a} selected={selectedBillId === a.id} onSelect={() => setBillId(a.id)} showGstin {...cardEdit(a, 'bill')} />
-                        ))}
-                        <AddNewCard onClick={() => setAddingBill(true)} />
-                      </div>
+                    {!bookPending && !noAddresses && !addingBill && editing?.from !== 'bill' && (
+                      <fieldset aria-labelledby="checkout-billing-heading" className="min-w-0 mb-3">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          {addresses.map((a) => (
+                            <AddressPickCard key={a.id} name="checkout-billing" a={a} selected={selectedBillId === a.id} onSelect={() => { setBillId(a.id); clearProblem('billing'); }} showGstin {...cardEdit(a, 'bill')} />
+                          ))}
+                          <AddNewCard onClick={() => setAddingBill(true)} />
+                        </div>
+                      </fieldset>
                     )}
                     {editing?.from === 'bill' && editForm}
                     {(addingBill || noAddresses) && (
@@ -1127,7 +1187,7 @@ export const Checkout = () => {
                     )}
                   </>
                 )}
-                <p className="text-[11px] text-brand-muted mt-2">
+                <p className="text-xs text-brand-muted mt-2">
                   For a GST invoice, add the GSTIN on your billing address.
                 </p>
               </div>
@@ -1136,12 +1196,13 @@ export const Checkout = () => {
             {/* Payment */}
             <section>
               <h2 className="text-2xl mb-6 flex items-center gap-3">
-                <span className="w-7 h-7 rounded-full bg-brand-ink text-brand-paper text-xs flex items-center justify-center font-sans not-italic">3</span>
-                <Wallet size={18} strokeWidth={1.5} className="text-brand-muted" />
-                Payment Method
+                <span className="w-7 h-7 rounded-full bg-brand-forest text-white text-xs flex items-center justify-center font-sans not-italic">3</span>
+                <Wallet size={18} strokeWidth={1.5} aria-hidden className="text-brand-muted" />
+                <span id="checkout-payment-heading">Payment Method</span>
               </h2>
-              <div className="space-y-3">
+              <fieldset aria-labelledby="checkout-payment-heading" className="min-w-0 space-y-3">
                 <PaymentOption
+                  name="checkout-payment"
                   selected={paymentMethod === 'prepaid'}
                   onSelect={() => setForm({ ...form, paymentMethod: 'prepaid' })}
                   title="Online — UPI, Cards, Netbanking, Wallets"
@@ -1151,6 +1212,7 @@ export const Checkout = () => {
                 />
                 {codShown && (
                   <PaymentOption
+                    name="checkout-payment"
                     selected={paymentMethod === 'cod'}
                     onSelect={() => setForm({ ...form, paymentMethod: 'cod' })}
                     title="Cash on Delivery"
@@ -1159,38 +1221,39 @@ export const Checkout = () => {
                     testId="payment-cod"
                   />
                 )}
-                <p className="flex items-center gap-2 text-xs text-brand-muted pt-2">
-                  <Lock size={12} className="shrink-0" /> Payments are processed by Razorpay over an encrypted connection.
-                </p>
-              </div>
+              </fieldset>
+              <p className="flex items-center gap-2 text-xs text-brand-muted pt-5">
+                <Lock size={12} aria-hidden className="shrink-0" /> Payments are processed by Razorpay over an encrypted connection.
+              </p>
             </section>
           </div>
 
           {/* Order summary */}
           <aside className="lg:col-span-5">
-            <div className="lg:sticky lg:top-28 border border-brand-ink/10 bg-brand-surface p-8 space-y-6 rounded-2xl">
+            {/* It stays in view beside the form only while it is short: a long list would hold Pay below the screen. */}
+            <div className={`${summary.lines.length <= 3 ? 'lg:sticky lg:top-28 ' : ''}border border-brand-ink/10 bg-brand-surface p-5 sm:p-8 space-y-6 rounded-2xl`}>
               <h2 className="text-2xl border-b border-brand-ink/10 pb-4">Order Summary</h2>
 
-              <ul className="space-y-4 max-h-80 overflow-y-auto">
-                {items.map((item) => (
+              <ul className="space-y-4">
+                {summary.lines.map(({ item, note, soldOut: lineSoldOut }) => (
                   <li key={`${item.productId}-${item.sizeId}`} className="flex gap-4">
-                    <div className="relative w-16 h-20 shrink-0 bg-brand-paper overflow-hidden">
-                      <img src={imageUrl(item.image, 160)} alt={item.name} className="w-full h-full object-cover" />
-                      <span className="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-brand-ink text-brand-paper text-[10px] font-bold flex items-center justify-center">
+                    {/* The badge stands outside the box that clips the photo. */}
+                    <div className="relative shrink-0">
+                      <div className="w-16 h-20 bg-brand-paper overflow-hidden">
+                        <img src={imageUrl(item.image, 160)} alt="" className="w-full h-full object-cover" />
+                      </div>
+                      <span className="absolute -top-2 -right-2 min-w-6 h-6 px-1 rounded-full bg-brand-ink text-brand-paper text-xs font-bold flex items-center justify-center">
                         {item.quantity}
                       </span>
                     </div>
                     <div className="flex-1 min-w-0">
                       <p className="font-display italic text-base leading-tight">{item.name}</p>
-                      <p className="text-[10px] uppercase tracking-widest text-brand-muted font-bold">{item.sizeLabel}</p>
-                      {(() => {
-                        const note = lineNote(item, stock);
-                        return note ? (
-                          <p className={`text-[11px] font-bold mt-1 ${note === 'Sold out' ? 'text-red-600' : 'text-amber-700'}`}>{note}</p>
-                        ) : null;
-                      })()}
+                      <p className="text-xs uppercase tracking-wide text-brand-muted font-bold">{item.sizeLabel}</p>
+                      {note ? (
+                        <p className={`text-xs font-bold mt-1 ${note === 'Sold out' ? 'text-red-700' : 'text-amber-700'}`}>{note}</p>
+                      ) : null}
                     </div>
-                    <span className={`font-bold text-base shrink-0 ${availableFor(stock, item.sizeId) === 0 ? 'text-brand-muted line-through' : 'text-brand-ink'}`}>
+                    <span className={`font-bold text-base shrink-0 ${lineSoldOut ? 'text-brand-muted line-through' : 'text-brand-ink'}`}>
                       {formatMoney(item.unitPriceInPaise * item.quantity)}
                     </span>
                   </li>
@@ -1207,7 +1270,7 @@ export const Checkout = () => {
                     <span className="text-brand-muted">Shipping</span>
                     <span className="font-semibold">
                       {totals.shipping_paise === 0
-                        ? <span className="text-brand-leaf text-[10px] uppercase tracking-widest font-bold">Free</span>
+                        ? <span className="text-brand-leaf text-xs uppercase tracking-widest font-bold">Free</span>
                         : formatMoney(totals.shipping_paise)}
                     </span>
                   </div>
@@ -1219,13 +1282,13 @@ export const Checkout = () => {
                   </div>
                 )}
                 <div className="flex justify-between pt-3 border-t border-brand-line items-baseline">
-                  <span className="text-[11px] uppercase tracking-widest font-bold">Total · incl. taxes</span>
+                  <span className="text-xs uppercase tracking-widest font-bold">Total · incl. taxes</span>
                   <span className="font-display font-bold text-3xl text-brand-forest">{formatMoney(totals.total_paise)}</span>
                 </div>
               </div>
 
               {summary.freeShipping && summary.freeShipping.remaining > 0 && (
-                <p className="text-[12px] text-brand-muted text-center bg-brand-paper py-3 border border-brand-line rounded">
+                <p className="text-xs text-brand-muted text-center bg-brand-paper py-3 border border-brand-line rounded">
                   Add <span className="text-brand-forest font-bold">{formatMoney(summary.freeShipping.remaining)}</span> more for free shipping
                 </p>
               )}
@@ -1234,37 +1297,48 @@ export const Checkout = () => {
               <PriceChangeNotice items={items} />
 
               {legacyItemCount > 0 && !error && (
-                <div className="text-[11px] font-bold text-amber-700 bg-amber-50 border border-amber-200 px-4 py-3 normal-case tracking-normal leading-snug">
-                  <p className="uppercase tracking-widest mb-1">{legacyItemCount} item{legacyItemCount === 1 ? '' : 's'} need attention</p>
-                  <p className="text-amber-700 font-normal">Some items were added before our latest catalogue update and can't be checked out as-is. Open the cart drawer, remove them, and re-add from the shop to continue.</p>
+                <div className="text-sm text-amber-700 bg-amber-50 border border-amber-200 px-4 py-3 leading-snug">
+                  <p className="font-bold mb-1">{legacyItemCount === 1 ? '1 item needs attention' : `${legacyItemCount} items need attention`}</p>
+                  <p>We changed our catalogue after you added them. Remove them from your cart, then add them again from the shop.</p>
                 </div>
               )}
 
-              {error && (
-                <div role="alert" data-part={problem?.part} className="text-[11px] font-bold text-red-600 bg-red-50 border border-red-200 px-4 py-3 normal-case tracking-normal leading-snug">
-                  {error}
+              {payError && (
+                <div role="alert" data-part={problem?.part} className="text-sm font-bold text-red-700 bg-red-50 border border-red-200 px-4 py-3 leading-snug">
+                  {payError}
                 </div>
               )}
 
-              <button
-                type="button"
-                onClick={() => handleSubmit()}
-                // aria-disabled while submitting: a disabled button loses the focus the pop-up gives back. submitLock stops a second tap.
-                aria-disabled={submitting}
-                // Also while an address is being saved: the order would go to the one it replaces.
-                disabled={Boolean(deliveryBlock) || busyAddr}
-                className="btn-primary w-full !py-5 disabled:opacity-50 aria-disabled:opacity-50"
-              >
-                <Lock size={14} /> {submitting ? 'Processing…' : `${paymentMethod === 'cod' ? 'Place order' : retryLabel ?? 'Pay'} — ${formatMoney(totals.total_paise)}`}
-              </button>
-
-              {/* Trust cluster — reduces amygdala-driven suspicion at the decision point */}
-              <div className="flex items-center justify-center gap-4 text-[10px] uppercase tracking-wide text-brand-muted font-medium">
-                <span className="inline-flex items-center gap-1"><Lock size={11} /> Secure</span>
-                <span className="inline-flex items-center gap-1"><RotateCcw size={11} /> {reportIssuesLabel(cfg)}</span>
+              <div>
+                {/* Always on the page, so a screen reader hears the reason when it arrives. */}
+                <p
+                  id="checkout-pay-reason"
+                  role="status"
+                  className={payReason ? 'mb-3 text-sm font-bold text-red-700 bg-red-50 border border-red-200 px-4 py-3 leading-snug' : 'sr-only'}
+                >
+                  {payReason}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => handleSubmit()}
+                  // aria-disabled while submitting: a disabled button loses the focus the pop-up gives back. submitLock stops a second tap.
+                  aria-disabled={submitting}
+                  aria-describedby={payReason ? 'checkout-pay-reason' : undefined}
+                  // Also while an address is being saved: the order would go to the one it replaces.
+                  disabled={Boolean(deliveryBlock) || busyAddr}
+                  className="btn-primary w-full !py-5 disabled:opacity-50 aria-disabled:opacity-50"
+                >
+                  <Lock size={14} aria-hidden /> {submitting ? 'Processing…' : `${paymentMethod === 'cod' ? 'Place order' : retryLabel ?? 'Pay'} — ${formatMoney(totals.total_paise)}`}
+                </button>
               </div>
 
-              <p className="text-[11px] text-brand-muted text-center opacity-70">
+              {/* Trust cluster — reduces amygdala-driven suspicion at the decision point */}
+              <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs uppercase tracking-wide text-brand-muted font-medium">
+                <span className="inline-flex items-center gap-1"><Lock size={11} aria-hidden /> Secure</span>
+                <span>{reportIssuesLabel(cfg)}</span>
+              </div>
+
+              <p className="text-xs text-brand-muted text-center">
                 By placing this order you agree to our{' '}
                 <Link to="/terms" className="underline hover:text-brand-forest">terms</Link>.
               </p>

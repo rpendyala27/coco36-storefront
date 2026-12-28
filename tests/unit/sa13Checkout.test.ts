@@ -604,9 +604,21 @@ describe('contact details and refusals', () => {
     expect(field('Full Name').value).toBe('');
   });
 
+  // SA-14: a refusal about the name or the phone is that field's own message.
   it.each([
-    ['name', () => { field('Full Name').onChange(''); }, undefined],
-    ['phone', () => { field('Phone').onChange(''); }, undefined],
+    ['Full Name', 'Enter your name.'],
+    ['Phone', 'Enter your phone number.'],
+  ])('a refusal about an empty %s shows under that field', async (label, words) => {
+    await settle();
+    field(label).onChange('');
+    await settle();
+    await tap();
+    expect(field(label).error).toBe(words);
+    expect(alertBox()).toBeUndefined();
+    expect(sent).toEqual([]);
+  });
+
+  it.each([
     ['cart', () => { world.items = [{ ...world.items[0], sizeId: 'old-1' }]; }, "1 item in your cart can't be checked out (Vanilla Beans). Remove them from your cart, then add them again from the shop."],
     ['shipping', () => {}, 'Choose a shipping address, or fill in a new one and save it.'],
   ])('a refusal about the %s says which part', async (part, make, words) => {

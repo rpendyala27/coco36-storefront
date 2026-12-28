@@ -407,7 +407,8 @@ describe('window-close copy and UPI Collect', () => {
 describe('confirmation screen copy', () => {
   it('says it is confirming, and does not say the order is confirmed', () => {
     const page = html('confirming');
-    expect(page).toContain(`<h1 class="text-5xl mb-6">${CONFIRMING_PAYMENT_MESSAGE}</h1>`);
+    // SA-14: every heading of this screen has the size of "checking".
+    expect(page).toContain(`<h1 class="text-3xl md:text-4xl mb-6 leading-snug">${CONFIRMING_PAYMENT_MESSAGE}</h1>`);
     expect(page).toContain('Order C36-1001');
     expect(page).not.toContain(ORDER_CONFIRMED_HEADING);
     expect(page).not.toContain(PAYMENT_STILL_CHECKING_MESSAGE);
@@ -445,7 +446,7 @@ describe('confirmation screen copy', () => {
       totalPaise: 315400,
       cancelReason: 'Payment not completed in time; stock released',
     })).replace(/&#x27;/g, "'");
-    expect(page).toContain('Cancelled.');
+    expect(page).toContain('This order was cancelled.');
     expect(page).toContain('text-sm');
     expect(page).toContain('Payment not completed in time');
     expect(page).toContain('Order cancelled. COCO36 will review your refund of ₹3,154.');

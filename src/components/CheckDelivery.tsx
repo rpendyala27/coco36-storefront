@@ -76,8 +76,11 @@ export function CheckDelivery({ variantIds = [], compact = false }: { variantIds
   );
 }
 
-/** `tall`: the waitlist form at 44px. Checkout shows this answer too, and keeps the small one. */
-export function DeliveryAnswer({ pin, result, tall = false }: { pin: string; result: DeliveryCheck; tall?: boolean }) {
+/**
+ * `tall`: the waitlist form at 44px. Checkout shows this answer too, and keeps the small one.
+ * `noFee`: leave the delivery fee out. Checkout sets it when its total already says shipping is free.
+ */
+export function DeliveryAnswer({ pin, result, tall = false, noFee = false }: { pin: string; result: DeliveryCheck; tall?: boolean; noFee?: boolean }) {
   if (result.deliverable) {
     const eta = etaText(result);
     const fee = result.shippingFeePaise;
@@ -87,7 +90,7 @@ export function DeliveryAnswer({ pin, result, tall = false }: { pin: string; res
         <Check size={15} className="mt-0.5 shrink-0" aria-hidden />
         <span>
           {eta ?? 'We deliver here'}
-          {fee != null && <> · {fee === 0 ? 'free delivery' : `${formatMoney(fee)} delivery`}{free != null && fee > 0 ? `, free over ${formatMoney(free)}` : ''}</>}
+          {!noFee && fee != null && <> · {fee === 0 ? 'free delivery' : `${formatMoney(fee)} delivery`}{free != null && fee > 0 ? `, free over ${formatMoney(free)}` : ''}</>}
           {!result.codAllowed && <> · pay online only</>}
         </span>
       </p>

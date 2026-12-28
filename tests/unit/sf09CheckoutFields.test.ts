@@ -294,7 +294,9 @@ describe('a number that is not an Indian mobile is still refused, and nothing is
     for (const pay of ['online', 'cod'] as const) {
       Object.assign(hooks, { at: 0, slots: [] });
       const tree = await checkOut({ name: 'Asha Rao', phone }, pay);
-      expect(alertText(tree)).toBe(message);
+      // SA-14: the message is the field's own, under it, and nowhere else.
+      expect(field(tree, 'Phone').error).toBe(message);
+      expect(alertText(tree)).toBe('');
     }
     expect(posted('/api/checkout/start')).toEqual([]);
     expect(posted('/api/orders/create')).toEqual([]);
@@ -658,12 +660,13 @@ describe('checkout when the address book cannot be read (SA-03)', () => {
     expect(chosen(words)).toBe(true);
   });
 
-  it('while the read is still going, it says it is loading and the form can be opened', async () => {
+  // SA-14: blank cards and no form until the list has answered.
+  it('while the read is still going, it says it is loading addresses and shows no form', async () => {
     book.list = () => new Promise(() => {});
-    const { tree, words } = await page();
-    expect(words).toContain('Loading…');
+    const { words } = await page();
+    expect(words).toContain('Loading addresses…');
     expect(words).not.toContain('Add a shipping address');
-    expect(button(tree, 'Add a new address').onClick).toBeTypeOf('function');
+    expect(words).not.toContain('Add a new address');
   });
 
   it('no saved address still opens the form at once', async () => {
@@ -853,7 +856,8 @@ describe('editing a saved address at checkout (SA-08, F7)', () => {
 
   it('Edit is its own 44px button beside the card, not inside it, and is described by the card', async () => {
     const markup = html(await settle());
-    const [, id, inside, attrs] = markup.match(/<button type="button" id="([^"]*)"[^>]*>((?:(?!<\/button>)[\s\S])*1 Test Lane(?:(?!<\/button>)[\s\S])*)<\/button><button ([^>]*)>/)!;
+    // SA-14: the card is the label of a radio button; Edit stands after it.
+    const [, id, inside, attrs] = markup.match(/<label id="([^"]*)"[^>]*>((?:(?!<\/label>)[\s\S])*1 Test Lane(?:(?!<\/label>)[\s\S])*)<\/label><\/div><button ([^>]*)>/)!;
     expect(inside).not.toContain('Edit');
     expect(attrs).toContain(`aria-describedby="${id}"`);
     expect(attrs).toMatch(/\bmin-h-11\b.*\bmin-w-11\b/);

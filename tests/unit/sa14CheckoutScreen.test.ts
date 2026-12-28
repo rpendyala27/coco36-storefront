@@ -1,5 +1,7 @@
 import { createElement, isValidElement, type ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
@@ -244,7 +246,7 @@ describe('each refusal shows once, where it belongs', () => {
     expect(field('Full Name').error ?? null).toBeNull();
     field('Phone').onChange('12345');
     await tap();
-    expect(field('Phone').error).toBe('Enter a valid 10-digit Indian mobile number.');
+    expect(field('Phone').error).toBe('Enter a 10-digit Indian mobile number starting with 6, 7, 8 or 9.');
     expect(alerts()).toEqual([]);
   });
 
@@ -362,25 +364,304 @@ describe('after a refusal, focus goes to the part that is wrong', () => {
 
   it('the page moves focus on every refused tap, also the second with the same mistake', async () => {
     const focused: string[] = [];
+    let arrive!: (rows: unknown[]) => void;
+    world.addresses = new Promise((r) => { arrive = r; }) as never;
     await settle();
+    // Unticked before the list is there: no billing address is chosen.
     (props(sameAsShipping()).onChange as (e: unknown) => void)({ target: { checked: false } });
-    world.addresses = [];
-    const box = { focus: () => { focused.push('same as shipping'); }, scrollIntoView: () => {} };
-    // The stand-in for the checkbox on the page: there is no DOM here.
-    const plant = () => { (props(sameAsShipping()).ref as { current: unknown }).current = box; };
+    arrive([row('addr-1', '500001')]);
     await settle();
-    plant();
-    card('addr-1').onSelect();
-    await settle();
-    (hooks.slots as unknown[]).length; // keep the slots: same page
-    // No billing address is chosen: "same as shipping" is off and none was picked.
-    const billing = elements(render()).filter((e) => (props(e).a as { id?: string })?.id === 'addr-1' && props(e).showGstin);
-    expect(billing.length).toBe(1);
-    expect(props(billing[0]).selected).toBe(false);
+    // There is no DOM here: a stand-in for the box on the page.
+    (props(sameAsShipping()).ref as { current: unknown }).current = { focus: () => { focused.push('same as shipping'); }, scrollIntoView: () => {} };
     await tap();
     expect(alerts().map((a) => props(a)['data-part'])).toEqual(['billing']);
     expect(focused).toEqual(['same as shipping']);
     await tap();
     expect(focused).toEqual(['same as shipping', 'same as shipping']);
+  });
+});
+
+const { MemoryRouter } = await import('react-router-dom');
+const { AddressPickCard, PaymentOption } = await import('../../src/pages/checkoutFields');
+const { PaymentResult } = await import('../../src/components/PaymentResult');
+const { CartChangeDialog, TotalChangedDialog } = await import('../../src/components/ConfirmDialog');
+const { DeliveryAnswer } = await import('../../src/components/CheckDelivery');
+const { ORDER_CONFIRMED_EMAIL } = await import('../../src/lib/checkout');
+
+const html = (el: unknown) => renderToStaticMarkup(createElement(MemoryRouter, null, el as ReactElement)).replace(/&amp;/g, '&').replace(/&#x27;/g, "'").replace(/&quot;/g, '"');
+/** Every opening tag of this name, as attribute maps. */
+const tags = (markup: string, name: string): Record<string, string>[] =>
+  [...markup.matchAll(new RegExp(`<${name}\\b([^>]*)>`, 'g'))].map((m) =>
+    Object.fromEntries([...m[1].matchAll(/([\w-]+)(?:="([^"]*)")?/g)].map((a) => [a[1].toLowerCase(), a[2] ?? ''])));
+const words = (markup: string) => markup.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+
+describe('the delivery reason stands right above Pay while Pay is off', () => {
+  const reason = () => elements(render()).find((e) => props(e).id === 'checkout-pay-reason')!;
+
+  it('a PIN we cannot serve: the same sentence, as a status, tied to the button', async () => {
+    world.delivery = async () => ({ deliverable: false, codAllowed: false, message: "We don't deliver to PIN 500001 yet." });
+    await settle();
+    expect(props(reason()).role).toBe('status');
+    expect(text(reason())).toBe("We don't deliver to PIN 500001 yet.");
+    expect(props(payButton()).disabled).toBe(true);
+    expect(props(payButton())['aria-describedby']).toBe('checkout-pay-reason');
+    expect(place(reason())).toBeGreaterThan(place(withText('Order Summary')));
+    expect(place(reason())).toBeLessThan(place(payButton()));
+  });
+
+  it('an address we serve: the status is on the page and empty, and Pay is on', async () => {
+    await settle();
+    expect(props(reason()).role).toBe('status');
+    expect(text(reason())).toBe('');
+    expect(props(payButton()).disabled).toBe(false);
+    expect(props(payButton())['aria-describedby']).toBeUndefined();
+  });
+
+  it('is not said twice when a tap already put it there', async () => {
+    world.delivery = async () => ({ deliverable: false, codAllowed: false, message: 'No.' });
+    await settle();
+    await tap();
+    expect(alerts().map((a) => [props(a)['data-part'], text(a)])).toEqual([['delivery', 'No.']]);
+    expect(text(reason())).toBe('');
+  });
+});
+
+describe('address and payment are real radio buttons', () => {
+  const HOME = { ...row('addr-1', '500001', true), label: 'Home' };
+  const one = (over = {}) => html(createElement(AddressPickCard, { a: HOME as never, selected: true, onSelect: () => {}, onEdit: () => {}, name: 'ship', ...over }));
+
+  it('an address card is a radio and its label; Edit is outside the label', () => {
+    const markup = one();
+    const [radio] = tags(markup, 'input');
+    expect(radio).toMatchObject({ type: 'radio', name: 'ship' });
+    expect(radio).toHaveProperty('checked');
+    const [label] = tags(markup, 'label');
+    expect(label.for).toBe(radio.id);
+    const inLabel = markup.slice(markup.indexOf('<label'), markup.indexOf('</label>'));
+    expect(words(inLabel)).toBe('Home Default 1 Test Lane Test City, Telangana 500001');
+    expect(inLabel).not.toContain('<button');
+    expect(words(markup.slice(markup.indexOf('</label>')))).toBe('Edit');
+    expect(tags(one({ selected: false }), 'input')[0]).not.toHaveProperty('checked');
+  });
+
+  it('the chosen card has a tick, the others an empty ring', () => {
+    const inLabel = (m: string) => m.slice(m.indexOf('<label'), m.indexOf('</label>'));
+    expect(inLabel(one())).toContain('lucide-check');
+    expect(inLabel(one({ selected: false }))).not.toContain('lucide-check');
+  });
+
+  it('a payment method is a radio; the label carries the test id, the title and the hint', () => {
+    const markup = html(createElement(PaymentOption, { selected: false, onSelect: () => {}, title: 'Cash on Delivery', hint: 'Pay in cash when your order arrives', icon: null, testId: 'payment-cod', name: 'pay' }));
+    const [radio] = tags(markup, 'input');
+    expect(radio).toMatchObject({ type: 'radio', name: 'pay' });
+    expect(tags(markup, 'label')[0]).toMatchObject({ for: radio.id, 'data-testid': 'payment-cod' });
+    expect(words(markup)).toBe('Cash on Delivery Pay in cash when your order arrives');
+    expect(markup).not.toContain('<button');
+  });
+
+  it('the page has one group per choice, named by its heading, and every radio has a label', async () => {
+    world.addresses = [row('addr-1', '500001', true), row('addr-2', '500002')];
+    await settle();
+    (props(sameAsShipping()).onChange as (e: unknown) => void)({ target: { checked: false } });
+    const markup = html(await settle());
+    const groups = tags(markup, 'fieldset').map((f) => f['aria-labelledby']);
+    expect(groups).toEqual(['checkout-shipping-heading', 'checkout-billing-heading', 'checkout-payment-heading']);
+    for (const [id, name] of [['checkout-shipping-heading', 'Shipping Address'], ['checkout-billing-heading', 'Billing Address'], ['checkout-payment-heading', 'Payment Method']]) {
+      expect(markup).toContain(`<span id="${id}">${name}</span>`);
+    }
+    const radios = tags(markup, 'input').filter((i) => i.type === 'radio');
+    expect(radios.map((r) => r.name)).toEqual(['checkout-shipping', 'checkout-shipping', 'checkout-billing', 'checkout-billing', 'checkout-payment', 'checkout-payment']);
+    const labelled = new Set(tags(markup, 'label').map((l) => l.for));
+    expect(radios.filter((r) => !r.id || !labelled.has(r.id))).toEqual([]);
+    expect(new Set(radios.map((r) => r.id)).size).toBe(radios.length);
+  });
+});
+
+describe('until the address list has answered', () => {
+  it('says "Loading addresses…" over blank cards, with no form and nothing to press', async () => {
+    world.addresses = new Promise(() => {}) as never;
+    const tree = await settle();
+    const status = elements(tree).find((e) => props(e).role === 'status' && text(e) !== '');
+    expect(text(status)).toBe('Loading addresses…');
+    const markup = html(tree);
+    expect(markup).not.toContain('Add a shipping address');
+    expect(markup).not.toContain('Add a new address');
+    expect(markup).not.toContain('<form');
+    expect(tags(markup, 'input').filter((i) => i.type === 'radio' && i.name !== 'checkout-payment')).toEqual([]);
+  });
+
+  it('the answer "no addresses" opens the form', async () => {
+    world.addresses = [];
+    const markup = html(await settle());
+    expect(markup).toContain('Add a shipping address');
+    expect(markup).not.toContain('Loading addresses…');
+  });
+});
+
+describe('the top of the page', () => {
+  it('goes back to the cart, and the steps are a list that names the current one', async () => {
+    const markup = html(await settle());
+    expect(markup).toMatch(/<a [^>]*href="\/cart"[^>]*>[\s\S]*?Back to cart<\/a>/);
+    expect(markup).not.toContain('Continue Shopping');
+    const list = markup.slice(markup.indexOf('<ol'), markup.indexOf('</ol>'));
+    expect(tags(list, 'ol')[0]['aria-label']).toBe('Checkout steps');
+    expect(words(list)).toBe('Cart (done) Details Payment');
+    expect(tags(list, 'li').map((li) => li['aria-current'])).toEqual([undefined, 'step', undefined]);
+  });
+
+  it('the three section numbers are one colour', async () => {
+    const tree = await settle();
+    const numbers = elements(tree).filter((e) => e.type === 'span' && ['1', '2', '3'].includes(text(e)) && String(props(e).className).includes('w-7'));
+    expect(numbers.map((n) => text(n))).toEqual(['1', '2', '3']);
+    expect(new Set(numbers.map((n) => props(n).className)).size).toBe(1);
+  });
+});
+
+describe('the order summary', () => {
+  it('prints the whole list, each line with its own note', async () => {
+    world.maxQty = 20;
+    world.items = Array.from({ length: 12 }, (_, i) => ({ ...world.items[0], sizeId: `22222222-2222-4222-8222-0000000000${String(i).padStart(2, '0')}`, name: `Item ${i + 1}`, quantity: i === 0 ? 25 : 1 }));
+    const tree = await settle();
+    const list = elements(tree).find((e) => e.type === 'ul')!;
+    expect(String(props(list).className)).not.toMatch(/max-h|overflow/);
+    const markup = html(tree);
+    expect(markup.match(/Item \d+</g)).toHaveLength(12);
+    expect(markup.match(/You can order at most 20/g)).toHaveLength(1);
+    expect(tags(markup.slice(markup.indexOf('Order Summary')), 'img').map((i) => i.alt)).toEqual(Array(12).fill(''));
+  });
+
+  it('without a limit there is no such note, and the total is the same', async () => {
+    world.items = [{ ...world.items[0], quantity: 25 }];
+    const without = words(html(await settle()));
+    expect(without).not.toContain('You can order at most');
+    world.maxQty = 20;
+    const withLimit = words(html(await settle()));
+    expect(withLimit).toContain('You can order at most 20');
+    const total = (w: string) => w.match(/Total · incl\. taxes (₹[\d,.]+)/)?.[1];
+    expect(total(without)).toBeTruthy();
+    expect(total(withLimit)).toBe(total(without));
+  });
+
+  it('free shipping in the total: the delivery line names no fee', () => {
+    const result = { deliverable: true, codAllowed: true, shippingFeePaise: 9900, freeThresholdPaise: 120_000, etaMinDays: 3, etaMaxDays: 7 } as never;
+    const withFee = words(html(createElement(DeliveryAnswer, { pin: '500001', result })));
+    expect(withFee).toContain('₹99 delivery, free over ₹1,200');
+    const noFee = words(html(createElement(DeliveryAnswer, { pin: '500001', result, noFee: true })));
+    expect(noFee).not.toMatch(/₹|delivery,/);
+    expect(withFee.startsWith(noFee)).toBe(true);
+  });
+
+  it('the page leaves the fee out only when shipping in its total is ₹0', async () => {
+    const answer = () => props(elements(render()).find((e) => e.type === DeliveryAnswer)!);
+    await settle();
+    // 2 × ₹899 is over the free-shipping line of the default settings.
+    expect(answer().noFee).toBe(true);
+    world.items = [{ ...world.items[0], quantity: 1, unitPriceInPaise: 10_000 }];
+    await settle();
+    expect(answer().noFee).toBe(false);
+  });
+});
+
+describe('words', () => {
+  it.each([[1, '1 item needs attention'], [2, '2 items need attention']])('%i old item in the cart', async (n, heading) => {
+    world.items = Array.from({ length: n }, (_, i) => ({ ...world.items[0], sizeId: `old-${i}` }));
+    const page = words(html(await settle()));
+    expect(page).toContain(`${heading} We changed our catalogue after you added them. Remove them from your cart, then add them again from the shop.`);
+    expect(page).not.toMatch(/cart drawer|items? need attention.*as-is/);
+  });
+
+  it('the confirmation says where tracking will be', () => {
+    expect(ORDER_CONFIRMED_EMAIL).toBe("A confirmation email is on its way. You'll find tracking details on your order page once it ships.");
+  });
+
+  it('"Report issues within N days" stands without an arrow', async () => {
+    const tree = await settle();
+    const line = elements(tree).find((e) => e.type === 'span' && /^Report issues within \d+ days$/.test(text(e).trim()))!;
+    expect(elements(props(line).children).filter((e) => typeof e.type !== 'string')).toEqual([]);
+  });
+});
+
+describe('sizes', () => {
+  const read = (file: string) => readFileSync(path.resolve(__dirname, '../../src', file), 'utf8');
+  it.each(['pages/Checkout.tsx', 'pages/checkoutFields.tsx', 'components/PaymentResult.tsx'])('%s has no text under 12px', (file) => {
+    expect(read(file).match(/text-\[(\d|1[01])px\]/g)).toBeNull();
+  });
+  it('errors are 14px in red-700, and the terms line is at full strength', async () => {
+    world.items = [{ ...world.items[0], sizeId: 'old-1' }];
+    await settle();
+    await tap();
+    expect(String(props(alerts()[0]).className).split(' ')).toEqual(expect.arrayContaining(['text-sm', 'text-red-700']));
+    const terms = elements(render()).find((e) => e.type === 'p' && text(e).startsWith('By placing this order'))!;
+    expect(String(props(terms).className)).not.toMatch(/opacity/);
+  });
+});
+
+describe('the result screen', () => {
+  // The screen's tick is drawn by a library that wants a real window, or none.
+  beforeEach(() => { vi.unstubAllGlobals(); });
+  const PHASES = ['confirming', 'probing', 'confirmed', 'checking', 'paid_cancelled', 'paid_under_review', 'cancelled'] as const;
+  const screen = (phase: typeof PHASES[number], over = {}) => html(createElement(PaymentResult, { phase, orderNumber: 'C36-1', totalPaise: 12_000, ...over }));
+  const shape = (markup: string) => {
+    const before = markup.slice(0, markup.indexOf('<h1'));
+    return { h1: tags(markup, 'h1')[0].class, above: before.replace(/>[^<]+</g, '><').replace(/<svg[\s\S]*?<\/svg>/g, '').replace(/<div class="size-full[^>]*><\/div>/g, '').replace(/ data-testid="[^"]*"/g, '').replace(/ style="[^"]*"/g, '') };
+  };
+
+  it('every heading has one size, and what stands above it is the same in all seven states', () => {
+    const shapes = PHASES.map((p) => shape(screen(p, p === 'probing' ? { orderNumber: '' } : {})));
+    expect(new Set(shapes.map((s) => s.h1))).toEqual(new Set(['text-3xl md:text-4xl mb-6 leading-snug']));
+    expect(new Set(shapes.map((s) => s.above)).size).toBe(1);
+  });
+
+  it('starts at the top, not in the middle', () => {
+    expect(tags(screen('confirmed'), 'div')[0].class.split(' ')).not.toContain('justify-center');
+  });
+
+  it('says what was cancelled', () => {
+    const page = screen('cancelled');
+    expect(page).toContain('This order was cancelled.');
+    expect(page).not.toContain('>Cancelled.<');
+  });
+
+  it('confirmed, with the order\'s id: "View your order" is the main button, the other two stay', () => {
+    const page = screen('confirmed', { orderId: 'o-1' });
+    const links = [...page.matchAll(/<a ([^>]*)>([^<]*)<\/a>/g)].map((m) => [m[2], /href="([^"]*)"/.exec(m[1])?.[1], /btn-(primary|ghost)/.exec(m[1])?.[1]]);
+    expect(links).toEqual([['View your order', '/account/orders/o-1', 'primary'], ['Continue shopping', '/shop', 'ghost'], ['Back to home', '/', 'ghost']]);
+  });
+
+  it('confirmed without an id, and any other state with one: as before', () => {
+    for (const page of [screen('confirmed'), screen('checking', { orderId: 'o-1' }), screen('cancelled', { orderId: 'o-1' })]) {
+      expect(page).not.toContain('View your order');
+      expect(page).toMatch(/btn-primary[^>]*>Continue shopping</);
+    }
+  });
+
+  it('the page hands the id of a cash order to the screen', async () => {
+    vi.stubGlobal('window', { Razorpay: class { on() {} open() {} close() {} } });
+    vi.stubGlobal('fetch', async (input: unknown) => (String(input).endsWith('/api/public/config')
+      ? json(200, { codEnabled: true })()
+      : json(200, { orderId: 'o-9', orderNumber: 'C36-1009', amount: 184_700, payment_method: 'cod' })()));
+    await settle();
+    (props(elements(render()).find((e) => props(e).testId === 'payment-cod')!).onSelect as () => void)();
+    await settle();
+    await tap();
+    expect(props(render()!)).toMatchObject({ phase: 'confirmed', orderId: 'o-9', orderNumber: 'C36-1009' });
+  });
+});
+
+describe('the pop-up', () => {
+  const item = { productId: 'a', sizeId: 'a', name: 'Rice', sizeLabel: '250 g', quantity: 2, unitPriceInPaise: 10_000, image: '' };
+  const buttons = (markup: string) => [...markup.matchAll(/<button [^>]*class="([^"]*)"[^>]*>([^<]*)<\/button>/g)].map((m) => [m[2], m[1]]);
+
+  it('Cancel comes first, then the button that goes on: the browser puts focus on the first', () => {
+    const stock = html(createElement(CartChangeDialog, { items: [item, { ...item, sizeId: 'b', name: 'Sugar' }] as never, changes: [{ sizeId: 'a', qty: 0, why: 'stock' }] as never, onAgree: () => {}, onClose: () => {} }));
+    expect(buttons(stock).map((b) => b[0])).toEqual(['Cancel', 'Continue']);
+    const total = html(createElement(TotalChangedDialog, { totalPaise: 12_000, onAgree: () => {}, onClose: () => {} }));
+    expect(buttons(total)).toEqual([['Cancel', 'btn-ghost'], ['Pay ₹120', 'btn-primary']]);
+  });
+
+  it('is drawn in that order at every width: nothing reverses the row', () => {
+    const total = html(createElement(TotalChangedDialog, { totalPaise: 12_000, onAgree: () => {}, onClose: () => {} }));
+    expect(total).not.toMatch(/(flex-row-reverse|flex-col-reverse|[\s":]order-)/);
+    expect(total).toContain('sm:justify-end');
   });
 });

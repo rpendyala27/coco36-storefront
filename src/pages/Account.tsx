@@ -457,7 +457,7 @@ export const Account = () => {
             ) : (
               <>
                 {book === 'failed' && <LoadFailed onRetry={() => { setBook('loading'); refreshAddresses(); }} />}
-                {book === 'loading' && <p className="text-sm text-brand-muted">Loading…</p>}
+                {book === 'loading' && <p role="status" className="text-sm text-brand-muted">Loading addresses…</p>}
                 {addresses.length === 0 ? book === 'ready' && (
                   <p className="text-sm text-brand-muted">
                     No saved addresses yet. Add one to speed up checkout.

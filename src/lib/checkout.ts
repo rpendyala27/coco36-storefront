@@ -460,7 +460,7 @@ export const ORDER_CONFIRMED_HEADING = 'Order confirmed';
 export const PAYMENT_STILL_CHECKING_MESSAGE =
   "We're still checking your payment. Don't pay again. We'll email you once your order is confirmed.";
 export const ORDER_CONFIRMED_EMAIL =
-  "A confirmation email is on its way. You'll receive tracking details once your shipment leaves origin.";
+  "A confirmation email is on its way. You'll find tracking details on your order page once it ships.";
 
 export function orderConfirmedThanks(totalLabel: string): string {
   return `Thank you for your order — total ${totalLabel}.`;
