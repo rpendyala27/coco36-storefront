@@ -53,6 +53,29 @@
   h1, h2, h3, h4, h5, h6 {
     @apply font-display font-extrabold tracking-tight text-brand-ink;
   }
+
+  /* ─── Phone basics ───────────────────────────────────────────
+     Both rules are in the base layer, so a `touch-*` or `select-*` class on
+     one element still wins. The tap highlight is already off (Tailwind's
+     reset), and the pressed look of the buttons is further down. */
+
+  /* Two quick taps on a control are two taps (the + of a quantity), not a
+     double-tap zoom the browser has to wait for. Scrolling and pinch zoom
+     stay. The property does not apply to inline boxes, so a link inside a
+     sentence is as before. */
+  a, button, label, [role="button"] {
+    touch-action: manipulation;
+  }
+
+  /* A long press on a button selects its words on a phone. Only where a
+     finger can press: with a mouse alone the words on a button (an address
+     card) can still be copied. Never on text that is not a control. */
+  @media (any-pointer: coarse) {
+    button, [role="button"] {
+      -webkit-user-select: none;
+      user-select: none;
+    }
+  }
 }
 
 @layer components {
