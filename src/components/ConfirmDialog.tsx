@@ -7,6 +7,9 @@ import { formatMoney } from '../lib/currency';
  * A yes/no pop-up. The browser's own modal <dialog>: it keeps the keyboard
  * inside, closes on Esc, sits above the cart drawer, and puts focus back on
  * the button that opened it. Render it only while it should be open.
+ *
+ * Cancel is the first button, in the code and on screen at every width, so
+ * the browser puts focus on it: Enter never goes on to pay by itself.
  */
 function ConfirmDialog({ text, question, confirmLabel, onAgree, onClose }: {
   text: string[];
@@ -34,9 +37,9 @@ function ConfirmDialog({ text, question, confirmLabel, onAgree, onClose }: {
         {text.map((t) => <p key={t}>{t}</p>)}
         {question && <p className="font-semibold">{question}</p>}
       </div>
-      <div className="mt-6 flex flex-col gap-3 sm:flex-row-reverse sm:justify-start">
-        {question && <button type="button" onClick={onAgree} className="btn-primary">{confirmLabel}</button>}
+      <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:justify-end">
         <button type="button" onClick={onClose} className="btn-ghost">{question ? 'Cancel' : 'OK'}</button>
+        {question && <button type="button" onClick={onAgree} className="btn-primary">{confirmLabel}</button>}
       </div>
     </dialog>
   );

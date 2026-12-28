@@ -322,7 +322,7 @@ describe('cancel reason', () => {
     const screen = (cancelReason: string) => renderToStaticMarkup(createElement(MemoryRouter, null,
       createElement(PaymentResult, { phase: 'cancelled', orderNumber: 'SO-1', totalPaise: 105000, cancelReason })));
     const unknown = screen('Stock unavailable');
-    expect(unknown).toContain('Cancelled.');
+    expect(unknown).toContain('This order was cancelled.');
     expect(unknown).toContain('Order cancelled. COCO36 will review your refund of ₹1,050.');
     expect(unknown).not.toMatch(/Cancelled by us|Cancelled at your request|Stock unavailable/);
     expect(screen('Payment not completed in time; stock released')).toContain('Payment not completed in time');

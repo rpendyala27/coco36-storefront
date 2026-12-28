@@ -61,7 +61,8 @@ describe('sold-out pop-up', () => {
   it('names the item and asks', () => {
     expect(pop([0])).toContain('Rice (250 g) is out of stock.');
     expect(pop([0])).toContain('Continue without it?');
-    expect(pop([0])).toMatch(/>Continue<[\s\S]*>Cancel</);
+    // SA-14: Cancel first, so the browser puts focus on it.
+    expect(pop([0])).toMatch(/>Cancel<[\s\S]*>Continue</);
   });
   it('everything out: nothing to continue with', () => {
     expect(pop([0, 0])).toContain('Everything in your cart is out of stock.');
@@ -74,7 +75,7 @@ describe('price changes', () => {
   it('the pop-up shows the new total', () => {
     const p = html(createElement(TotalChangedDialog, { totalPaise: 12_000, onAgree: () => {}, onClose: () => {} }));
     expect(p).toContain('Your total is now ₹120');
-    expect(p).toMatch(/>Pay ₹120<[\s\S]*>Cancel</);
+    expect(p).toMatch(/>Cancel<[\s\S]*>Pay ₹120</);
   });
   it('the notice names the item, new price and old price', () => {
     const p = html(createElement(PriceChangeNotice, { items: [item('a', 'Rice', { unitPriceInPaise: 12_000, priceWasInPaise: 10_000 }), item('b', 'Sugar')] }));
