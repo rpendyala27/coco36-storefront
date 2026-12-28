@@ -345,6 +345,16 @@ describe('titles', () => {
     state.catsLoading = false;
     expect(shopAt('/shop/category/extracts')).toMatch(/<h1 class="font-display text-3xl md:text-5xl leading-\[1\.05\][^"]*">Extracts &amp; Flavors<\/h1>/);
   });
+
+  it('"All" is not the selected tab on a category page while the categories load', () => {
+    state.catsLoading = true;
+    const selectedAll = /<a[^>]*data-selected=""[^>]*><span[^>]*>All</;
+    const html = shopAt('/shop/category/extracts');
+    expect(html).toContain('>All</span>');
+    expect(html).not.toMatch(selectedAll);
+    state.catsLoading = false;
+    expect(shopAt('/shop')).toMatch(selectedAll);
+  });
 });
 
 describe('no products at all', () => {

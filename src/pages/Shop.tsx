@@ -360,7 +360,8 @@ export const Shop = () => {
   useEffect(() => { if (noControls) setFiltersOpen(false); }, [noControls]);
   const tabs = PRODUCTS.length === 0 || gridFailed ? [] : shopTabs({
     roots: tree.roots, stocked: stockedCategories, designations: designationTiles,
-    rootId: breadcrumb[0]?.id ?? null, designation, nothingChosen: noFilters,
+    // By the address: a category page has something chosen before its categories are in.
+    rootId: breadcrumb[0]?.id ?? null, designation, nothingChosen: noFilters && !categorySlug,
   });
   const tabAddress = (tab: (typeof tabs)[number]) => {
     if (tab.kind === 'all') return allHref;
