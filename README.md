@@ -6,7 +6,7 @@ page address goes through `api/render.ts`. It answers with the right status, the
 
 ## Trust boundary
 
-- The code and `dist/` are **public** and hold public values only: the Supabase
+- The code and `dist/` are **public** and hold public values only, such as the Supabase
   **anon** key and the Razorpay **key id**. `npm run build` runs `scripts/check-bundle-secrets.mjs`,
   which fails if a secret-looking value reaches `dist/`.
 - The `/api` functions run on Vercel and read secrets, which never get a `VITE_` name.
@@ -41,7 +41,7 @@ See `.env.example`.
 | `SENTRY_AUTH_TOKEN` | build-time source map upload. Never a `VITE_` name |
 | `SENTRY_ORG`, `SENTRY_PROJECT` | `coco36` and `coco36-storefront` |
 | `SENTRY_TEST_SECRET` | server-only. Unset, the test route is 404 |
-| `SUPABASE_SERVICE_ROLE_KEY` | server-only. Back-in-stock sign-ups, `/api/account/*`, and hidden products' redirects |
+| `SUPABASE_SERVICE_ROLE_KEY` | server-only. Back-in-stock sign-ups, `/api/account/*`, claim badges, dispatch days, and hidden products' redirects |
 | `INDEXNOW_KEY` | server-only. IndexNow key file and pings. Unset, no pings |
 | `INDEXNOW_SUBMIT_SECRET` | server-only, optional. Bearer that `/api/indexnow-submit` also accepts |
 | `RESTOCK_EMAIL_ENABLED` | server-only. Back-in-stock mail goes out only when it is exactly `true` |

@@ -11,8 +11,9 @@ import { readAuthLink, stripAuthErrorParams, type AuthLinkState } from './authLi
  * Writes:
  *   - Customer signup/login (Supabase Auth)
  *
- * Orders are not made here: the admin API makes orders and sets prices
- * (`/api/checkout/start`, `/api/orders/create`).
+ * Orders are not made here. The admin API sets the prices and makes them:
+ * `/api/orders/create` for cash; `/api/checkout/start` starts an online
+ * payment, and the order is made when the payment arrives.
  */
 const supabaseUrl     = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
