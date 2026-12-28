@@ -85,14 +85,14 @@ export function AddNewCard({ onClick }: { onClick: () => void }) {
 }
 
 /**
- * In place of the cards until the address list has answered: one address card,
- * the "add" card and the delivery line, each as high as the real one, so the
- * page below does not move when a shopper's one saved address arrives.
+ * In place of the cards until the address list has answered: one address card
+ * and the "add" card, each as high as the real one, so the page below does not
+ * move when a shopper's one saved address arrives.
  */
 export function LoadingCards() {
   return (
-    <div aria-hidden>
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
+    <div aria-hidden className="mb-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div className="border border-brand-line p-3.5 rounded-xl">
           <span className="block h-5 mb-1"><span className="block h-3 w-1/4 rounded skeleton" /></span>
           <span className="block text-sm leading-snug"><span className="inline-block h-3 w-3/4 rounded skeleton" /></span>
@@ -100,7 +100,6 @@ export function LoadingCards() {
         </div>
         <div className="min-h-11 border border-dashed border-brand-line p-3.5 rounded-xl text-sm">&nbsp;</div>
       </div>
-      <p className="mt-2 mb-3 text-sm">&nbsp;</p>
     </div>
   );
 }

@@ -62,6 +62,8 @@ type PaymentMethod = 'prepaid' | 'cod';
 /** The part of the page a refusal is about. */
 type CheckoutPart = 'name' | 'phone' | 'cart' | 'shipping' | 'delivery' | 'billing';
 /** The parts whose message shows at the part itself. Any other refusal shows above Pay. */
+/** Room for the delivery answer: two lines on a phone, one from 640px. */
+const DELIVERY_ROOM = 'min-h-12 sm:min-h-7';
 const FORM_PARTS: readonly (CheckoutPart | undefined)[] = ['name', 'phone', 'shipping', 'billing'];
 
 /** The cash re-check goes on with the settings it has after this long. */
@@ -1081,7 +1083,8 @@ export const Checkout = () => {
                     <LoadFailed onRetry={() => { setBook('loading'); setBookAttempt((n) => n + 1); }} />
                   </div>
                 )}
-                {book === 'loading' && <p role="status" className="mb-3 text-sm text-brand-muted">Loading addresses…</p>}
+                {/* Over the blank cards it takes the room the delivery line takes under the real ones, so "Billing Address" stays put. */}
+                {book === 'loading' && <p role="status" className={`${bookPending ? `${DELIVERY_ROOM} ` : ''}mb-3 text-sm text-brand-muted`}>Loading addresses…</p>}
                 {bookPending && <LoadingCards />}
 
                 {!bookPending && !noAddresses && !addingShip && editing?.from !== 'ship' && (
@@ -1098,7 +1101,7 @@ export const Checkout = () => {
                 {editing?.from === 'ship' && editForm}
 
                 {shipAddr && !addingShip && editing?.from !== 'ship' && (
-                  <div className="mb-3 text-sm" data-testid="checkout-delivery">
+                  <div className={`${DELIVERY_ROOM} mb-3 text-sm`} data-testid="checkout-delivery">
                     {!answered && <p role="status" className="mt-2 text-brand-muted">Checking delivery…</p>}
                     {/* The total already says shipping is free: no fee here that could disagree with it. */}
                     {delivery && <DeliveryAnswer pin={shipAddr.pincode} result={delivery} noFee={totals.shipping_paise === 0} />}
