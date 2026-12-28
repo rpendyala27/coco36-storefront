@@ -8,6 +8,9 @@ export interface Ingredient {
   specs?: { label: string; value: string }[];
 }
 
+/** Grams, millilitres or pieces (`pack_sizes.unit`). */
+export type PackUnit = 'g' | 'ml' | 'pc';
+
 export interface ProductSize {
   /** Variant ID from Supabase, or a stable slug for static catalogue items. */
   id: string;
@@ -17,6 +20,10 @@ export interface ProductSize {
   inStock: boolean;
   /** The pack's SKU, <CAT3>-<PROD4>-<PACK>, e.g. SGR-MUSD-1KG (product_variants.sku_code). Absent on static catalogue items. */
   sku?: string;
+  /** How much is in the pack, from its pack size (not the typed label). Absent when the pack has none. */
+  netQuantity?: { value: number; unit: PackUnit };
+  /** Maximum retail price in INR paise. Absent when not set or below the price. */
+  mrpInPaise?: number;
 }
 
 /** Display label for a designation badge. Sourced from `designation`-kind tags
@@ -65,6 +72,8 @@ export interface Product {
    *  (certification / dietary / use_case) and renders designation tags as badges. */
   tags?: ProductTag[];
   sizes: ProductSize[];
+  /** Shelf life in days, as typed in the admin. Absent when not set. */
+  shelfLifeDays?: number;
   /** ISO timestamp of the last edit — sitemap <lastmod>. */
   updatedAt?: string;
   rating?: number;
