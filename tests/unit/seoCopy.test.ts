@@ -47,9 +47,15 @@ describe('SEO copy bounds', () => {
     ]);
     for (const slug of CATEGORY_PAGE_SLUGS) {
       const page = categoryPage(slug)!;
+      expect(words(page.intro), slug).toBeGreaterThanOrEqual(5);
       expect(words(page.intro), slug).toBeLessThanOrEqual(12);
       expect(page.faqs.length, slug).toBe(3);
-      for (const f of page.faqs) expect(words(f.a), f.q).toBeLessThanOrEqual(30);
+      for (const f of page.faqs) {
+        expect(words(f.q), f.q).toBeGreaterThanOrEqual(3);
+        expect(words(f.q), f.q).toBeLessThanOrEqual(12);
+        expect(words(f.a), f.q).toBeGreaterThanOrEqual(3);
+        expect(words(f.a), f.q).toBeLessThanOrEqual(30);
+      }
     }
   });
 
