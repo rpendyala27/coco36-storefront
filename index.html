@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#0a3c33" />
+    <meta name="theme-color" content="#27401b" />
 
     <!-- seo:head — api/render.ts replaces everything between these markers
          with the page's own title, description, canonical, robots, Open Graph
@@ -44,20 +44,41 @@
     <link rel="apple-touch-icon" href="/coco36-floral.png" />
 
     <!-- Pre-React boot loader: paints instantly on direct entry / refresh so the
-         SPA never shows a blank white screen while the JS bundle loads. When
-         the server already injected a .ssr snapshot, hide the cover so that
+         SPA never shows a blank screen while the JS bundle loads. When the
+         server already injected a .ssr snapshot, hide the cover so that
          content is the first paint. React clears #root on mount, which
          removes the loader automatically. -->
     <style>
-      #app-boot{position:fixed;inset:0;z-index:1;display:flex;align-items:center;justify-content:center;background:#f3f1e8}
+      #app-boot{position:fixed;inset:0;z-index:1;display:flex;align-items:center;justify-content:center;background:#fff}
       #root:has(.ssr) #app-boot{display:none}
       /* Server-rendered snapshot (api/render.ts): real, crawlable content in
-         the first HTML response. It sits under the boot loader until React
-         mounts and replaces #root; with JavaScript off it is the page. */
-      .ssr{max-width:60rem;margin:0 auto;padding:2rem 1.25rem 4rem;font:16px/1.6 system-ui,sans-serif;color:#1d2a16;background:#f3f1e8}
-      .ssr a{color:#2f5d16}.ssr h1{font-size:2rem;line-height:1.15;margin:1rem 0}.ssr h2{font-size:1.35rem;margin:2rem 0 .5rem}.ssr h3{font-size:1.05rem;margin:1.25rem 0 .25rem}
-      .ssr header nav ul,.ssr footer nav ul,.ssr nav[aria-label=Breadcrumb] ol{list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:.25rem 1rem}
+         the first HTML response; with JavaScript off it is the page. It is
+         drawn like the page that replaces it: the site's white ground, its
+         fonts, the pages' width and side padding, and the header's 5rem kept
+         above the text. The two faces are the files preloaded above, under
+         names of their own with font-display:optional: this text is set in
+         them when they are there for the first paint, and otherwise stays in
+         the system font for as long as it is shown. With the site's own
+         "swap" it re-wrapped under the reader when the font came in late.
+         The app keeps this node on screen until the first page is ready
+         (src/lib/serverText.ts) and marks it data-kept: the site's own header
+         and footer are there by then, so these copies keep their room unseen. */
+      @font-face{font-family:"ssr-text";src:url(/fonts/dm-sans-normal-300-700-latin.woff2) format("woff2");font-weight:300 700;font-display:optional}
+      @font-face{font-family:"ssr-display";src:url(/fonts/archivo-normal-400-900-latin.woff2) format("woff2");font-weight:400 900;font-stretch:100%;font-display:optional}
+      .ssr{max-width:80rem;margin:0 auto;padding:0 1rem 4rem;font-family:"ssr-text",system-ui,sans-serif;font-size:1rem;line-height:1.6;color:#1a1a1a;background:#fff}
+      .ssr>header{min-height:5rem;display:flex;flex-wrap:wrap;align-items:center;gap:.25rem 1.5rem;padding:.5rem 0}
+      .ssr>main{padding-top:1.5rem}
+      .ssr>main>[data-narrow]{max-width:48rem;margin:0 auto;padding-inline:.5rem}
+      .ssr[data-kept]>header,.ssr[data-kept]>footer{visibility:hidden}
+      .ssr main p,.ssr main li{max-width:48rem}
+      .ssr main p,.ssr main ul,.ssr main ol{margin:.75rem 0}
+      .ssr a{color:#2f5d16}
+      .ssr h1,.ssr h2,.ssr h3{font-family:"ssr-display",system-ui,sans-serif;font-weight:800;letter-spacing:-.025em;color:#27401b}
+      .ssr h1{font-size:1.875rem;line-height:1.05;margin:1rem 0}.ssr h2{font-size:1.5rem;line-height:1.2;margin:2rem 0 .5rem}.ssr h3{font-size:1.125rem;line-height:1.3;margin:1.25rem 0 .25rem}
+      .ssr header nav ul,.ssr footer nav ul,.ssr nav[aria-label=Breadcrumb] ol{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:.25rem 1rem}
       .ssr img{max-width:min(100%,28rem);height:auto}
+      @media (min-width:768px){.ssr{padding-inline:3rem}.ssr h1{font-size:3rem}}
+      @media (min-width:1024px){.ssr{padding-inline:5rem}}
       #app-boot .spin{width:38px;height:38px;border-radius:50%;border:3px solid rgba(46,64,35,.16);border-top-color:#4e7d24;animation:app-boot-spin .7s linear infinite}
       @keyframes app-boot-spin{to{transform:rotate(360deg)}}
       @media (prefers-reduced-motion:reduce){#app-boot .spin{animation-duration:1.6s}}

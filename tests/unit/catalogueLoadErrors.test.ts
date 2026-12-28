@@ -530,6 +530,33 @@ describe('homepage', () => {
     expect(page.html()).toContain('Test Vanilla Beans');
     expect(page.html()).not.toContain(FAILED);
   });
+
+  it('Retry keeps the section it was pressed in while the products are read again (SA-11)', async () => {
+    tables.products = fail;
+    const page = await open(Home);
+    const again = slow();
+    tables.products = again.promise;
+    await page.retry();
+    expect(page.html()).toContain('Featured ingredients');
+    expect(page.html()).toContain('skeleton');
+    expect(page.html()).not.toContain(FAILED);
+    again.answer(ok([VANILLA]));
+    await page.settle();
+    expect(page.html()).toContain('Test Vanilla Beans');
+    expect(page.html()).not.toContain('skeleton');
+  });
+
+  it('a first load shows no Featured section and no grey cards until the products are in (SA-11)', async () => {
+    const first = slow();
+    tables.products = first.promise;
+    const page = await open(Home);
+    expect(page.html()).not.toContain('Featured ingredients');
+    expect(page.html()).not.toContain('skeleton');
+    first.answer(ok([VANILLA]));
+    await page.settle();
+    expect(page.html()).toContain('Featured ingredients');
+    expect(page.html()).toContain('Test Vanilla Beans');
+  });
 });
 
 describe('guide', () => {

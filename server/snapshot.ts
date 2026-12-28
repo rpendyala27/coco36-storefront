@@ -63,7 +63,12 @@ const grievanceOfficer = (heading: string) =>
 /** Root categories that currently have live products (worth linking site-wide). */
 const stockedCategories = (ctx: SnapshotCtx) => stockedRootCategories(ctx.tree, ctx.products);
 
-function layout(ctx: SnapshotCtx, main: string, _opts?: { omitDispatchCity?: boolean }): string {
+/**
+ * `narrow`: the page is a centred text column (max-w-3xl), so its server text
+ * is too. The first paint then has the column the page will have (SA-11).
+ * The mark is on a wrapper inside <main>, which stays a bare tag.
+ */
+function layout(ctx: SnapshotCtx, main: string, opts?: { omitDispatchCity?: boolean; narrow?: boolean }): string {
   const nav = [
     a('/shop', 'Shop'), a('/guides', 'Baking notes'), a('/ingredients', 'Ingredient guides'),
     a('/partnerships', 'Partnerships'), a('/trade', 'Trade & bulk'), a('/impact', 'Impact'),
@@ -82,7 +87,7 @@ function layout(ctx: SnapshotCtx, main: string, _opts?: { omitDispatchCity?: boo
   return [
     '<div class="ssr">',
     `<header><p>${a('/', 'COCO36 — From crop to craft')}</p><nav aria-label="Main"><ul>${nav.map((l) => `<li>${l}</li>`).join('')}</ul></nav></header>`,
-    `<main>${main}</main>`,
+    `<main>${opts?.narrow ? `<div data-narrow>${main}</div>` : main}</main>`,
     `<footer><nav aria-label="Footer"><ul>${foot.map((l) => `<li>${l}</li>`).join('')}</ul></nav>`,
     `<p>© ${new Date().getUTCFullYear()} ${esc(LEGAL_NAME)} · Ships across India</p>`,
     // The legal block of the React footer (src/components/LegalFooter.tsx).
@@ -268,7 +273,7 @@ export function guideSnapshot(ctx: SnapshotCtx, g: Guide, crumbs: Crumb[]): stri
     ...guideFaqs(g, ctx.policy).map((f) => `<h3>${esc(f.q)}</h3><p>${esc(f.a)}</p>`),
     '</article>',
     `<h2>More ingredient guides</h2>${guideList(GUIDES.filter((o) => o.slug !== g.slug))}`,
-  ].join('\n'));
+  ].join('\n'), { narrow: true });
 }
 
 export function guidesHubSnapshot(ctx: SnapshotCtx): string {
@@ -323,7 +328,7 @@ export function bakingNoteSnapshot(_ctx: SnapshotCtx, note: BakingNote): string 
     ].filter(Boolean).join('\n')),
     `<nav aria-label="Related pages"><ul>${note.related.map((l) => `<li>${a(l.href, l.label)}</li>`).join('')}</ul></nav>`,
     '</article>',
-  ].join('\n'), { omitDispatchCity: true });
+  ].join('\n'), { omitDispatchCity: true, narrow: true });
 }
 
 /** H1 + lede for static routes — mirrors each page's hero copy. */
@@ -339,8 +344,12 @@ const STATIC_COPY: Record<string, { h1: string; lede: string }> = {
   '/checkout':     { h1: 'Checkout', lede: 'Review your bag and place your order.' },
   '/account':      { h1: 'Your account', lede: 'Orders, invoices and saved addresses.' },
   '/account/reset-password': { h1: 'Set a new password', lede: 'Choose a new password for your COCO36 account.' },
-  '/cart':         { h1: 'Your cart', lede: 'Your cart is empty. Browse the shop to add ingredients.' },
+  // The server cannot see the browser's cart, so this line fits a full one and an empty one.
+  '/cart':         { h1: 'Your cart', lede: 'Check your items, then go to checkout.' },
 };
+
+/** Static pages whose React page is a centred text column. The info pages (about, FAQ…) all are. */
+const NARROW_STATIC = new Set(['/cart', '/privacy', '/terms']);
 
 function renderCopy(section: InfoSection, headingTag: 'h2' | 'h3'): string {
   return [
@@ -380,7 +389,7 @@ function renderInfoPage(page: InfoPage, policy: SnapshotCtx['policy'], crumbs: C
 
 export function staticSnapshot(ctx: SnapshotCtx, pathname: string, crumbs: Crumb[] | null): string {
   const page = infoPage(pathname);
-  if (page) return layout(ctx, renderInfoPage(page, ctx.policy, crumbs));
+  if (page) return layout(ctx, renderInfoPage(page, ctx.policy, crumbs), { narrow: true });
 
   const copy = STATIC_COPY[pathname]
     ?? (pathname.startsWith('/track/') ? { h1: 'Track your shipment', lede: 'Live courier tracking for your COCO36 order.' }
@@ -411,7 +420,7 @@ export function staticSnapshot(ctx: SnapshotCtx, pathname: string, crumbs: Crumb
     `<h1>${esc(copy.h1)}</h1>`,
     copy.lede ? `<p>${esc(copy.lede)}</p>` : '',
     extra,
-  ].join('\n'));
+  ].join('\n'), { narrow: NARROW_STATIC.has(pathname) });
 }
 
 function recipeLink(link: RecipeLink): string {
@@ -429,7 +438,7 @@ export function recipesHubSnapshot(ctx: SnapshotCtx): string {
     ...RECIPES_HUB.intro.map((paragraph) => `<p>${richHtml(paragraph, esc)}</p>`),
     `<ul>${RECIPE_INDEX_LINKS.map((link) => `<li>${recipeLink(link)}</li>`).join('')}</ul>`,
     '</article>',
-  ].join('\n'), { omitDispatchCity: true });
+  ].join('\n'), { omitDispatchCity: true, narrow: true });
 }
 
 /** One recipe. Ingredient lists, method and tips match the React page and the Recipe JSON-LD. */
@@ -459,7 +468,7 @@ export function recipeSnapshot(ctx: SnapshotCtx, recipe: RecipeDoc): string {
     tips,
     related,
     '</article>',
-  ].join('\n'), { omitDispatchCity: true });
+  ].join('\n'), { omitDispatchCity: true, narrow: true });
 }
 
 export function errorSnapshot(ctx: SnapshotCtx, kind: 'not-found' | 'gone'): string {

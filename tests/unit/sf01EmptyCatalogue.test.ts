@@ -155,14 +155,29 @@ describe('homepage with no products', () => {
     expect(html).toContain('Ingredient guides');
   });
 
-  it('shows it while loading and when there are products', () => {
+  // The guides section, and whether it has the top padding Featured would have given.
+  const guidesPadded = (html: string) =>
+    /<section aria-labelledby="guides-heading" class="[^"]*\bpt-10 md:pt-14\b/.test(html);
+
+  it('shows it once there are products, with no grey cards while loading (SA-11)', () => {
     state.loading = true;
-    expect(at('/', createElement(Home))).toContain('Featured ingredients');
+    const loading = at('/', createElement(Home));
+    expect(loading).not.toContain('Featured ingredients');
+    expect(loading).not.toContain('skeleton');
     state.loading = false;
     state.products = [product('p1', 'vanilla')];
     const html = at('/', createElement(Home));
     expect(html).toContain('Featured ingredients');
     expect(html).toContain('Product p1');
+  });
+
+  it('the guides section takes the top padding whenever Featured is not there (SA-11)', () => {
+    expect(guidesPadded(at('/', createElement(Home)))).toBe(true);
+    state.loading = true;
+    expect(guidesPadded(at('/', createElement(Home)))).toBe(true);
+    state.loading = false;
+    state.products = [product('p1', 'vanilla')];
+    expect(guidesPadded(at('/', createElement(Home)))).toBe(false);
   });
 });
 

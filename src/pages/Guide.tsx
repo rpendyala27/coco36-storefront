@@ -1,8 +1,9 @@
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 import { Breadcrumbs } from '../components/Breadcrumbs';
 import { ProductCard } from '../components/ProductCard';
+import { ProductCardPlaceholder } from '../components/ProductCardPlaceholder';
 import { LoadFailed } from '../components/LoadFailed';
 import { ShopNotOpen } from '../components/ShopNotOpen';
 import { useProducts } from '../hooks/useProducts';
@@ -14,6 +15,22 @@ import { guideMeta } from '../seo/guideMeta';
 import { categoryPath } from '../lib/productPath';
 import { productsInCategory } from '../lib/catalog';
 import { GUIDES, GUIDES_HUB, guideBySlug, guideFaqs, guidePath, productsForGuide } from '../content/guides';
+
+const CARD_GRID = 'grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6';
+
+/**
+ * What stands in the place of the cards when there are none. An unseen card in
+ * the same cell gives it the height of one row of cards at every width, so the
+ * questions below stay where the grey cards left them (SA-11).
+ */
+function InPlaceOfCards({ children }: { children: ReactNode }) {
+  return (
+    <div className={CARD_GRID}>
+      <ProductCardPlaceholder className="invisible col-start-1 row-start-1" />
+      <div className="col-span-full col-start-1 row-start-1 grid">{children}</div>
+    </div>
+  );
+}
 
 /**
  * /ingredients/:slug — one ingredient family: origin story, how-to, storage,
@@ -84,22 +101,33 @@ export const Guide = () => {
             )}
           </div>
           {items.length > 0 ? (
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6">
+            <div className={CARD_GRID}>
               {items.map((p, i) => <ProductCard key={p.id} product={p} index={i} />)}
             </div>
           ) : loading || treeLoading ? (
-            <p role="status" className="text-sm text-brand-muted">Loading…</p>
+            // One row of grey cards: two on a phone, four on a wide screen.
+            <div className={CARD_GRID}>
+              <p role="status" className="sr-only">Loading…</p>
+              <ProductCardPlaceholder />
+              <ProductCardPlaceholder />
+              <ProductCardPlaceholder className="max-lg:hidden" />
+              <ProductCardPlaceholder className="max-lg:hidden" />
+            </div>
           ) : failed ? (
             <LoadFailed onRetry={retryFailed} />
           ) : products.length === 0 ? (
             // No product at all: the shop is not open yet, as /shop says (SA-18).
-            <ShopNotOpen className="py-10 bg-brand-paper" />
+            <InPlaceOfCards>
+              <ShopNotOpen className="flex flex-col justify-center py-10 bg-brand-paper" />
+            </InPlaceOfCards>
           ) : (
-            <div className="rounded-xl border border-dashed border-brand-line bg-brand-paper px-6 py-10 text-center">
-              <p className="font-display italic text-xl text-brand-leaf mb-1">Nothing from this family is in the shop right now</p>
-              <p className="text-sm text-brand-muted mb-5">New lots are added regularly.</p>
-              <Link to="/shop" className="btn-primary text-sm">Shop all ingredients</Link>
-            </div>
+            <InPlaceOfCards>
+              <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-brand-line bg-brand-paper px-6 py-10 text-center">
+                <p className="font-display italic text-xl text-brand-leaf mb-1">Nothing from this family is in the shop right now</p>
+                <p className="text-sm text-brand-muted mb-5">New lots are added regularly.</p>
+                <Link to="/shop" className="btn-primary text-sm">Shop all ingredients</Link>
+              </div>
+            </InPlaceOfCards>
           )}
         </div>
       </section>

@@ -149,18 +149,33 @@ export const ProductDetail = () => {
     );
   }
 
+  // The page's own paddings, gaps and type sizes, with a line where the
+  // breadcrumb will be (two on a phone, where the trail wraps), so the photo
+  // and the title do not move when the product arrives (SA-11).
+  // A screen reader hears "Loading…", as on a guide; the grey shapes say nothing.
   if (!resolution) {
+    const line = 'skeleton inline-block rounded';
     return (
-      <div className="min-h-screen pt-28 px-6 max-w-7xl mx-auto">
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-12">
-          <div className="aspect-square skeleton rounded-xl" />
-          <div className="space-y-4">
-            <div className="h-4 w-1/3 skeleton rounded" />
-            <div className="h-10 w-2/3 skeleton rounded" />
-            <div className="h-24 w-full skeleton rounded mt-6" />
-            <div className="h-12 w-48 skeleton rounded mt-6" />
+      <div className="bg-brand-paper pt-20 min-h-screen">
+        <div aria-hidden="true" className="max-w-7xl mx-auto px-4 md:px-8 lg:px-12 pt-6">
+          <p className="eyebrow flex flex-col gap-y-1">
+            <span className={`${line} w-full sm:w-80`}>&nbsp;</span>
+            <span className={`${line} w-1/2 sm:hidden`}>&nbsp;</span>
+          </p>
+        </div>
+        <div aria-hidden="true" className="max-w-7xl mx-auto px-4 md:px-8 lg:px-12 py-5 md:py-8 grid grid-cols-1 lg:grid-cols-2 gap-6 md:gap-10 lg:gap-16 items-start">
+          <div className="aspect-square skeleton rounded-2xl border border-brand-line" />
+          <div>
+            <p className="eyebrow mb-3"><span className={`${line} w-1/3`}>&nbsp;</span></p>
+            <p className="font-display text-[2rem] sm:text-4xl md:text-5xl leading-[1.02]"><span className={`${line} w-2/3`}>&nbsp;</span></p>
+            <div className="flex items-baseline mt-4 pb-4 md:mt-6 md:pb-6 border-b border-brand-line">
+              <span className={`${line} w-32 font-display font-bold text-4xl`}>&nbsp;</span>
+            </div>
+            <div className="mt-5 md:mt-7 h-[3.25rem] w-full max-w-md skeleton rounded-full" />
           </div>
         </div>
+        {/* After the shapes: the page's own first two blocks then take over the same two nodes, in place. */}
+        <p role="status" className="sr-only">Loading…</p>
       </div>
     );
   }

@@ -2,6 +2,7 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 're
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { X, Filter } from 'lucide-react';
 import { ProductCard } from '../components/ProductCard';
+import { ProductCardPlaceholder } from '../components/ProductCardPlaceholder';
 import { SearchBox } from '../components/SearchBox';
 import { LoadFailed } from '../components/LoadFailed';
 import { ShopNotOpen } from '../components/ShopNotOpen';
@@ -592,12 +593,7 @@ export const Shop = () => {
 
               {gridLoading ? (
                 <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-6">
-                  {Array.from({ length: 6 }).map((_, i) => (
-                    <div key={i} className="card">
-                      <div className="aspect-[4/3] skeleton" />
-                      <div className="p-5 space-y-3"><div className="h-3 w-2/3 skeleton rounded" /><div className="h-5 w-1/2 skeleton rounded" /><div className="h-4 w-1/3 skeleton rounded mt-6" /></div>
-                    </div>
-                  ))}
+                  {Array.from({ length: 6 }).map((_, i) => <ProductCardPlaceholder key={i} />)}
                 </div>
               ) : gridFailed ? (
                 <LoadFailed onRetry={retryFailed} />
@@ -605,7 +601,8 @@ export const Shop = () => {
                 // Half a screen high, so what follows it stays below the fold as it was under the grey cards.
                 <ShopNotOpen className="flex min-h-[50svh] flex-col justify-center py-20 bg-brand-surface" />
               ) : emptyCategory ? (
-                <div className="py-20 px-6 text-center border border-dashed border-brand-line rounded-xl bg-brand-surface">
+                // Half a screen high, like the box above, for the same reason (SA-11).
+                <div className="flex min-h-[50svh] flex-col justify-center py-20 px-6 text-center border border-dashed border-brand-line rounded-xl bg-brand-surface">
                   <p className="font-display italic text-2xl text-brand-leaf mb-6">Nothing from {activeCategory!.name} right now</p>
                   <div className="flex flex-wrap gap-3 justify-center">
                     <Link to="/shop" className="btn-primary text-sm">Shop all ingredients</Link>
