@@ -25,7 +25,7 @@ const PAGES: CategoryPageCopy[] = [
     faqs: [
       { q: 'Can I use extract instead of a vanilla bean?', a: 'Yes, but not one for one. Start with less than you expect, then taste.' },
       { q: 'What is vanilla extract?', a: 'Cured vanilla beans steeped in alcohol and water.' },
-      { q: 'How do I store it?', a: 'Closed and upright, in a cool cupboard. No fridge needed.' },
+      { q: 'How do I store vanilla extract?', a: 'Closed and upright, in a cool cupboard. No fridge needed.' },
     ],
   },
   {
@@ -33,7 +33,7 @@ const PAGES: CategoryPageCopy[] = [
     intro: 'Flours and grains for bread, pastry, cakes and pancakes.',
     faqs: [
       { q: 'Which flour for bread, and which for cakes?', a: 'Higher-protein wheat flour for bread, lower-protein for cakes and short pastry.' },
-      { q: 'Which of these have no gluten?', a: 'Buckwheat is naturally free of gluten, but check the label on the pack for traces. Spelt and rye contain gluten.' },
+      { q: 'Which flours have no gluten?', a: 'Buckwheat is naturally free of gluten, but it can pick up traces of wheat. For coeliac disease, choose flour certified gluten-free. Wheat, spelt and rye contain gluten.' },
       { q: 'How do I store flour?', a: 'Sealed, cool and dry. Wholegrain goes stale sooner, so buy what you will use.' },
     ],
   },
@@ -42,7 +42,7 @@ const PAGES: CategoryPageCopy[] = [
     intro: 'Measured mixes and kits, for baking with less weighing.',
     faqs: [
       { q: 'What is the difference between a mix and a kit?', a: 'A mix is a dry blend you finish at home. A kit can also include a starter, a special flour or a tool.' },
-      { q: 'What do I need to add?', a: 'It is on the product page and the pack, with the allergens.' },
+      { q: 'What do I need to add to a mix?', a: 'The product page says what is in it. Check the label on the pack for what to add and for allergens.' },
       { q: 'How do I store a mix?', a: 'Sealed and cool. Use it by the date on the pack.' },
     ],
   },
